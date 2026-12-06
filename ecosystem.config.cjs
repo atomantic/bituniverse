@@ -3,7 +3,7 @@
 // =============================================================================
 const PORTS = {
   API: 3233,    // Express API server
-  UI: 3218      // React dev server (client)
+  UI: 3218      // Vite dev server (client)
 };
 
 module.exports = {
@@ -24,15 +24,16 @@ module.exports = {
     },
     {
       name: 'bituniverse-ui',
-      script: 'node_modules/.bin/react-scripts',
+      // Vite dev server. `npm exec --no` fails if vite is not installed
+      // instead of downloading it, and --host lets tailnet clients reach it.
+      script: 'npm',
       cwd: `${__dirname}/client`,
-      args: 'start',
+      args: `exec --no -- vite --host --port ${PORTS.UI} --strictPort`,
       env: {
         NODE_ENV: 'development',
-        PORT: PORTS.UI,
-        BROWSER: 'none'
+        PORT: PORTS.UI
       },
-      watch: false
+      watch: false // Vite has HMR
     }
   ]
 };
