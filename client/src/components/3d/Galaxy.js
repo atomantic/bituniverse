@@ -87,10 +87,9 @@ const nebulaVertexShader = `
     vOpacity = opacity;
     vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
     
-    // Adjust point size scaling to be more proportional to z-distance
-    // Use a smaller base scale to prevent excessive size when zoomed out
-    float distanceScale = max(1500.0 / -mvPosition.z, 0.5);
-    gl_PointSize = size * distanceScale;
+    // Keep nebula cloud sprites proportional without blowing up into giant white sheets
+    float distanceScale = clamp(1200.0 / max(-mvPosition.z, 1.0), 0.35, 3.2);
+    gl_PointSize = clamp(size * distanceScale, 4.0, 220.0);
     gl_Position = projectionMatrix * mvPosition;
   }
 `;
@@ -102,12 +101,13 @@ const nebulaFragmentShader = `
   void main() {
     vec2 center = vec2(0.5, 0.5);
     float dist = length(gl_PointCoord - center);
+    if (dist > 0.5) discard;
     
-    // Sharper edge falloff to make particles appear smaller
-    float alpha = smoothstep(0.4, 0.1, dist);
+    // Soft translucent Gaussian-like cloud falloff so overlapping additive gas never clips to solid white
+    float alpha = exp(-dist * dist * 10.5) * smoothstep(0.5, 0.2, dist);
     
-    // Lower maximum opacity and multiply by a smaller factor
-    gl_FragColor = vec4(vColor, min(alpha * vOpacity * 0.08, 0.2));
+    // Subtle translucent luminance so individual stars shine cleanly through every spiral arm
+    gl_FragColor = vec4(vColor * 0.72, min(alpha * vOpacity * 0.016, 0.035));
   }
 `;
 
@@ -536,6 +536,8 @@ export class Galaxy {
         vertexShader: `
           attribute float size;
           attribute float starId;
+          uniform float hoveredStarIndex;
+          uniform float selectedStarIndex;
           varying vec3 vColor;
           varying float vStarId;
 
@@ -543,7 +545,11 @@ export class Galaxy {
             vColor = color;
             vStarId = starId;
             vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-            gl_PointSize = size * (300.0 / -mvPosition.z);
+            float basePt = size * (260.0 / max(-mvPosition.z, 1.0));
+            if (starId == selectedStarIndex || starId == hoveredStarIndex) {
+              basePt = max(basePt * 2.2, 10.0);
+            }
+            gl_PointSize = clamp(basePt, 1.15, 22.0);
             gl_Position = projectionMatrix * mvPosition;
           }
         `,
@@ -561,25 +567,31 @@ export class Galaxy {
               discard;
             }
 
-            // Make the stars brighter by multiplying the color
-            vec3 finalColor = vColor * 2.0;
+            // Crisp pinpoint star core with delicate radial halo (prevents dense core whiteout)
+            float core = exp(-dist * dist * 22.0);
+            float halo = exp(-dist * dist * 6.0) * 0.35;
+            float brightness = core + halo;
+            vec3 finalColor = vColor * (0.45 + brightness * 0.85);
+            float alpha = clamp(core + halo * 0.85, 0.0, 1.0);
 
             // Highlight the single selected star
             if (vStarId == selectedStarIndex) {
-              finalColor = mix(finalColor, vec3(1.0), 0.7);
+              finalColor = mix(finalColor, vec3(1.0, 0.98, 0.9), 0.75) * 1.6;
+              alpha = 1.0;
             }
             // Highlight the single hovered star
             else if (vStarId == hoveredStarIndex) {
-              finalColor = mix(finalColor, vec3(1.0), 0.3);
+              finalColor = mix(finalColor, vec3(0.4, 0.98, 1.0), 0.65) * 1.5;
+              alpha = 1.0;
             }
 
-            gl_FragColor = vec4(finalColor, 1.0);
+            gl_FragColor = vec4(finalColor, alpha);
           }
         `,
         vertexColors: true,
-        transparent: false,
+        transparent: true,
         blending: THREE.NormalBlending,
-        depthWrite: true,
+        depthWrite: false,
         depthTest: true,
       });
 

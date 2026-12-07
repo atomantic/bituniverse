@@ -369,22 +369,32 @@ function SceneContent({
       ) : null}
 
       <BloomComposer
-        radius={view === "galaxy" ? BLOOM_PARAMS.bloomRadius : 0.65}
+        radius={
+          view === "galaxy"
+            ? BLOOM_PARAMS.bloomRadius
+            : ["planet", "map", "sector", "region", "area", "ground"].includes(view)
+              ? 0.35
+              : 0.45
+        }
         threshold={
           view === "galaxy"
             ? BLOOM_PARAMS.bloomThreshold
-            : ["map", "sector", "region", "area", "ground"].includes(view)
-              ? 0.72
-              : 0.42
+            : view === "planet"
+              ? 0.95
+              : ["map", "sector", "region", "area", "ground", "solarSystem"].includes(view)
+                ? 0.92
+                : 0.82
         }
         strength={
           view === "galaxy"
             ? BLOOM_PARAMS.bloomStrength
-            : ["map", "sector", "region", "area", "ground"].includes(view)
-              ? 0.45
-              : ["quark", "atom", "solarSystem"].includes(view)
-                ? 1.15
-                : 0.75
+            : view === "planet"
+              ? 0.22
+              : ["map", "sector", "region", "area", "ground"].includes(view)
+                ? 0.24
+                : view === "solarSystem"
+                  ? 0.38
+                  : 0.48
         }
       />
     </>

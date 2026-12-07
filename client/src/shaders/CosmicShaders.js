@@ -50,15 +50,16 @@ export const starPhotosphereFragmentShader = `
     float limb = pow(ndotv, 0.45);
     float rimFlare = pow(1.0 - ndotv, 2.8);
 
-    vec3 deepColor = starColor * vec3(0.55, 0.25, 0.12);
-    vec3 hotCore = mix(starColor, vec3(1.0, 0.98, 0.94), 0.68);
-    vec3 col = mix(deepColor, starColor, clamp(granules * 0.75 + 0.55, 0.0, 1.0));
-    col = mix(col, hotCore, clamp(flares * 0.65, 0.0, 1.0));
-    col *= mix(0.38, 1.0, sunspots);
-    col *= mix(0.62, 1.25, limb);
-    col += mix(starColor, vec3(1.0, 0.95, 0.85), 0.45) * rimFlare * 1.1;
+    vec3 deepColor = starColor * vec3(0.32, 0.14, 0.08);
+    vec3 midColor = starColor * 0.82;
+    vec3 hotCore = mix(starColor, vec3(1.0, 0.97, 0.9), 0.38);
+    vec3 col = mix(deepColor, midColor, clamp(granules * 0.8 + 0.52, 0.0, 1.0));
+    col = mix(col, hotCore, clamp(flares * 0.62, 0.0, 1.0));
+    col *= mix(0.28, 1.0, sunspots);
+    col *= mix(0.55, 1.08, limb);
+    col += mix(starColor, vec3(1.0, 0.95, 0.85), 0.3) * rimFlare * 0.55;
 
-    gl_FragColor = vec4(col * (1.55 + boost * 0.65), 1.0);
+    gl_FragColor = vec4(col * (0.98 + boost * 0.32), 1.0);
   }
 `;
 
@@ -94,8 +95,8 @@ export const starCoronaFragmentShader = `
     float softRadial = pow(ndotv, 1.85) * smoothstep(0.02, 0.45, ndotv);
     float streamer = 0.65 + 0.55 * fbm3(vLocalPos * 4.5 + vec3(time * 0.22, -time * 0.15, time * 0.18));
     float alpha = softRadial * streamer * intensity;
-    vec3 col = mix(starColor, vec3(1.0, 0.97, 0.9), pow(ndotv, 3.0) * 0.6);
-    gl_FragColor = vec4(col * 1.55, clamp(alpha, 0.0, 0.85));
+    vec3 col = mix(starColor, vec3(1.0, 0.97, 0.9), pow(ndotv, 3.0) * 0.35);
+    gl_FragColor = vec4(col * 0.92, clamp(alpha, 0.0, 0.65));
   }
 `;
 
@@ -289,15 +290,15 @@ export const planetSurfaceFragmentShader = `
     vec3 twilight = mix(atmosphereColor, vec3(1.0, 0.45, 0.25), 0.45) * terminator * 0.22;
 
     // Atmospheric Fresnel rim on sunlit side
-    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.2);
+    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.4);
     float sunFacing = smoothstep(-0.35, 0.45, dot(N, L));
-    vec3 rimGlow = atmosphereColor * fresnel * (0.25 + 0.85 * sunFacing);
+    vec3 rimGlow = atmosphereColor * fresnel * (0.16 + 0.55 * sunFacing);
 
     // Subtle deep-space ambient bounce so dark side still shows silhouette
     vec3 ambient = albedo * vec3(0.045, 0.055, 0.09);
 
-    vec3 finalColor = ambient + albedo * (diffuse * 0.92 + smoothLight * 0.22) + vec3(1.0, 0.97, 0.92) * spec + twilight + rimGlow + emissive;
-    finalColor *= (1.0 + hoverBoost * 0.25);
+    vec3 finalColor = ambient + albedo * (diffuse * 0.82 + smoothLight * 0.14) + vec3(1.0, 0.97, 0.92) * spec * 0.72 + twilight * 0.75 + rimGlow + emissive * 0.85;
+    finalColor *= (1.0 + hoverBoost * 0.22);
 
     gl_FragColor = vec4(finalColor, 1.0);
   }
@@ -394,10 +395,10 @@ export const planetAtmosphereFragmentShader = `
     float ndotv = abs(dot(N, V));
     float softLimb = pow(ndotv, 2.6) * smoothstep(0.02, 0.42, ndotv);
     float dayFactor = smoothstep(-0.35, 0.55, dot(N, L));
-    float alpha = softLimb * (0.14 + 0.86 * dayFactor) * intensity;
-    vec3 col = mix(atmosphereColor, vec3(1.0, 0.96, 0.92), pow(ndotv, 3.5) * dayFactor * 0.38);
+    float alpha = softLimb * (0.12 + 0.88 * dayFactor) * intensity * 0.68;
+    vec3 col = mix(atmosphereColor, vec3(1.0, 0.96, 0.92), pow(ndotv, 3.5) * dayFactor * 0.22);
 
-    gl_FragColor = vec4(col * 1.35, clamp(alpha, 0.0, 0.82));
+    gl_FragColor = vec4(col * 0.88, clamp(alpha, 0.0, 0.58));
   }
 `;
 

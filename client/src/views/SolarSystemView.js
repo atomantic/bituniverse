@@ -305,7 +305,7 @@ function LivingStar({ starColor, seed, isHovered, onHover, onUnhover, onClick })
         uniforms: {
           starColor: { value: colorObj },
           time: { value: 0 },
-          intensity: { value: 0.95 },
+          intensity: { value: 0.52 },
         },
         transparent: true,
         side: THREE.BackSide,
@@ -324,7 +324,7 @@ function LivingStar({ starColor, seed, isHovered, onHover, onUnhover, onClick })
         uniforms: {
           starColor: { value: colorObj.clone().lerp(new THREE.Color("#ffffff"), 0.25) },
           time: { value: 0 },
-          intensity: { value: 0.42 },
+          intensity: { value: 0.22 },
         },
         transparent: true,
         side: THREE.BackSide,
@@ -417,27 +417,13 @@ function LivingStar({ starColor, seed, isHovered, onHover, onUnhover, onClick })
             <meshBasicMaterial
               color={starColor}
               transparent
-              opacity={0.55}
+              opacity={0.38}
               blending={THREE.AdditiveBlending}
               depthWrite={false}
-              toneMapped={false}
             />
           </mesh>
         ))}
       </group>
-
-      {/* Subtle ecliptic plasma glow plane */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[6.2, 22, 64]} />
-        <meshBasicMaterial
-          color={starColor}
-          transparent
-          opacity={0.07}
-          side={THREE.DoubleSide}
-          blending={THREE.AdditiveBlending}
-          depthWrite={false}
-        />
-      </mesh>
     </group>
   );
 }
