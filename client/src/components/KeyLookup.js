@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { Box, Typography } from "./ui/Primitives";
 import { useNavigate } from "../utils/router";
-import { keyToLocation } from "../utils/keyspaceHierarchy";
+import { keyToLocation, buildHierarchyPathBySegment } from "../utils/keyspaceHierarchy";
 import { generateGalaxyName } from "../utils/galaxyNames";
 import { generatePlanetName } from "../utils/planetStats";
 
@@ -23,29 +23,7 @@ const DEPTH_OPTIONS = [
 
 // Build a partial path up to a given depth
 function buildPathToDepth(loc, depth) {
-  const base = `/galaxy/${loc.galaxyId}`;
-  if (depth === "galaxy") return base;
-  const star = `${base}/star/${loc.starId}`;
-  if (depth === "star") return star;
-  const planet = `${star}/planet/${loc.planetId}`;
-  if (depth === "planet") return planet;
-  const region = `${planet}/region/${loc.regionId}`;
-  if (depth === "region") return region;
-  const sector = `${region}/sector/${loc.sectorId}`;
-  if (depth === "sector") return sector;
-  const area = `${sector}/area/${loc.areaId}`;
-  if (depth === "area") return area;
-  const ground = `${area}/ground/${loc.groundId}`;
-  if (depth === "ground") return ground;
-  const grain = `${ground}/grain/${loc.grainId}`;
-  if (depth === "grain") return grain;
-  const molecule = `${grain}/molecule/${loc.moleculeId}`;
-  if (depth === "molecule") return molecule;
-  const atom = `${molecule}/atom/${loc.atomId}`;
-  if (depth === "atom") return atom;
-  const quark = `${atom}/quark/${loc.quarkId}`;
-  if (depth === "quark") return quark;
-  return `${quark}/string/${loc.stringId}`;
+  return buildHierarchyPathBySegment(depth, loc);
 }
 
 // Generate a random 64-char hex key

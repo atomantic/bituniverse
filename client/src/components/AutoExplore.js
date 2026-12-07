@@ -1,85 +1,37 @@
 import React, { useEffect, useRef, useCallback, useState } from "react";
 import { Box, Typography } from "./ui/Primitives";
 import { useNavigate } from "../utils/router";
-import { TOTAL_KEYS, KEYS_PER_GALAXY } from "../utils/constants";
 import {
-  VISIBLE_REGIONS,
-  VISIBLE_SECTORS,
-  VISIBLE_AREAS,
-  VISIBLE_GROUNDS,
-  VISIBLE_GRAINS,
-  VISIBLE_MOLECULES,
-  VISIBLE_ATOMS,
-  VISIBLE_QUARKS,
-  VISIBLE_STRINGS,
+  HIERARCHY_LEVELS,
+  DEEP_ZOOM_LEVELS,
+  STARS_PER_GALAXY,
+  PLANETS_PER_STAR,
+  buildHierarchyPath,
+  randomGalaxyId,
 } from "../utils/keyspaceHierarchy";
 
+const STEP_PAUSES = {
+  galaxy: 4000,
+  solarSystem: 3500,
+  planet: 3500,
+  quark: 5000,
+};
+
 // Steps the auto-explorer takes, with pause duration (ms) at each
-const EXPLORE_STEPS = [
-  { level: "galaxy",      pause: 4000, label: "Galaxy" },
-  { level: "solarSystem", pause: 3500, label: "Star System" },
-  { level: "planet",      pause: 3500, label: "Planet" },
-  { level: "map",         pause: 3000, label: "Globe Region" },
-  { level: "sector",      pause: 3000, label: "Continent" },
-  { level: "region",      pause: 3000, label: "Region" },
-  { level: "area",        pause: 3000, label: "Area" },
-  { level: "ground",      pause: 3000, label: "Ground" },
-  { level: "grain",       pause: 3000, label: "Grain" },
-  { level: "molecule",    pause: 3000, label: "Molecule" },
-  { level: "atom",        pause: 3000, label: "Atom" },
-  { level: "quark",       pause: 5000, label: "Quark (Key Level)" },
-];
-
-const TOTAL_GALAXIES = Number(TOTAL_KEYS / KEYS_PER_GALAXY);
-
-// Random galaxy id across the full keyspace via BigInt — Math.random() above
-// 2^53 produces floats whose toString() is exponential ("4.2e+64"), which
-// parseInt would later mangle back to a tiny id.
-function randomGalaxyId() {
-  const digits = String(Math.ceil(TOTAL_GALAXIES)).length;
-  let candidate;
-  do {
-    let s = "";
-    for (let i = 0; i < digits; i++) {
-      s += Math.floor(Math.random() * 10);
-    }
-    candidate = BigInt(s);
-  } while (candidate >= BigInt(Math.ceil(TOTAL_GALAXIES)));
-  return candidate.toString();
-}
+const EXPLORE_STEPS = HIERARCHY_LEVELS.map((level) => ({
+  level: level.id,
+  pause: STEP_PAUSES[level.id] ?? 3000,
+  label: level.name,
+}));
 
 // Random int in [0, max)
 function randInt(max) {
   return Math.floor(Math.random() * max);
 }
 
-// Visible count caps for each deep zoom level
-const DEEP_VISIBLE = [
-  VISIBLE_REGIONS,
-  VISIBLE_SECTORS,
-  VISIBLE_AREAS,
-  VISIBLE_GROUNDS,
-  VISIBLE_GRAINS,
-  VISIBLE_MOLECULES,
-  VISIBLE_ATOMS,
-  VISIBLE_QUARKS,
-  VISIBLE_STRINGS,
-];
-
 // Build the URL path for a given step index using the stored random choices
 function buildPathForStep(stepIdx, choices) {
-  if (stepIdx === 0) return `/galaxy/${choices.galaxyId}`;
-  if (stepIdx === 1) return `/galaxy/${choices.galaxyId}/star/${choices.starId}`;
-  if (stepIdx === 2) return `/galaxy/${choices.galaxyId}/star/${choices.starId}/planet/${choices.planetId}`;
-
-  // Deep zoom levels (steps 3-11)
-  const segments = ["region", "sector", "area", "ground", "grain", "molecule", "atom", "quark", "string"];
-  let path = `/galaxy/${choices.galaxyId}/star/${choices.starId}/planet/${choices.planetId}`;
-  const deepIdx = stepIdx - 3;
-  for (let i = 0; i <= deepIdx; i++) {
-    path += `/${segments[i]}/${choices.deepIds[i]}`;
-  }
-  return path;
+  return buildHierarchyPath(EXPLORE_STEPS[stepIdx].level, choices);
 }
 
 export default function AutoExplore({ active, onClose }) {
@@ -99,10 +51,12 @@ export default function AutoExplore({ active, onClose }) {
   const generateChoices = useCallback(() => {
     const choices = {
       galaxyId: randomGalaxyId(),
-      starId: randInt(1000),
-      planetId: randInt(10),
-      deepIds: DEEP_VISIBLE.map((max) => randInt(max)),
+      starId: randInt(Number(STARS_PER_GALAXY)),
+      planetId: randInt(Number(PLANETS_PER_STAR)),
     };
+    for (const level of DEEP_ZOOM_LEVELS) {
+      choices[level.paramName] = randInt(level.visible);
+    }
     choicesRef.current = choices;
     return choices;
   }, []);

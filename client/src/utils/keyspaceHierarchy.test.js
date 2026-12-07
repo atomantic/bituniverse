@@ -1,9 +1,16 @@
 import {
+  DEEP_ZOOM_LEVELS,
+  HIERARCHY_BY_VIEW,
+  HIERARCHY_LEVELS,
   KEYS_PER_STAR,
   KEYS_PER_STRING,
+  TOTAL_GALAXIES,
+  buildHierarchyPath,
+  buildHierarchyPathBySegment,
   computeHexKey,
   formatKeysCount,
   keyToLocation,
+  randomGalaxyId,
 } from "./keyspaceHierarchy";
 import { KEYS_PER_GALAXY } from "./constants";
 
@@ -126,6 +133,60 @@ describe("keyspaceHierarchy", () => {
       // while the galaxy bucket spans ~10^65 keys.
       expect(formatKeysCount(KEYS_PER_STRING)).toBe("~10^0");
       expect(formatKeysCount(KEYS_PER_GALAXY)).toBe("~10^65");
+    });
+  });
+
+  describe("HIERARCHY_LEVELS and buildHierarchyPath", () => {
+    it("defines 12 contiguous levels and matches DEEP_ZOOM_LEVELS", () => {
+      expect(HIERARCHY_LEVELS).toHaveLength(12);
+      expect(HIERARCHY_LEVELS.map((l) => l.depth)).toEqual([
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+      ]);
+      expect(DEEP_ZOOM_LEVELS).toEqual(HIERARCHY_LEVELS.slice(3));
+      expect(HIERARCHY_BY_VIEW.quark.depth).toBe(12);
+      expect(HIERARCHY_BY_VIEW.quark.next).toBeNull();
+    });
+
+    it("builds paths strictly by view id for every hierarchy level without segment collisions", () => {
+      const params = {
+        galaxyId: "5", starId: "12", planetId: "3", regionId: "7",
+        sectorId: "8", areaId: "9", groundId: "10", grainId: "11",
+        moleculeId: "12", atomId: "13", quarkId: "14", stringId: "15",
+      };
+      for (const level of HIERARCHY_LEVELS) {
+        const path = buildHierarchyPath(level.id, params);
+        const parts = path.split("/").filter(Boolean);
+        expect(parts).toHaveLength(level.depth * 2);
+        expect(parts[parts.length - 2]).toBe(level.urlSegment);
+        expect(parts[parts.length - 1]).toBe(params[level.paramName]);
+      }
+      // Explicitly verify colliding view ids resolve to their own view, not shallower urlSegments
+      expect(buildHierarchyPath("region", params)).toMatch(/\/area\/9$/);
+      expect(buildHierarchyPath("atom", params)).toMatch(/\/quark\/14$/);
+      expect(buildHierarchyPath("quark", params)).toMatch(/\/string\/15$/);
+    });
+
+    it("builds paths strictly by URL segment with default fills", () => {
+      const params = { galaxyId: "5", starId: "12", planetId: "3", regionId: "7" };
+      expect(buildHierarchyPathBySegment("star", params)).toBe("/galaxy/5/star/12");
+      expect(buildHierarchyPathBySegment("region", params)).toBe("/galaxy/5/star/12/planet/3/region/7");
+      expect(buildHierarchyPathBySegment("string", params)).toBe(
+        "/galaxy/5/star/12/planet/3/region/7/sector/0/area/0/ground/0/grain/0/molecule/0/atom/0/quark/0/string/0"
+      );
+    });
+
+    it("stops at the first missing param when defaultId is null", () => {
+      const params = { galaxyId: "5", starId: "12", planetId: "3", regionId: "7" };
+      expect(buildHierarchyPath("sector", params, { defaultId: null })).toBe(
+        "/galaxy/5/star/12/planet/3/region/7"
+      );
+    });
+
+    it("generates a valid random galaxy ID within TOTAL_GALAXIES", () => {
+      const id = randomGalaxyId();
+      expect(/^\d+$/.test(id)).toBe(true);
+      expect(BigInt(id)).toBeGreaterThanOrEqual(0n);
+      expect(BigInt(id)).toBeLessThan(BigInt(TOTAL_GALAXIES));
     });
   });
 });

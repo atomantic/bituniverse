@@ -3,6 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import { OrbitControls, Html } from "../components/3d/ScenePrimitives";
 import * as THREE from "three";
 import { useParams, useNavigate } from "../utils/router";
+import { NUM_STARS } from "../config/renderConfig";
 import { starTypes } from "../config/starDistributions";
 import ProceduralPlanet from "../components/3d/ProceduralPlanet";
 import {
@@ -563,7 +564,7 @@ export default function SolarSystemView({ onPlanetHover, onStarHover }) {
       return;
     }
     const starIdNum = parseInt(starId, 10);
-    if (isNaN(starIdNum) || starIdNum < 0 || starIdNum > 99999999999) {
+    if (isNaN(starIdNum) || starIdNum < 0 || starIdNum >= NUM_STARS) {
       navigate(`/galaxy/${galaxyId}/star/0`);
     }
   }, [galaxyId, starId, navigate]);

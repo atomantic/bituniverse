@@ -4,7 +4,7 @@ import { useParams } from "../utils/router";
 import { generatePlanetName, generatePlanetStats } from "../utils/planetStats";
 import { getRandomPlanetType } from "../config/planetTypes";
 import { KEYS_PER_GALAXY } from "../utils/constants";
-import { toBigIntSafe } from "../utils/keyspaceHierarchy";
+import { KEYS_PER_STAR, KEYS_PER_PLANET, toBigIntSafe } from "../utils/keyspaceHierarchy";
 import HudWidget, { InfoRow, SectionLabel } from "./HudWidget";
 
 export function PlanetOverviewWidget({ selectedPlanet }) {
@@ -75,16 +75,15 @@ export function PlanetDetailWidget({ selectedPlanet }) {
 
   if (!selectedPlanet) return null;
 
-  const keysPerPlanet = KEYS_PER_GALAXY / BigInt(1000) / BigInt(10);
-  const keysExponent = keysPerPlanet.toString().length - 1;
+  const keysExponent = KEYS_PER_PLANET.toString().length - 1;
   const galaxyNum = toBigIntSafe(galaxyId);
   const starNum = toBigIntSafe(starId);
   const planetNum = toBigIntSafe(planetId);
   const startKey =
     galaxyNum * KEYS_PER_GALAXY +
-    starNum * (KEYS_PER_GALAXY / BigInt(1000)) +
-    planetNum * keysPerPlanet;
-  const endKey = startKey + keysPerPlanet - BigInt(1);
+    starNum * KEYS_PER_STAR +
+    planetNum * KEYS_PER_PLANET;
+  const endKey = startKey + KEYS_PER_PLANET - BigInt(1);
   const startHex = startKey.toString(16).padStart(64, "0").toUpperCase();
   const endHex = endKey.toString(16).padStart(64, "0").toUpperCase();
 
