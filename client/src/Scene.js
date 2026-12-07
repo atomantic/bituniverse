@@ -66,6 +66,7 @@ import {
   computeHexKey,
   DEEP_ZOOM_LEVELS,
 } from "./utils/keyspaceHierarchy";
+import { RESET_CAMERA_EVENT } from "./utils/sceneKit";
 
 // Ordered list of deep-zoom view names (after planet)
 const DEEP_VIEWS = ["map", "sector", "region", "area", "ground", "grain", "molecule", "atom", "quark"];
@@ -272,7 +273,11 @@ function SceneContent({
         animateCamera(controls, new THREE.Vector3(position[0] + 50, position[1] + 50, position[2] + 50));
       },
       [KEYBOARD_ACTIONS.RESET_CAMERA]: () => {
-        if (!camera || !controlsRef.current) return;
+        if (view !== "galaxy" || !controlsRef.current) {
+          window.dispatchEvent(new CustomEvent(RESET_CAMERA_EVENT));
+          return;
+        }
+        if (!camera) return;
         const controls = controlsRef.current;
         controls.target.set(0, 0, 0);
         animateCamera(controls, new THREE.Vector3(CAMERA.position[0], CAMERA.position[1], CAMERA.position[2]));
