@@ -56,17 +56,19 @@ export default function ZoomDepthGauge({ view }) {
   const currentIdx = ZOOM_LEVELS.findIndex((l) => l.id === view);
 
   return (
-    <Box sx={containerSx}>
+    <Box component="nav" aria-label="Zoom depth" sx={containerSx}>
       {ZOOM_LEVELS.map((level, idx) => {
         const isCurrent = idx === currentIdx;
         const isVisited = idx <= currentIdx;
         const isClickable = idx !== currentIdx;
         const isKeyLevel = level.id === "quark";
+        const actionSuffix = idx > currentIdx ? " — Dive to level" : idx < currentIdx ? " — Ascend to level" : " (Current level)";
 
         return (
           <React.Fragment key={level.id}>
             {idx > 0 && (
               <Box
+                aria-hidden="true"
                 sx={{
                   width: 1,
                   height: 5,
@@ -78,6 +80,10 @@ export default function ZoomDepthGauge({ view }) {
               />
             )}
             <Box
+              component={isClickable ? "button" : "div"}
+              type={isClickable ? "button" : undefined}
+              aria-current={isCurrent ? "step" : undefined}
+              aria-label={`${level.fullLabel}${actionSuffix}`}
               title={`${level.fullLabel}${idx > currentIdx ? " — Click to dive" : idx < currentIdx ? " — Click to ascend" : ""}`}
               onClick={
                 isClickable
@@ -92,7 +98,15 @@ export default function ZoomDepthGauge({ view }) {
                 py: 0.25,
                 px: 0.5,
                 borderRadius: "3px",
+                border: "none",
+                background: "transparent",
+                font: "inherit",
                 transition: "all 0.2s",
+                "&:focus-visible": {
+                  outline: "1px solid var(--theme-secondary)",
+                  outlineOffset: "1px",
+                  "& .gauge-label": { opacity: 1 },
+                },
                 ...(isCurrent && {
                   background: isKeyLevel ? "rgba(255, 97, 216, 0.14)" : "rgba(77, 244, 255, 0.12)",
                   boxShadow: isKeyLevel
