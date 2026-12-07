@@ -1,206 +1,674 @@
-import React, { useRef, useMemo, useState, useCallback } from "react";
+import React, { useRef, useMemo, useState, useCallback, useEffect } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
-import { OrbitControls, Stars, Html } from "@react-three/drei";
+import { OrbitControls, Html } from "@react-three/drei";
 import { useParams, useNavigate } from "react-router-dom";
-import { hashString } from "../config/planetTypes";
-import { ORBIT_CONTROLS } from "../config/renderConfig";
+import { getRandomPlanetType, hashString } from "../config/planetTypes";
+import {
+  CameraArrival,
+  smoothFbm2D,
+  ridgedFbm2D,
+  getPlanetBiomeTheme,
+  createSeededRandom,
+  getSoftParticleTexture,
+} from "../utils/sceneKit";
+import {
+  liquidSurfaceVertexShader,
+  liquidSurfaceFragmentShader,
+} from "../shaders/CosmicShaders";
 
-function noise2D(x, y, seed) {
-  const n = Math.sin(x * 12.9898 + y * 78.233 + seed * 43.12) * 43758.5453;
-  return (n - Math.floor(n)) * 2 - 1;
-}
-
-function fbm2D(x, y, seed, octaves = 6) {
-  let value = 0, amplitude = 1, frequency = 1, maxValue = 0;
-  for (let i = 0; i < octaves; i++) {
-    value += amplitude * noise2D(x * frequency, y * frequency, seed + i * 17);
-    maxValue += amplitude;
-    amplitude *= 0.5;
-    frequency *= 2.0;
-  }
-  return value / maxValue;
-}
-
-// Route path builders for each level
 const ROUTE_BUILDERS = {
-  sector: (params, childIdx) =>
-    `/galaxy/${params.galaxyId}/star/${params.starId}/planet/${params.planetId}/region/${params.regionId}/sector/${params.sectorId}/area/${childIdx}`,
-  area: (params, childIdx) =>
-    `/galaxy/${params.galaxyId}/star/${params.starId}/planet/${params.planetId}/region/${params.regionId}/sector/${params.sectorId}/area/${params.areaId}/ground/${childIdx}`,
-  ground: (params, childIdx) =>
-    `/galaxy/${params.galaxyId}/star/${params.starId}/planet/${params.planetId}/region/${params.regionId}/sector/${params.sectorId}/area/${params.areaId}/ground/${params.groundId}/grain/${childIdx}`,
+  sector: (p, idx) =>
+    `/galaxy/${p.galaxyId}/star/${p.starId}/planet/${p.planetId}/region/${p.regionId}/sector/${p.sectorId}/area/${idx}`,
+  area: (p, idx) =>
+    `/galaxy/${p.galaxyId}/star/${p.starId}/planet/${p.planetId}/region/${p.regionId}/sector/${p.sectorId}/area/${p.areaId}/ground/${idx}`,
+  ground: (p, idx) =>
+    `/galaxy/${p.galaxyId}/star/${p.starId}/planet/${p.planetId}/region/${p.regionId}/sector/${p.sectorId}/area/${p.areaId}/ground/${p.groundId}/grain/${idx}`,
 };
 
 const SEED_BUILDERS = {
-  sector: (params) => `${params.galaxyId}${params.starId}${params.planetId}r${params.regionId}s${params.sectorId}`,
-  area: (params) => `${params.galaxyId}${params.starId}${params.planetId}r${params.regionId}s${params.sectorId}a${params.areaId}`,
-  ground: (params) => `${params.galaxyId}${params.starId}${params.planetId}r${params.regionId}s${params.sectorId}a${params.areaId}g${params.groundId}`,
+  sector: (p) => `${p.galaxyId}:${p.starId}:${p.planetId}:r${p.regionId}:s${p.sectorId}`,
+  area: (p) => `${p.galaxyId}:${p.starId}:${p.planetId}:r${p.regionId}:s${p.sectorId}:a${p.areaId}`,
+  ground: (p) => `${p.galaxyId}:${p.starId}:${p.planetId}:r${p.regionId}:s${p.sectorId}:a${p.areaId}:g${p.groundId}`,
 };
 
-// Biome palettes per zoom level (more granular = more detail)
-const LEVEL_PALETTES = {
-  sector: [
-    { name: "meadow",    color: [0.28, 0.48, 0.18], heightMin: 0.1 },
-    { name: "dense wood", color: [0.14, 0.30, 0.10], heightMin: 0.25 },
-    { name: "clearing",  color: [0.38, 0.50, 0.25], heightMin: 0.08 },
-    { name: "stream",    color: [0.10, 0.25, 0.50], heightMin: -0.1 },
-    { name: "rocky",     color: [0.40, 0.35, 0.28], heightMin: 0.35 },
-    { name: "scrub",     color: [0.45, 0.42, 0.22], heightMin: 0.15 },
-  ],
-  area: [
-    { name: "soil",      color: [0.40, 0.32, 0.20], heightMin: 0.05 },
-    { name: "moss",      color: [0.20, 0.38, 0.15], heightMin: 0.08 },
-    { name: "pebbles",   color: [0.50, 0.47, 0.40], heightMin: 0.12 },
-    { name: "mud",       color: [0.30, 0.25, 0.15], heightMin: 0.02 },
-    { name: "leaf litter",color:[0.35, 0.28, 0.12], heightMin: 0.06 },
-    { name: "clay",      color: [0.55, 0.38, 0.22], heightMin: 0.04 },
-  ],
-  ground: [
-    { name: "fine sand",  color: [0.72, 0.65, 0.48], heightMin: 0.02 },
-    { name: "coarse sand",color:[0.60, 0.52, 0.35], heightMin: 0.04 },
-    { name: "gravel",    color: [0.50, 0.48, 0.42], heightMin: 0.06 },
-    { name: "silt",      color: [0.45, 0.40, 0.30], heightMin: 0.01 },
-    { name: "loam",      color: [0.38, 0.30, 0.18], heightMin: 0.03 },
-    { name: "mineral",   color: [0.55, 0.55, 0.50], heightMin: 0.05 },
-  ],
+// Distinct scale regimes so Sector -> Area -> Ground feel genuinely 10,000,000x closer at every step!
+const LEVEL_CONFIG = {
+  sector: {
+    childLabel: "Area",
+    keysText: "~10⁴⁰ keys",
+    scaleUnit: "km",
+    slabW: 36,
+    slabD: 22,
+    amp: 4.4,
+    freq: 0.11,
+    hasStream: true,
+    streamY: -0.35,
+    cameraPos: [0, 17, 23],
+    cameraStart: [0, 12, 16],
+    propMode: "valley", // trees / spires / rock pillars
+    microNoise: 0.22,
+    featureNames: ["canyon floor", "terraced ridge", "basalt shelf", "mineral basin", "highland crest"],
+  },
+  area: {
+    childLabel: "Ground",
+    keysText: "~10³³ keys",
+    scaleUnit: "m",
+    slabW: 30,
+    slabD: 18,
+    amp: 2.6,
+    freq: 0.18,
+    hasStream: false,
+    streamY: -99,
+    cameraPos: [4, 12.5, 17.5],
+    cameraStart: [6, 10, 14],
+    propMode: "outcrop", // sculpted stratified boulders + glowing mineral veins
+    microNoise: 0.34,
+    featureNames: ["eroded gully", "sediment outcrop", "mineral seam", "scree slope", "weathered ledge"],
+  },
+  ground: {
+    childLabel: "Grain Bed",
+    keysText: "~10²⁶ keys",
+    scaleUnit: "mm",
+    slabW: 24,
+    slabD: 14,
+    amp: 1.15,
+    freq: 0.28,
+    hasStream: false,
+    streamY: -99,
+    cameraPos: [2, 8.2, 12.2],
+    cameraStart: [4, 7, 10],
+    propMode: "pebbles", // dense macro bed of faceted pebbles, quartz shards & soil clods
+    microNoise: 0.42,
+    featureNames: ["quartz bed", "fine sand ripple", "feldspar grit", "mica deposit", "mineral silt"],
+  },
 };
 
-const CHILD_LABELS = { sector: "Area", area: "Ground", ground: "Grain" };
+function sampleHeight(x, z, seedVal, cfg) {
+  const base = smoothFbm2D(x * cfg.freq, z * cfg.freq, seedVal, 5);
+  const ridge = ridgedFbm2D(x * cfg.freq * 1.6 + 15, z * cfg.freq * 1.6 - 9, seedVal + 53, 4);
+  const micro = smoothFbm2D(x * cfg.freq * 4.5, z * cfg.freq * 4.5, seedVal + 193, 3) * cfg.microNoise;
 
-// Create hex geometry
-function createHexGeo(radius, depth) {
-  const shape = new THREE.Shape();
-  for (let i = 0; i < 6; i++) {
-    const angle = (Math.PI / 3) * i - Math.PI / 6;
-    const x = radius * Math.cos(angle);
-    const y = radius * Math.sin(angle);
-    if (i === 0) shape.moveTo(x, y);
-    else shape.lineTo(x, y);
+  if (cfg.propMode === "valley") {
+    // Carve a dramatic winding canyon / river channel right through the valley
+    const meander = Math.sin(x * 0.16 + (seedVal % 7)) * 3.8;
+    const distToRiver = Math.abs(z - meander);
+    const canyonMask = THREE.MathUtils.smoothstep(distToRiver, 0.8, 5.2);
+    const terraced = Math.floor((ridge * 0.65 + base * 0.45 + 0.5) * 7) / 7;
+    return ((base * 0.5 + terraced * 0.5) * canyonMask + ridge * 0.55 * canyonMask - 0.32) * cfg.amp + micro;
   }
-  shape.closePath();
-  const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 1 });
-  geo.rotateX(-Math.PI / 2);
-  return geo;
+
+  if (cfg.propMode === "outcrop") {
+    // Stepped sedimentary strata & rocky erosion ledges
+    const raw = base * 0.55 + ridge * 0.65;
+    const strata = raw + Math.sin(raw * 11.0) * 0.08;
+    return (strata - 0.2) * cfg.amp + micro;
+  }
+
+  // Macro ground bed: wind-rippled sand waves + micro-pebble undulations
+  const ripple = Math.sin(x * 1.15 + z * 0.35 + base * 2.4) * 0.22;
+  return (base * 0.55 + ridge * 0.25 + ripple) * cfg.amp + micro;
 }
 
-function hexToWorld(col, row, hexRadius, gap, cols, rows) {
-  const w = (hexRadius + gap) * 2;
-  const h = hexRadius * Math.sqrt(3) + gap;
-  const x = col * w * 0.75;
-  const z = row * h + (col % 2 === 1 ? h * 0.5 : 0);
-  const cx = ((cols - 1) * w * 0.75) / 2;
-  const cz = ((rows - 1) * h + h * 0.5) / 2;
-  return [x - cx, z - cz];
+function blendPalette(palette, t) {
+  const clamped = THREE.MathUtils.clamp(t, 0, 1);
+  const scaled = clamped * (palette.length - 1);
+  const idx = Math.min(palette.length - 2, Math.floor(scaled));
+  const frac = scaled - idx;
+  return new THREE.Color(palette[idx]).lerp(new THREE.Color(palette[idx + 1]), frac);
+}
+
+// Sculpted terrain relief mesh with strata pedestal
+function SculptedTerrain({ seedVal, cfg, theme }) {
+  const { terrainGeo, baseGeo } = useMemo(() => {
+    const geo = new THREE.PlaneGeometry(cfg.slabW, cfg.slabD, 128, 84);
+    geo.rotateX(-Math.PI / 2);
+    const pos = geo.attributes.position;
+    const colors = new Float32Array(pos.count * 3);
+
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const z = pos.getZ(i);
+      const y = sampleHeight(x, z, seedVal, cfg);
+      pos.setY(i, y);
+
+      const normY = (y + cfg.amp * 0.55) / (cfg.amp * 1.45);
+      const c = blendPalette(theme.palette, normY);
+      // Add subtle mineral/strata banding at closer scales
+      const band =
+        cfg.propMode === "outcrop"
+          ? Math.sin(y * 7.5) * 0.055
+          : smoothFbm2D(x * 1.2, z * 1.2, seedVal + 313, 2) * 0.05;
+      colors[i * 3] = THREE.MathUtils.clamp(c.r + band, 0, 1);
+      colors[i * 3 + 1] = THREE.MathUtils.clamp(c.g + band, 0, 1);
+      colors[i * 3 + 2] = THREE.MathUtils.clamp(c.b + band, 0, 1);
+    }
+
+    geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    geo.computeVertexNormals();
+
+    const pedestal = new THREE.BoxGeometry(cfg.slabW + 0.3, 1.2, cfg.slabD + 0.3);
+    pedestal.translate(0, -cfg.amp * 0.55 - 0.85, 0);
+
+    return { terrainGeo: geo, baseGeo: pedestal };
+  }, [seedVal, cfg, theme]);
+
+  useEffect(
+    () => () => {
+      terrainGeo.dispose();
+      baseGeo.dispose();
+    },
+    [terrainGeo, baseGeo]
+  );
+
+  return (
+    <group>
+      <mesh geometry={terrainGeo} receiveShadow castShadow>
+        <meshStandardMaterial
+          vertexColors
+          roughness={cfg.propMode === "pebbles" ? 0.68 : 0.84}
+          metalness={cfg.propMode === "pebbles" ? 0.18 : 0.08}
+        />
+      </mesh>
+      <mesh geometry={baseGeo}>
+        <meshStandardMaterial color="#090b16" roughness={0.95} metalness={0.25} />
+      </mesh>
+    </group>
+  );
+}
+
+// Level-specific environmental detail props (valley spires/trees, outcrop boulders/crystals, macro pebbles/quartz)
+function EnvironmentalProps({ seedVal, cfg, theme }) {
+  const primaryRef = useRef();
+  const accentRef = useRef();
+
+  const { primaryGeo, primaryMat, accentGeo, accentMat, primaries, accents } = useMemo(() => {
+    const rand = createSeededRandom(`props:${cfg.propMode}:${seedVal}`);
+    let pGeo, pMat, aGeo, aMat;
+    const pList = [];
+    const aList = [];
+
+    if (cfg.propMode === "valley") {
+      pGeo =
+        theme.featureType === "iceCrystals"
+          ? new THREE.OctahedronGeometry(0.24, 0)
+          : theme.featureType === "forest" || theme.featureType === "coralTrees"
+            ? new THREE.ConeGeometry(0.26, 0.95, 6)
+            : new THREE.CylinderGeometry(0.12, 0.28, 1.05, 6);
+      pMat = new THREE.MeshStandardMaterial({
+        color: theme.palette[2],
+        roughness: theme.featureType === "iceCrystals" ? 0.2 : 0.85,
+        metalness: theme.featureType === "iceCrystals" ? 0.35 : 0.08,
+        flatShading: true,
+      });
+
+      aGeo = new THREE.DodecahedronGeometry(0.24, 0);
+      aMat = new THREE.MeshStandardMaterial({
+        color: theme.palette[3],
+        roughness: 0.92,
+        flatShading: true,
+      });
+
+      for (let i = 0; i < 360; i++) {
+        const x = (rand() - 0.5) * (cfg.slabW - 2.2);
+        const z = (rand() - 0.5) * (cfg.slabD - 2.2);
+        const y = sampleHeight(x, z, seedVal, cfg);
+        if (y < cfg.streamY + 0.35) continue;
+        const s = 0.5 + rand() * 1.15;
+        if (i < 250) {
+          pList.push({
+            x,
+            y: y + s * 0.32,
+            z,
+            sx: s,
+            sy: s * (theme.featureType === "iceCrystals" ? 2.1 : 1.15),
+            sz: s,
+            rx: 0,
+            ry: rand() * Math.PI * 2,
+            rz: (rand() - 0.5) * 0.15,
+            color: new THREE.Color(theme.palette[1 + Math.floor(rand() * 2)]),
+          });
+        } else {
+          aList.push({
+            x,
+            y: y + s * 0.1,
+            z,
+            sx: s * 1.2,
+            sy: s * 0.7,
+            sz: s * 1.1,
+            rx: rand() * Math.PI,
+            ry: rand() * Math.PI,
+            rz: 0,
+            color: new THREE.Color(theme.palette[3]),
+          });
+        }
+      }
+    } else if (cfg.propMode === "outcrop") {
+      // Rugged boulders + glowing crystalline mineral seams
+      pGeo = new THREE.DodecahedronGeometry(0.32, 0);
+      pMat = new THREE.MeshStandardMaterial({
+        roughness: 0.88,
+        metalness: 0.14,
+        flatShading: true,
+      });
+      aGeo = new THREE.OctahedronGeometry(0.16, 0);
+      aMat = new THREE.MeshStandardMaterial({
+        color: theme.accent,
+        emissive: theme.accent,
+        emissiveIntensity: 0.7,
+        roughness: 0.2,
+        metalness: 0.4,
+      });
+
+      for (let i = 0; i < 280; i++) {
+        const x = (rand() - 0.5) * (cfg.slabW - 1.6);
+        const z = (rand() - 0.5) * (cfg.slabD - 1.6);
+        const y = sampleHeight(x, z, seedVal, cfg);
+        const s = 0.45 + rand() * 1.45;
+        pList.push({
+          x,
+          y: y + s * 0.12,
+          z,
+          sx: s * (0.8 + rand() * 0.7),
+          sy: s * (0.45 + rand() * 0.55),
+          sz: s * (0.8 + rand() * 0.7),
+          rx: rand() * Math.PI,
+          ry: rand() * Math.PI,
+          rz: rand() * Math.PI,
+          color: blendPalette(theme.palette, 0.25 + rand() * 0.65),
+        });
+      }
+      for (let i = 0; i < 90; i++) {
+        const x = (rand() - 0.5) * (cfg.slabW - 2.0);
+        const z = (rand() - 0.5) * (cfg.slabD - 2.0);
+        const y = sampleHeight(x, z, seedVal, cfg);
+        const s = 0.5 + rand() * 1.1;
+        aList.push({
+          x,
+          y: y + s * 0.16,
+          z,
+          sx: s * 0.65,
+          sy: s * 1.9,
+          sz: s * 0.65,
+          rx: (rand() - 0.5) * 0.5,
+          ry: rand() * Math.PI * 2,
+          rz: (rand() - 0.5) * 0.5,
+          color: new THREE.Color(theme.accent),
+        });
+      }
+    } else {
+      // Macro soil & pebble bed — hundreds of faceted mineral pebbles & glittering quartz shards
+      pGeo = new THREE.IcosahedronGeometry(0.2, 0);
+      pMat = new THREE.MeshStandardMaterial({
+        roughness: 0.55,
+        metalness: 0.22,
+        flatShading: true,
+      });
+      aGeo = new THREE.OctahedronGeometry(0.13, 0);
+      aMat = new THREE.MeshStandardMaterial({
+        roughness: 0.18,
+        metalness: 0.45,
+        emissive: new THREE.Color(theme.accent),
+        emissiveIntensity: 0.25,
+        flatShading: true,
+      });
+
+      for (let i = 0; i < 520; i++) {
+        const x = (rand() - 0.5) * (cfg.slabW - 1.2);
+        const z = (rand() - 0.5) * (cfg.slabD - 1.2);
+        const y = sampleHeight(x, z, seedVal, cfg);
+        const s = 0.35 + rand() * 1.35;
+        const gCol = new THREE.Color(theme.grainColors[Math.floor(rand() * theme.grainColors.length)]);
+        pList.push({
+          x,
+          y: y + s * 0.08,
+          z,
+          sx: s * (0.8 + rand() * 0.6),
+          sy: s * (0.45 + rand() * 0.45),
+          sz: s * (0.8 + rand() * 0.6),
+          rx: rand() * Math.PI,
+          ry: rand() * Math.PI,
+          rz: rand() * Math.PI,
+          color: gCol,
+        });
+      }
+      for (let i = 0; i < 180; i++) {
+        const x = (rand() - 0.5) * (cfg.slabW - 1.2);
+        const z = (rand() - 0.5) * (cfg.slabD - 1.2);
+        const y = sampleHeight(x, z, seedVal, cfg);
+        const s = 0.4 + rand() * 0.95;
+        aList.push({
+          x,
+          y: y + s * 0.09,
+          z,
+          sx: s * 0.85,
+          sy: s * 1.15,
+          sz: s * 0.85,
+          rx: rand() * Math.PI,
+          ry: rand() * Math.PI,
+          rz: rand() * Math.PI,
+          color: new THREE.Color(theme.grainColors[Math.floor(rand() * theme.grainColors.length)]).lerp(
+            new THREE.Color("#ffffff"),
+            0.35
+          ),
+        });
+      }
+    }
+
+    return { primaryGeo: pGeo, primaryMat: pMat, accentGeo: aGeo, accentMat: aMat, primaries: pList, accents: aList };
+  }, [seedVal, cfg, theme]);
+
+  useEffect(() => {
+    const dummy = new THREE.Object3D();
+    if (primaryRef.current) {
+      primaries.forEach((p, i) => {
+        dummy.position.set(p.x, p.y, p.z);
+        dummy.rotation.set(p.rx, p.ry, p.rz);
+        dummy.scale.set(p.sx, p.sy, p.sz);
+        dummy.updateMatrix();
+        primaryRef.current.setMatrixAt(i, dummy.matrix);
+        primaryRef.current.setColorAt(i, p.color);
+      });
+      primaryRef.current.instanceMatrix.needsUpdate = true;
+      if (primaryRef.current.instanceColor) primaryRef.current.instanceColor.needsUpdate = true;
+    }
+    if (accentRef.current) {
+      accents.forEach((p, i) => {
+        dummy.position.set(p.x, p.y, p.z);
+        dummy.rotation.set(p.rx, p.ry, p.rz);
+        dummy.scale.set(p.sx, p.sy, p.sz);
+        dummy.updateMatrix();
+        accentRef.current.setMatrixAt(i, dummy.matrix);
+        accentRef.current.setColorAt(i, p.color);
+      });
+      accentRef.current.instanceMatrix.needsUpdate = true;
+      if (accentRef.current.instanceColor) accentRef.current.instanceColor.needsUpdate = true;
+    }
+  }, [primaries, accents]);
+
+  useEffect(
+    () => () => {
+      primaryGeo.dispose();
+      primaryMat.dispose();
+      accentGeo.dispose();
+      accentMat.dispose();
+    },
+    [primaryGeo, primaryMat, accentGeo, accentMat]
+  );
+
+  return (
+    <>
+      {primaries.length > 0 && <instancedMesh ref={primaryRef} args={[primaryGeo, primaryMat, primaries.length]} castShadow receiveShadow />}
+      {accents.length > 0 && <instancedMesh ref={accentRef} args={[accentGeo, accentMat, accents.length]} castShadow />}
+    </>
+  );
+}
+
+// Animated valley river/magma channel for Sector level
+function ValleyStream({ cfg, theme }) {
+  const mat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: liquidSurfaceVertexShader,
+        fragmentShader: liquidSurfaceFragmentShader,
+        uniforms: {
+          deepColor: { value: new THREE.Color(theme.waterColor).multiplyScalar(0.55) },
+          shallowColor: { value: new THREE.Color(theme.waterColor).lerp(new THREE.Color(theme.accent), 0.4) },
+          emissiveColor: { value: new THREE.Color(theme.waterEmissive) },
+          emissiveStrength: { value: theme.waterEmissiveIntensity },
+          time: { value: 0 },
+          waveAmp: { value: 0.05 },
+          opacity: { value: theme.isLiquidEmissive ? 0.95 : 0.85 },
+        },
+        transparent: true,
+      }),
+    [theme]
+  );
+
+  useEffect(() => () => mat.dispose(), [mat]);
+
+  useFrame(({ clock }) => {
+    mat.uniforms.time.value = clock.getElapsedTime();
+  });
+
+  if (!cfg.hasStream) return null;
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, cfg.streamY, 0]} material={mat}>
+      <planeGeometry args={[cfg.slabW - 0.5, cfg.slabD - 0.5, 64, 40]} />
+    </mesh>
+  );
+}
+
+// Floating atmospheric dust / ember motes for tactile macro depth
+function FloatingMotes({ seedVal, cfg, theme }) {
+  const ref = useRef();
+  const count = 160;
+  const geo = useMemo(() => {
+    const rand = createSeededRandom(`motes:${cfg.propMode}:${seedVal}`);
+    const pos = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      pos[i * 3] = (rand() - 0.5) * cfg.slabW;
+      pos[i * 3 + 1] = 0.5 + rand() * 4.5;
+      pos[i * 3 + 2] = (rand() - 0.5) * cfg.slabD;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    return g;
+  }, [seedVal, cfg]);
+
+  useEffect(() => () => geo.dispose(), [geo]);
+
+  useFrame(({ clock }) => {
+    if (!ref.current) return;
+    ref.current.position.y = Math.sin(clock.getElapsedTime() * 0.7) * 0.25;
+  });
+
+  const spriteTex = useMemo(() => getSoftParticleTexture(), []);
+
+  return (
+    <points ref={ref} geometry={geo}>
+      <pointsMaterial
+        map={spriteTex}
+        color={theme.accent}
+        size={0.42}
+        transparent
+        opacity={0.62}
+        blending={THREE.AdditiveBlending}
+        depthWrite={false}
+      />
+    </points>
+  );
+}
+
+// 20x10 = 200 interactive holographic LIDAR survey grid cells
+function SurveyGrid({ seedVal, cfg, theme, gridCols, gridRows, onChildHover, onChildClick }) {
+  const hitMeshRef = useRef();
+  const { raycaster, pointer, camera } = useThree();
+  const [hoveredIdx, setHoveredIdx] = useState(null);
+
+  const cellW = cfg.slabW / gridCols;
+  const cellD = cfg.slabD / gridRows;
+
+  const cells = useMemo(() => {
+    const list = [];
+    for (let c = 0; c < gridCols; c++) {
+      for (let r = 0; r < gridRows; r++) {
+        const wx = (c + 0.5) * cellW - cfg.slabW / 2;
+        const wz = (r + 0.5) * cellD - cfg.slabD / 2;
+        const rawY = sampleHeight(wx, wz, seedVal, cfg);
+        const wy = Math.max(cfg.streamY + 0.08, rawY + 0.08);
+        const fIdx = Math.abs(hashString(`${seedVal}:${c}:${r}`)) % cfg.featureNames.length;
+        list.push({
+          idx: c * gridRows + r,
+          wx,
+          wy,
+          wz,
+          feature: cfg.featureNames[fIdx],
+        });
+      }
+    }
+    return list;
+  }, [seedVal, cfg, gridCols, gridRows, cellW, cellD]);
+
+  const gridGeo = useMemo(() => {
+    const pts = [];
+    for (let r = 0; r <= gridRows; r++) {
+      const z = r * cellD - cfg.slabD / 2;
+      for (let c = 0; c < gridCols; c++) {
+        const x1 = c * cellW - cfg.slabW / 2;
+        const x2 = (c + 1) * cellW - cfg.slabW / 2;
+        const y1 = Math.max(cfg.streamY + 0.08, sampleHeight(x1, z, seedVal, cfg) + 0.07);
+        const y2 = Math.max(cfg.streamY + 0.08, sampleHeight(x2, z, seedVal, cfg) + 0.07);
+        pts.push(new THREE.Vector3(x1, y1, z), new THREE.Vector3(x2, y2, z));
+      }
+    }
+    for (let c = 0; c <= gridCols; c++) {
+      const x = c * cellW - cfg.slabW / 2;
+      for (let r = 0; r < gridRows; r++) {
+        const z1 = r * cellD - cfg.slabD / 2;
+        const z2 = (r + 1) * cellD - cfg.slabD / 2;
+        const y1 = Math.max(cfg.streamY + 0.08, sampleHeight(x, z1, seedVal, cfg) + 0.07);
+        const y2 = Math.max(cfg.streamY + 0.08, sampleHeight(x, z2, seedVal, cfg) + 0.07);
+        pts.push(new THREE.Vector3(x, y1, z1), new THREE.Vector3(x, y2, z2));
+      }
+    }
+    return new THREE.BufferGeometry().setFromPoints(pts);
+  }, [seedVal, cfg, gridCols, gridRows, cellW, cellD]);
+
+  const hitGeo = useMemo(() => {
+    const geo = new THREE.PlaneGeometry(cfg.slabW, cfg.slabD, 40, 24);
+    geo.rotateX(-Math.PI / 2);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const z = pos.getZ(i);
+      pos.setY(i, Math.max(cfg.streamY + 0.06, sampleHeight(x, z, seedVal, cfg) + 0.06));
+    }
+    geo.computeVertexNormals();
+    return geo;
+  }, [seedVal, cfg]);
+
+  useEffect(
+    () => () => {
+      gridGeo.dispose();
+      hitGeo.dispose();
+    },
+    [gridGeo, hitGeo]
+  );
+
+  const pointToIdx = useCallback(
+    (pt) => {
+      const c = Math.floor(((pt.x + cfg.slabW / 2) / cfg.slabW) * gridCols);
+      const r = Math.floor(((pt.z + cfg.slabD / 2) / cfg.slabD) * gridRows);
+      if (c < 0 || c >= gridCols || r < 0 || r >= gridRows) return null;
+      return c * gridRows + r;
+    },
+    [cfg.slabW, cfg.slabD, gridCols, gridRows]
+  );
+
+  useFrame(() => {
+    if (!hitMeshRef.current) return;
+    raycaster.setFromCamera(pointer, camera);
+    const hits = raycaster.intersectObject(hitMeshRef.current);
+    const idx = hits.length > 0 ? pointToIdx(hits[0].point) : null;
+    if (idx !== hoveredIdx) {
+      setHoveredIdx(idx);
+      onChildHover?.(idx);
+      document.body.style.cursor = idx !== null ? "pointer" : "default";
+    }
+  });
+
+  const hovered = hoveredIdx !== null ? cells[hoveredIdx] : null;
+
+  return (
+    <group>
+      <lineSegments geometry={gridGeo}>
+        <lineBasicMaterial color={theme.accent} transparent opacity={0.14} />
+      </lineSegments>
+
+      <mesh
+        ref={hitMeshRef}
+        geometry={hitGeo}
+        onClick={(e) => {
+          e.stopPropagation();
+          const idx = pointToIdx(e.point);
+          if (idx !== null) onChildClick?.(idx);
+        }}
+      >
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
+
+      {hovered && (
+        <group position={[hovered.wx, hovered.wy + 0.06, hovered.wz]}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]}>
+            <planeGeometry args={[cellW * 0.92, cellD * 0.92]} />
+            <meshBasicMaterial
+              color="#4df4ff"
+              transparent
+              opacity={0.42}
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+              side={THREE.DoubleSide}
+            />
+          </mesh>
+          <mesh position={[0, 1.05, 0]}>
+            <cylinderGeometry args={[0.03, 0.16, 2.1, 10, 1, true]} />
+            <meshBasicMaterial
+              color="#4df4ff"
+              transparent
+              opacity={0.34}
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+              side={THREE.DoubleSide}
+            />
+          </mesh>
+          <Html position={[0, 2.35, 0]} center style={{ pointerEvents: "none" }}>
+            <div
+              style={{
+                background: "rgba(8, 6, 26, 0.9)",
+                border: "1px solid rgba(77, 244, 255, 0.45)",
+                borderRadius: 5,
+                padding: "4px 10px",
+                fontFamily: '"Roboto Mono", monospace',
+                whiteSpace: "nowrap",
+                boxShadow: "0 0 14px rgba(77, 244, 255, 0.25)",
+              }}
+            >
+              <div style={{ color: "#4df4ff", fontSize: "0.64rem", fontWeight: 600 }}>
+                {cfg.childLabel} #{hovered.idx} · {hovered.feature}
+              </div>
+              <div style={{ color: "#b6f7ff", fontSize: "0.48rem", opacity: 0.8 }}>
+                {cfg.keysText} · Click to zoom closer
+              </div>
+            </div>
+          </Html>
+        </group>
+      )}
+    </group>
+  );
 }
 
 export default function TerrainTileView({
   level,
   gridCols = 20,
   gridRows = 10,
-  hexRadius = 1.0,
-  hexDepth = 0.25,
-  cameraHeight = 30,
-  noiseScale = 0.08,
-  noiseOctaves = 5,
-  heightScale = 0.4,
   onChildHover,
 }) {
   const params = useParams();
   const navigate = useNavigate();
-  const meshRef = useRef();
-  const cellCount = gridCols * gridRows;
-  const seed = SEED_BUILDERS[level]?.(params) ?? "default";
-  const seedVal = hashString(seed);
-  const gap = 0.04;
-  const palette = LEVEL_PALETTES[level] || LEVEL_PALETTES.sector;
-  const childLabel = CHILD_LABELS[level] || "Zone";
+  const controlsRef = useRef();
 
-  const hexGeo = useMemo(() => createHexGeo(hexRadius, hexDepth), [hexRadius, hexDepth]);
-  const hexMat = useMemo(
-    () => new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0.05, flatShading: true }),
-    []
-  );
+  const cfg = LEVEL_CONFIG[level] || LEVEL_CONFIG.sector;
+  const planetSeed = `${params.galaxyId}${params.starId}${params.planetId}`;
+  const planetType = useMemo(() => getRandomPlanetType(planetSeed), [planetSeed]);
+  const theme = useMemo(() => getPlanetBiomeTheme(planetType.id), [planetType.id]);
+  const seedStr = SEED_BUILDERS[level]?.(params) ?? "default";
+  const seedVal = useMemo(() => hashString(seedStr), [seedStr]);
 
-  const hexData = useMemo(() => {
-    const data = [];
-    for (let col = 0; col < gridCols; col++) {
-      for (let row = 0; row < gridRows; row++) {
-        const [wx, wz] = hexToWorld(col, row, hexRadius, gap, gridCols, gridRows);
-        const n = fbm2D(wx * noiseScale, wz * noiseScale, seedVal, noiseOctaves);
-        const biomeIdx = Math.floor(((n + 1) / 2) * palette.length) % palette.length;
-        const biome = palette[biomeIdx];
-        const height = biome.heightMin + Math.abs(n) * heightScale;
-        data.push({ col, row, wx, wz, biome, height, n });
-      }
-    }
-    return data;
-  }, [seedVal, gridCols, gridRows, hexRadius, gap, noiseScale, noiseOctaves, heightScale, palette]);
+  useEffect(() => () => { document.body.style.cursor = "default"; }, []);
 
-  const dummy = useMemo(() => new THREE.Object3D(), []);
-
-  React.useEffect(() => {
-    if (!meshRef.current) return;
-    for (let i = 0; i < cellCount; i++) {
-      const d = hexData[i];
-      dummy.position.set(d.wx, d.height, d.wz);
-      const scaleY = 0.5 + d.height * 1.5;
-      dummy.scale.set(1, Math.max(0.3, scaleY), 1);
-      dummy.updateMatrix();
-      meshRef.current.setMatrixAt(i, dummy.matrix);
-      const v = (hashString(`${seedVal}h${i}`) % 100) / 800;
-      const [r, g, b] = d.biome.color;
-      meshRef.current.setColorAt(i, new THREE.Color(r + v, g + v, b + v));
-    }
-    meshRef.current.instanceMatrix.needsUpdate = true;
-    meshRef.current.instanceColor.needsUpdate = true;
-  }, [hexData, seedVal, cellCount, dummy]);
-
-  const { raycaster, pointer, camera } = useThree();
-  const [hoveredIdx, setHoveredIdx] = useState(null);
-
-  useFrame(() => {
-    if (!meshRef.current) return;
-    raycaster.setFromCamera(pointer, camera);
-    const intersects = raycaster.intersectObject(meshRef.current);
-    if (intersects.length > 0) {
-      const idx = intersects[0].instanceId;
-      if (idx !== hoveredIdx) { setHoveredIdx(idx); onChildHover?.(idx); document.body.style.cursor = "pointer"; }
-    } else if (hoveredIdx !== null) { setHoveredIdx(null); onChildHover?.(null); document.body.style.cursor = "default"; }
-  });
-
-  // Recolor only the affected tiles when hover changes — not every tile every frame
-  const prevHoveredRef = React.useRef(null);
-  React.useEffect(() => {
-    if (!meshRef.current || !meshRef.current.instanceColor) {
-      prevHoveredRef.current = hoveredIdx;
-      return;
-    }
-    const colorFor = (i, highlighted) => {
-      const [r, g, b] = hexData[i].biome.color;
-      const v = (hashString(`${seedVal}h${i}`) % 100) / 800;
-      return highlighted
-        ? new THREE.Color(Math.min(1, r + 0.3), Math.min(1, g + 0.3), Math.min(1, b + 0.3))
-        : new THREE.Color(r + v, g + v, b + v);
-    };
-    const prev = prevHoveredRef.current;
-    if (prev !== null && prev !== hoveredIdx && hexData[prev]) {
-      meshRef.current.setColorAt(prev, colorFor(prev, false));
-    }
-    if (hoveredIdx !== null && hexData[hoveredIdx]) {
-      meshRef.current.setColorAt(hoveredIdx, colorFor(hoveredIdx, true));
-    }
-    prevHoveredRef.current = hoveredIdx;
-    meshRef.current.instanceColor.needsUpdate = true;
-  }, [hoveredIdx, hexData, seedVal]);
-
-  React.useEffect(() => { return () => { document.body.style.cursor = "default"; }; }, []);
-
-  const handleClick = useCallback(
-    (e) => {
-      e.stopPropagation();
-      const idx = e.instanceId;
-      if (idx == null) return;
+  const handleChildClick = useCallback(
+    (idx) => {
       const buildRoute = ROUTE_BUILDERS[level];
       if (buildRoute) navigate(buildRoute(params, idx));
     },
@@ -210,44 +678,46 @@ export default function TerrainTileView({
   return (
     <>
       <OrbitControls
-        {...ORBIT_CONTROLS}
-        minDistance={4}
-        maxDistance={cameraHeight * 1.5}
-        target={[0, 0, 0]}
+        ref={controlsRef}
+        minDistance={5}
+        maxDistance={46}
+        target={[0, 0.3, 0]}
         enableZoom
         enablePan
         enableRotate
-        dampingFactor={0.05}
+        enableDamping
+        dampingFactor={0.07}
+        minPolarAngle={Math.PI * 0.12}
         maxPolarAngle={Math.PI * 0.45}
       />
-      <ambientLight intensity={0.45} />
-      <directionalLight position={[-8, cameraHeight * 0.6, 8]} intensity={1.1} castShadow />
-      <directionalLight position={[5, 6, -3]} intensity={0.3} color="#aaccff" />
-      <Stars radius={500} depth={25} count={1000} factor={1} saturation={0.5} fade speed={0} />
-
-      <instancedMesh
-        ref={meshRef}
-        args={[hexGeo, hexMat, cellCount]}
-        castShadow
-        receiveShadow
-        onClick={handleClick}
+      <CameraArrival
+        position={cfg.cameraPos}
+        startOffset={cfg.cameraStart}
+        target={[0, 0.3, 0]}
+        controlsRef={controlsRef}
+        resetKey={seedStr}
       />
 
-      {hoveredIdx !== null && (() => {
-        const d = hexData[hoveredIdx];
-        return (
-          <Html position={[d.wx, d.height + 1, d.wz]} center style={{ pointerEvents: "none" }}>
-            <div style={{
-              color: "#4df4ff", fontSize: "0.6rem", fontFamily: '"Roboto Mono", monospace',
-              textShadow: "0 0 6px rgba(77, 244, 255, 0.6)", whiteSpace: "nowrap",
-              background: "rgba(10, 6, 30, 0.7)", padding: "2px 8px", borderRadius: 3,
-              border: "1px solid rgba(77, 244, 255, 0.2)",
-            }}>
-              {childLabel} {hoveredIdx} — {d.biome.name}
-            </div>
-          </Html>
-        );
-      })()}
+      <color attach="background" args={[theme.sky]} />
+      <fog attach="fog" args={[theme.fog, theme.fogNear * 0.85, theme.fogFar * 0.85]} />
+
+      <ambientLight intensity={0.44} color={theme.fillColor} />
+      <directionalLight position={[-18, 22, 16]} intensity={1.75} color={theme.sunColor} castShadow />
+      <directionalLight position={[14, 10, -12]} intensity={0.42} color={theme.fillColor} />
+
+      <SculptedTerrain seedVal={seedVal} cfg={cfg} theme={theme} />
+      <ValleyStream cfg={cfg} theme={theme} />
+      <EnvironmentalProps seedVal={seedVal} cfg={cfg} theme={theme} />
+      <FloatingMotes seedVal={seedVal} cfg={cfg} theme={theme} />
+      <SurveyGrid
+        seedVal={seedVal}
+        cfg={cfg}
+        theme={theme}
+        gridCols={gridCols}
+        gridRows={gridRows}
+        onChildHover={onChildHover}
+        onChildClick={handleChildClick}
+      />
     </>
   );
 }

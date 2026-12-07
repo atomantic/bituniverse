@@ -278,12 +278,14 @@ function SceneContent({
         animateCamera(controls, new THREE.Vector3(CAMERA.position[0], CAMERA.position[1], CAMERA.position[2]));
       },
       [KEYBOARD_ACTIONS.ZOOM_IN]: () => {
-        if (deepIdx >= 0 && deepIdx < DEEP_VIEWS.length - 1 && hoveredChild !== null) {
+        if (deepIdx >= 0 && deepIdx < DEEP_VIEWS.length - 1) {
           const currentPath = buildPath(params, view);
           const nextSeg = URL_SEGMENTS[deepIdx + 1];
-          navigate(`${currentPath}/${nextSeg}/${hoveredChild}`);
+          const targetChild = hoveredChild !== null ? hoveredChild : 0;
+          navigate(`${currentPath}/${nextSeg}/${targetChild}`);
         } else if (view === "planet" && galaxyId && starId && planetId) {
-          navigate(`/galaxy/${galaxyId}/star/${starId}/planet/${planetId}/region/0`);
+          const targetChild = hoveredChild !== null ? hoveredChild : 0;
+          navigate(`/galaxy/${galaxyId}/star/${starId}/planet/${planetId}/region/${targetChild}`);
         } else if (view === "solarSystem" && galaxyId && starId) {
           navigate(`/galaxy/${galaxyId}/star/${starId}/planet/0`);
         } else if (view === "galaxy" && galaxyId) {
@@ -317,28 +319,40 @@ function SceneContent({
       <pointLight position={[10, 10, 10]} intensity={1} />
       <pointLight position={[0, 0, 0]} intensity={2} color="#ffffff" />
 
-      <Stars
-        radius={view === "galaxy" ? 10000 : 500}
-        depth={view === "galaxy" ? 200 : 25}
-        count={view === "galaxy" ? 100000 : 2000}
-        factor={2} saturation={1} fade speed={0.001} color="#ffffff"
-      />
-      <Stars
-        radius={view === "galaxy" ? 8000 : 400}
-        depth={view === "galaxy" ? 100 : 15}
-        count={view === "galaxy" ? 50000 : 1000}
-        factor={4} saturation={1.5} fade speed={0.0005} color="#ffffff"
-      />
+      {/* Background starfield — rich on cosmic views, subtle on quantum views, hidden on bright terrain views */}
+      {(view === "galaxy" || view === "solarSystem" || view === "planet" || view === "grain" || view === "molecule" || view === "atom" || view === "quark") && (
+        <>
+          <Stars
+            radius={view === "galaxy" ? 10000 : 420}
+            depth={view === "galaxy" ? 200 : 50}
+            count={view === "galaxy" ? 100000 : view === "solarSystem" || view === "planet" ? 5000 : 1200}
+            factor={view === "galaxy" ? 2 : 3}
+            saturation={1}
+            fade
+            speed={0.001}
+            color="#ffffff"
+          />
+          {view === "galaxy" && (
+            <Stars
+              radius={8000}
+              depth={100}
+              count={50000}
+              factor={4}
+              saturation={1.5}
+              fade
+              speed={0.0005}
+              color="#ffffff"
+            />
+          )}
+        </>
+      )}
 
-      {/* Only render Scene-level OrbitControls for galaxy/solarSystem views.
-          All other views provide their own OrbitControls with appropriate zoom limits. */}
-      {(view === "galaxy" || view === "solarSystem") && (
+      {/* Only render Scene-level OrbitControls for galaxy view.
+          SolarSystemView and all deeper views provide their own OrbitControls + CameraArrival. */}
+      {view === "galaxy" && (
         <OrbitControls
           ref={controlsRef}
           {...ORBIT_CONTROLS}
-          // Solar-system scale needs much closer zoom limits than galaxy scale
-          minDistance={view === "solarSystem" ? 10 : ORBIT_CONTROLS.minDistance}
-          maxDistance={view === "solarSystem" ? 300 : ORBIT_CONTROLS.maxDistance}
           onEnd={(e) => {
             if (DEBUG_LOGGING) {
               const controls = e.target;
@@ -381,11 +395,25 @@ function SceneContent({
       <EffectComposer>
         <Bloom
           mipmapBlur
-          radius={BLOOM_PARAMS.bloomRadius}
+          radius={view === "galaxy" ? BLOOM_PARAMS.bloomRadius : 0.65}
           levels={6}
-          luminanceSmoothing={0.8}
-          luminanceThreshold={BLOOM_PARAMS.bloomThreshold}
-          intensity={BLOOM_PARAMS.bloomStrength}
+          luminanceSmoothing={0.82}
+          luminanceThreshold={
+            view === "galaxy"
+              ? BLOOM_PARAMS.bloomThreshold
+              : ["map", "sector", "region", "area", "ground"].includes(view)
+                ? 0.72
+                : 0.42
+          }
+          intensity={
+            view === "galaxy"
+              ? BLOOM_PARAMS.bloomStrength
+              : ["map", "sector", "region", "area", "ground"].includes(view)
+                ? 0.45
+                : ["quark", "atom", "solarSystem"].includes(view)
+                  ? 1.15
+                  : 0.75
+          }
         />
       </EffectComposer>
     </>
@@ -543,13 +571,82 @@ function Scene({ baseKeyOffset, onKeyOffsetChange, view = "galaxy" }) {
   const totalGalaxies = Number(TOTAL_KEYS / KEYS_PER_GALAXY);
   const keyspacePosition = (parseInt(baseKeyOffset, 10) / totalGalaxies) * 100;
 
-  const hoveredHexKey = useMemo(() => {
-    if (view !== "quark" || hoveredString === null) return null;
+  const navigate = useNavigate();
+  const [warpPulse, setWarpPulse] = useState(false);
+  const prevViewRef = useRef(view);
+
+  useEffect(() => {
+    if (prevViewRef.current !== view) {
+      prevViewRef.current = view;
+      setHoveredChild(null);
+      setHoveredString(null);
+      setWarpPulse(true);
+      const timer = setTimeout(() => setWarpPulse(false), 380);
+      return () => clearTimeout(timer);
+    }
+  }, [view]);
+
+  const activeStringId = hoveredString !== null ? hoveredString : parseInt(stringId ?? "0", 10) || 0;
+
+  const activeHexKey = useMemo(() => {
+    if (view !== "quark") return null;
     return computeHexKey(
       galaxyId, starId, planetId, regionId, sectorId, areaId,
-      groundId, grainId, moleculeId, atomId, quarkId, hoveredString
+      groundId, grainId, moleculeId, atomId, quarkId, activeStringId
     );
-  }, [view, hoveredString, galaxyId, starId, planetId, regionId, sectorId, areaId, groundId, grainId, moleculeId, atomId, quarkId]);
+  }, [view, activeStringId, galaxyId, starId, planetId, regionId, sectorId, areaId, groundId, grainId, moleculeId, atomId, quarkId]);
+
+  const stepDeeper = useCallback(() => {
+    const deepIdx = DEEP_VIEWS.indexOf(view);
+    if (view === "galaxy") {
+      navigate(`/galaxy/${galaxyId ?? 0}/star/0`);
+    } else if (view === "solarSystem") {
+      navigate(`/galaxy/${galaxyId}/star/${starId}/planet/0`);
+    } else if (view === "planet") {
+      navigate(`/galaxy/${galaxyId}/star/${starId}/planet/${planetId}/region/${hoveredChild ?? 0}`);
+    } else if (deepIdx >= 0 && deepIdx < DEEP_VIEWS.length - 1) {
+      const currentPath = buildPath(params, view);
+      const nextSeg = URL_SEGMENTS[deepIdx + 1];
+      navigate(`${currentPath}/${nextSeg}/${hoveredChild ?? 0}`);
+    }
+  }, [view, galaxyId, starId, planetId, hoveredChild, params, navigate]);
+
+  const stepUp = useCallback(() => {
+    const deepIdx = DEEP_VIEWS.indexOf(view);
+    if (deepIdx > 0) {
+      navigate(buildPath(params, DEEP_VIEWS[deepIdx - 1]));
+    } else if (view === "map") {
+      navigate(`/galaxy/${galaxyId}/star/${starId}/planet/${planetId}`);
+    } else if (view === "planet") {
+      navigate(`/galaxy/${galaxyId}/star/${starId}`);
+    } else if (view === "solarSystem") {
+      navigate(`/galaxy/${galaxyId}`);
+    }
+  }, [view, galaxyId, starId, planetId, params, navigate]);
+
+  const stepSiblingKey = useCallback((delta) => {
+    if (view !== "quark") return;
+    const cur = parseInt(stringId ?? "0", 10) || 0;
+    const next = ((cur + delta) % 500 + 500) % 500;
+    const parentPath = buildPath(params, "atom");
+    navigate(`${parentPath}/string/${next}`, { replace: true });
+  }, [view, stringId, params, navigate]);
+
+  const ALL_VIEW_META = {
+    galaxy:      { depth: 1,  name: "Galaxy",          next: "Star System" },
+    solarSystem: { depth: 2,  name: "Star System",     next: "Planet" },
+    planet:      { depth: 3,  name: "Planet",          next: "Region" },
+    map:         { depth: 4,  name: "Region",          next: "Sector" },
+    sector:      { depth: 5,  name: "Sector",          next: "Area" },
+    region:      { depth: 6,  name: "Area",            next: "Ground" },
+    area:        { depth: 7,  name: "Ground",          next: "Grain" },
+    ground:      { depth: 8,  name: "Grain",           next: "Molecule" },
+    grain:       { depth: 9,  name: "Molecule",        next: "Atom" },
+    molecule:    { depth: 10, name: "Atom",            next: "Quark" },
+    atom:        { depth: 11, name: "Quark",           next: "Bitcoin Key" },
+    quark:       { depth: 12, name: "Bitcoin Key",     next: null },
+  };
+  const currentMeta = ALL_VIEW_META[view] || ALL_VIEW_META.galaxy;
 
   const handleStarSelect = useCallback((star) => {
     if (star) { setSelectedStar(star); setSelectedPlanet(null); }
@@ -589,6 +686,20 @@ function Scene({ baseKeyOffset, onKeyOffsetChange, view = "galaxy" }) {
         />
       </Canvas>
 
+      {/* Subtle scale-shift radial warp pulse overlay */}
+      <Box
+        sx={{
+          position: "absolute",
+          inset: 0,
+          pointerEvents: "none",
+          zIndex: 5,
+          background:
+            "radial-gradient(circle at center, rgba(77, 244, 255, 0.18) 0%, rgba(255, 97, 216, 0.08) 42%, rgba(0, 0, 0, 0) 75%)",
+          opacity: warpPulse ? 1 : 0,
+          transition: "opacity 0.35s ease-out",
+        }}
+      />
+
       {/* HUD Overlay */}
       <Box sx={{ position: "absolute", inset: 0, pointerEvents: "none", display: "flex", flexDirection: "column" }}>
         {/* Top Bar */}
@@ -618,11 +729,122 @@ function Scene({ baseKeyOffset, onKeyOffsetChange, view = "galaxy" }) {
               {view === "grain" && <GrainWidget moleculeId={moleculeId} hoveredChild={hoveredChild} />}
               {view === "molecule" && <MoleculeWidget atomId={atomId} hoveredChild={hoveredChild} />}
               {view === "atom" && <AtomWidget quarkId={quarkId} hoveredChild={hoveredChild} />}
-              {view === "quark" && <QuarkWidget stringId={stringId} hexKey={hoveredHexKey} />}
+              {view === "quark" && (
+                <QuarkWidget
+                  stringId={activeStringId}
+                  hexKey={activeHexKey}
+                  isPreviewing={hoveredString !== null}
+                />
+              )}
             </Box>
           )}
           <ZoomDepthGauge view={view} />
-          <Box sx={{ flex: 1 }} />
+          <Box sx={{ flex: 1, position: "relative", display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center", pb: 1.25 }}>
+            {/* Scale Stepper Pill — effortless 1-click ascent/descent all the way to Bitcoin Key */}
+            <Box
+              sx={{
+                pointerEvents: "auto",
+                display: "flex",
+                alignItems: "center",
+                gap: 1,
+                px: 1.5,
+                py: 0.55,
+                borderRadius: "999px",
+                background: "rgba(8, 6, 26, 0.78)",
+                backdropFilter: "blur(10px)",
+                border: view === "quark"
+                  ? "1px solid rgba(255, 97, 216, 0.35)"
+                  : "1px solid rgba(77, 244, 255, 0.22)",
+                boxShadow: view === "quark"
+                  ? "0 0 22px rgba(255, 97, 216, 0.16)"
+                  : "0 0 18px rgba(77, 244, 255, 0.1)",
+              }}
+            >
+              {view !== "galaxy" && (
+                <Typography
+                  component="button"
+                  type="button"
+                  onClick={stepUp}
+                  sx={{
+                    background: "none", border: "none", padding: "2px 6px", font: "inherit",
+                    color: "var(--theme-accent)", fontSize: "0.54rem", cursor: "pointer",
+                    opacity: 0.75, borderRadius: "4px",
+                    "&:hover": { opacity: 1, background: "rgba(77, 244, 255, 0.12)", color: "#4df4ff" },
+                  }}
+                >
+                  ↑ Ascend
+                </Typography>
+              )}
+
+              <Typography sx={{ color: "var(--theme-text)", fontSize: "0.54rem", opacity: 0.5 }}>
+                {currentMeta.depth}/12
+              </Typography>
+              <Typography sx={{ color: view === "quark" ? "#ff61d8" : "#4df4ff", fontSize: "0.58rem", fontWeight: 700, letterSpacing: "0.06em" }}>
+                {currentMeta.name}
+              </Typography>
+
+              {currentMeta.next ? (
+                <Typography
+                  component="button"
+                  type="button"
+                  onClick={stepDeeper}
+                  sx={{
+                    background: "rgba(77, 244, 255, 0.12)",
+                    border: "1px solid rgba(77, 244, 255, 0.32)",
+                    padding: "2px 8px",
+                    font: "inherit",
+                    color: "#4df4ff",
+                    fontSize: "0.54rem",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                    borderRadius: "999px",
+                    "&:hover": { background: "rgba(77, 244, 255, 0.24)" },
+                  }}
+                >
+                  ↓ Dive to {currentMeta.next}
+                </Typography>
+              ) : (
+                <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+                  <Typography
+                    component="button"
+                    type="button"
+                    onClick={() => stepSiblingKey(-1)}
+                    sx={{
+                      background: "rgba(255, 97, 216, 0.12)",
+                      border: "1px solid rgba(255, 97, 216, 0.35)",
+                      padding: "2px 7px",
+                      font: "inherit",
+                      color: "#ff8ae2",
+                      fontSize: "0.52rem",
+                      cursor: "pointer",
+                      borderRadius: "999px",
+                      "&:hover": { background: "rgba(255, 97, 216, 0.25)" },
+                    }}
+                  >
+                    ← Prev Key
+                  </Typography>
+                  <Typography
+                    component="button"
+                    type="button"
+                    onClick={() => stepSiblingKey(1)}
+                    sx={{
+                      background: "rgba(255, 97, 216, 0.12)",
+                      border: "1px solid rgba(255, 97, 216, 0.35)",
+                      padding: "2px 7px",
+                      font: "inherit",
+                      color: "#ff8ae2",
+                      fontSize: "0.52rem",
+                      cursor: "pointer",
+                      borderRadius: "999px",
+                      "&:hover": { background: "rgba(255, 97, 216, 0.25)" },
+                    }}
+                  >
+                    Next Key →
+                  </Typography>
+                </Box>
+              )}
+            </Box>
+          </Box>
           {isInfoVisible && (
             <Box sx={{ width: 220, display: "flex", flexDirection: "column", gap: 0.75, p: 0.75, pointerEvents: "auto" }}>
               {view === "galaxy" && <GalaxyKeyspaceWidget selectedBody={selectedBody} />}

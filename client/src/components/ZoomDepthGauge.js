@@ -3,32 +3,38 @@ import { Box, Typography } from "@mui/material";
 import { useNavigate, useParams } from "react-router-dom";
 
 const ZOOM_LEVELS = [
-  { id: "galaxy",      label: "GAL", fullLabel: "Galaxy" },
-  { id: "solarSystem", label: "STR", fullLabel: "Star System" },
-  { id: "planet",      label: "PLN", fullLabel: "Planet" },
-  { id: "map",         label: "GLB", fullLabel: "Globe",      urlSegment: "region",   paramName: "regionId" },
-  { id: "sector",      label: "CNT", fullLabel: "Continent",  urlSegment: "sector",   paramName: "sectorId" },
-  { id: "region",      label: "RGN", fullLabel: "Region",     urlSegment: "area",     paramName: "areaId" },
-  { id: "area",        label: "ARE", fullLabel: "Area",       urlSegment: "ground",   paramName: "groundId" },
-  { id: "ground",      label: "GND", fullLabel: "Ground",     urlSegment: "grain",    paramName: "grainId" },
-  { id: "grain",       label: "GRN", fullLabel: "Grain",      urlSegment: "molecule", paramName: "moleculeId" },
-  { id: "molecule",    label: "MOL", fullLabel: "Molecule",   urlSegment: "atom",     paramName: "atomId" },
-  { id: "atom",        label: "ATM", fullLabel: "Atom",       urlSegment: "quark",    paramName: "quarkId" },
-  { id: "quark",       label: "QRK", fullLabel: "Quark",      urlSegment: "string",   paramName: "stringId" },
+  { id: "galaxy",      label: "GAL", fullLabel: "Galaxy (~10⁶⁵ keys)" },
+  { id: "solarSystem", label: "STR", fullLabel: "Star System (~10⁶² keys)" },
+  { id: "planet",      label: "PLN", fullLabel: "Planet (~10⁶¹ keys)" },
+  { id: "map",         label: "RGN", fullLabel: "Region (~10⁵⁴ keys)",   urlSegment: "region",   paramName: "regionId" },
+  { id: "sector",      label: "SEC", fullLabel: "Sector (~10⁴⁷ keys)",   urlSegment: "sector",   paramName: "sectorId" },
+  { id: "region",      label: "ARE", fullLabel: "Area (~10⁴⁰ keys)",     urlSegment: "area",     paramName: "areaId" },
+  { id: "area",        label: "GND", fullLabel: "Ground (~10³³ keys)",   urlSegment: "ground",   paramName: "groundId" },
+  { id: "ground",      label: "GRN", fullLabel: "Grain (~10²⁶ keys)",    urlSegment: "grain",    paramName: "grainId" },
+  { id: "grain",       label: "MOL", fullLabel: "Molecule (~10¹⁹ keys)", urlSegment: "molecule", paramName: "moleculeId" },
+  { id: "molecule",    label: "ATM", fullLabel: "Atom (~10¹² keys)",     urlSegment: "atom",     paramName: "atomId" },
+  { id: "atom",        label: "QRK", fullLabel: "Quark (~10⁵ keys)",     urlSegment: "quark",    paramName: "quarkId" },
+  { id: "quark",       label: "KEY", fullLabel: "Bitcoin Key (1 key)",   urlSegment: "string",   paramName: "stringId" },
 ];
 
 const DEEP_LEVELS = ZOOM_LEVELS.filter((l) => l.urlSegment);
 
+/**
+ * Builds a navigation path to ANY zoom level (both zooming UP to ancestors
+ * and stepping DOWN to any deeper level all the way to an individual Bitcoin key!).
+ */
 function buildNavPath(targetView, params) {
-  const segments = [`/galaxy/${params.galaxyId}`];
+  const gId = params.galaxyId ?? "0";
+  const sId = params.starId ?? "0";
+  const pId = params.planetId ?? "0";
+  const segments = [`/galaxy/${gId}`];
   if (targetView === "galaxy") return segments.join("");
-  segments.push(`/star/${params.starId}`);
+  segments.push(`/star/${sId}`);
   if (targetView === "solarSystem") return segments.join("");
-  segments.push(`/planet/${params.planetId}`);
+  segments.push(`/planet/${pId}`);
   if (targetView === "planet") return segments.join("");
   for (const level of DEEP_LEVELS) {
-    const val = params[level.paramName];
-    if (val == null) break;
+    const val = params[level.paramName] ?? "0";
     segments.push(`/${level.urlSegment}/${val}`);
     if (level.id === targetView) break;
   }
@@ -54,7 +60,8 @@ export default function ZoomDepthGauge({ view }) {
       {ZOOM_LEVELS.map((level, idx) => {
         const isCurrent = idx === currentIdx;
         const isVisited = idx <= currentIdx;
-        const isClickable = idx < currentIdx;
+        const isClickable = idx !== currentIdx;
+        const isKeyLevel = level.id === "quark";
 
         return (
           <React.Fragment key={level.id}>
@@ -62,16 +69,16 @@ export default function ZoomDepthGauge({ view }) {
               <Box
                 sx={{
                   width: 1,
-                  height: 4,
+                  height: 5,
                   background: isVisited
-                    ? "rgba(77, 244, 255, 0.25)"
-                    : "rgba(77, 244, 255, 0.06)",
+                    ? "rgba(77, 244, 255, 0.35)"
+                    : "rgba(77, 244, 255, 0.1)",
                   transition: "background 0.3s",
                 }}
               />
             )}
             <Box
-              title={level.fullLabel}
+              title={`${level.fullLabel}${idx > currentIdx ? " — Click to dive" : idx < currentIdx ? " — Click to ascend" : ""}`}
               onClick={
                 isClickable
                   ? () => navigate(buildNavPath(level.id, params))
@@ -82,22 +89,26 @@ export default function ZoomDepthGauge({ view }) {
                 alignItems: "center",
                 gap: 0.5,
                 cursor: isClickable ? "pointer" : "default",
-                py: 0.2,
-                px: 0.4,
+                py: 0.25,
+                px: 0.5,
                 borderRadius: "3px",
                 transition: "all 0.2s",
                 ...(isCurrent && {
-                  background: "rgba(77, 244, 255, 0.08)",
-                  boxShadow: "0 0 8px rgba(77, 244, 255, 0.2)",
+                  background: isKeyLevel ? "rgba(255, 97, 216, 0.14)" : "rgba(77, 244, 255, 0.12)",
+                  boxShadow: isKeyLevel
+                    ? "0 0 10px rgba(255, 97, 216, 0.3)"
+                    : "0 0 8px rgba(77, 244, 255, 0.25)",
                 }),
                 ...(isClickable && {
                   "&:hover": {
-                    background: "rgba(77, 244, 255, 0.12)",
+                    background: isKeyLevel ? "rgba(255, 97, 216, 0.18)" : "rgba(77, 244, 255, 0.16)",
                     "& .gauge-dot": {
-                      background: "var(--theme-secondary)",
-                      boxShadow: "0 0 4px var(--theme-glow-secondary)",
+                      background: isKeyLevel ? "#ff61d8" : "var(--theme-secondary)",
+                      boxShadow: isKeyLevel
+                        ? "0 0 6px rgba(255, 97, 216, 0.8)"
+                        : "0 0 5px var(--theme-glow-secondary)",
                     },
-                    "& .gauge-label": { opacity: 0.8 },
+                    "& .gauge-label": { opacity: 0.95 },
                   },
                 }),
               }}
@@ -105,16 +116,22 @@ export default function ZoomDepthGauge({ view }) {
               <Box
                 className="gauge-dot"
                 sx={{
-                  width: isCurrent ? 6 : 4,
-                  height: isCurrent ? 6 : 4,
+                  width: isCurrent ? 7 : 4,
+                  height: isCurrent ? 7 : 4,
                   borderRadius: "50%",
                   background: isCurrent
-                    ? "var(--theme-secondary)"
+                    ? isKeyLevel
+                      ? "#ff61d8"
+                      : "var(--theme-secondary)"
                     : isVisited
-                      ? "rgba(77, 244, 255, 0.4)"
-                      : "rgba(77, 244, 255, 0.08)",
+                      ? "rgba(77, 244, 255, 0.5)"
+                      : isKeyLevel
+                        ? "rgba(255, 97, 216, 0.35)"
+                        : "rgba(77, 244, 255, 0.18)",
                   boxShadow: isCurrent
-                    ? "0 0 6px var(--theme-glow-secondary)"
+                    ? isKeyLevel
+                      ? "0 0 8px rgba(255, 97, 216, 0.85)"
+                      : "0 0 6px var(--theme-glow-secondary)"
                     : "none",
                   animation: isCurrent
                     ? "depthGaugePulse 2s ease-in-out infinite"
@@ -126,14 +143,18 @@ export default function ZoomDepthGauge({ view }) {
               <Typography
                 className="gauge-label"
                 sx={{
-                  fontSize: "0.4rem",
+                  fontSize: "0.42rem",
                   letterSpacing: "0.08em",
                   color: isCurrent
-                    ? "var(--theme-secondary)"
-                    : "var(--theme-accent)",
-                  opacity: isCurrent ? 0.9 : isVisited ? 0.4 : 0.12,
+                    ? isKeyLevel
+                      ? "#ff61d8"
+                      : "var(--theme-secondary)"
+                    : isKeyLevel
+                      ? "#ff8ae2"
+                      : "var(--theme-accent)",
+                  opacity: isCurrent ? 1 : isVisited ? 0.55 : 0.28,
                   whiteSpace: "nowrap",
-                  fontWeight: isCurrent ? 600 : 400,
+                  fontWeight: isCurrent ? 700 : 500,
                   lineHeight: 1,
                   transition: "all 0.2s",
                 }}

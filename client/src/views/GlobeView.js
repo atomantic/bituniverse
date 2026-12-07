@@ -1,537 +1,493 @@
-import React, { useRef, useMemo, useState, useCallback } from "react";
+import React, { useRef, useMemo, useState, useCallback, useEffect } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls, Html } from "@react-three/drei";
 import { useParams, useNavigate } from "react-router-dom";
-import { hashString } from "../config/planetTypes";
+import { getRandomPlanetType, hashString } from "../config/planetTypes";
+import {
+  CameraArrival,
+  smoothFbm2D,
+  ridgedFbm2D,
+  getPlanetBiomeTheme,
+  createSeededRandom,
+  getSoftParticleTexture,
+} from "../utils/sceneKit";
+import {
+  liquidSurfaceVertexShader,
+  liquidSurfaceFragmentShader,
+} from "../shaders/CosmicShaders";
 
-// Grid layout
-const HEX_RADIUS = 1.0;
-const HEX_H = HEX_RADIUS * Math.sqrt(3);
+// 22 x 14 = 308 sectors (matches VISIBLE_SECTORS in keyspaceHierarchy.js)
 const COLS = 22;
 const ROWS = 14;
-const CELL_COUNT = COLS * ROWS;
-const GAP = 0.04;
+const SLAB_W = 40;
+const SLAB_D = 26;
+const WATER_LEVEL = 0.0;
 
-// Elevation
-const LAND_Y = 0.0;
-const WATER_Y = -0.35;
-const BEACH_Y = -0.05;
-const CLIFF_DEPTH = 0.6; // how deep land hex sides go
-
-function noise2D(x, y, seed) {
-  const n = Math.sin(x * 12.9898 + y * 78.233 + seed * 43.12) * 43758.5453;
-  return (n - Math.floor(n)) * 2 - 1;
+function sampleRegionHeight(x, z, seedVal) {
+  const nx = x / (SLAB_W * 0.5);
+  const nz = z / (SLAB_D * 0.5);
+  const radial = Math.sqrt(nx * nx * 0.85 + nz * nz * 0.95);
+  const continent = smoothFbm2D(x * 0.085, z * 0.085, seedVal, 5);
+  const mountain = ridgedFbm2D(x * 0.14 + 12, z * 0.14 - 7, seedVal + 71, 4);
+  const micro = smoothFbm2D(x * 0.42, z * 0.42, seedVal + 211, 3) * 0.25;
+  const falloff = Math.max(0, 1 - Math.pow(radial * 0.92, 2.2));
+  const raw = (continent * 0.65 + 0.28) * falloff + mountain * 0.85 * Math.pow(falloff, 1.3) + micro;
+  return (raw - 0.36) * 5.2;
 }
 
-function fbm2D(x, y, seed, octaves = 6) {
-  let value = 0, amplitude = 1, frequency = 1, maxValue = 0;
-  for (let i = 0; i < octaves; i++) {
-    value += amplitude * noise2D(x * frequency, y * frequency, seed + i * 17);
-    maxValue += amplitude;
-    amplitude *= 0.5;
-    frequency *= 2.0;
-  }
-  return value / maxValue;
+function classifyElevation(y, theme) {
+  if (y < WATER_LEVEL - 0.15) return theme.isLiquidEmissive ? "magma basin" : "deep basin";
+  if (y < WATER_LEVEL + 0.35) return "shoreline";
+  if (y < 1.35) return "lowlands";
+  if (y < 2.55) return "highlands";
+  return "alpine ridge";
 }
 
-function hexToWorld(col, row) {
-  const w = (HEX_RADIUS + GAP) * 2;
-  const h = HEX_H + GAP;
-  const x = col * w * 0.75;
-  const z = row * h + (col % 2 === 1 ? h * 0.5 : 0);
-  const cx = ((COLS - 1) * w * 0.75) / 2;
-  const cz = ((ROWS - 1) * h + h * 0.5) / 2;
-  return [x - cx, z - cz];
+function colorForHeight(y, palette) {
+  const c0 = new THREE.Color(palette[0]);
+  const c1 = new THREE.Color(palette[1]);
+  const c2 = new THREE.Color(palette[2]);
+  const c3 = new THREE.Color(palette[3]);
+  const c4 = new THREE.Color(palette[4]);
+  const t = THREE.MathUtils.clamp((y + 1.8) / 5.4, 0, 1);
+  if (t < 0.25) return c0.lerp(c1, t / 0.25);
+  if (t < 0.5) return c1.lerp(c2, (t - 0.25) / 0.25);
+  if (t < 0.78) return c2.lerp(c3, (t - 0.5) / 0.28);
+  return c3.lerp(c4, (t - 0.78) / 0.22);
 }
 
-// Create hex prism geometry
-function createHexGeo(radius, depth) {
-  const shape = new THREE.Shape();
-  for (let i = 0; i < 6; i++) {
-    const angle = (Math.PI / 3) * i - Math.PI / 6;
-    if (i === 0) shape.moveTo(radius * Math.cos(angle), radius * Math.sin(angle));
-    else shape.lineTo(radius * Math.cos(angle), radius * Math.sin(angle));
-  }
-  shape.closePath();
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth,
-    bevelEnabled: true,
-    bevelThickness: 0.04,
-    bevelSize: 0.04,
-    bevelSegments: 1,
-  });
-  geo.rotateX(-Math.PI / 2);
-  return geo;
-}
+// Sculpted continuous planetary region relief + cutaway geological crust base
+function RegionRelief({ seedVal, theme }) {
+  const { terrainGeo, crustGeo } = useMemo(() => {
+    const segX = 140;
+    const segZ = 96;
+    const geo = new THREE.PlaneGeometry(SLAB_W, SLAB_D, segX, segZ);
+    geo.rotateX(-Math.PI / 2);
 
-// Generate coherent island terrain using threshold on noise
-function generateTerrain(seedVal) {
-  const data = [];
-  // Island shape: use low-frequency noise with distance falloff from center
-  for (let col = 0; col < COLS; col++) {
-    for (let row = 0; row < ROWS; row++) {
-      const [wx, wz] = hexToWorld(col, row);
-      // Normalized distance from center (0=center, 1=edge)
-      const maxDist = Math.max(COLS * 0.75, ROWS * HEX_H * 0.5);
-      const dist = Math.sqrt(wx * wx + wz * wz) / maxDist;
+    const pos = geo.attributes.position;
+    const colors = new Float32Array(pos.count * 3);
 
-      // Island mask: prefer land near center, water near edges
-      const islandNoise = fbm2D(wx * 0.06, wz * 0.06, seedVal, 5);
-      const islandValue = islandNoise - dist * 1.2 + 0.3;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const z = pos.getZ(i);
+      const y = sampleRegionHeight(x, z, seedVal);
+      pos.setY(i, y);
 
-      // Moisture for biome selection
-      const moisture = fbm2D(wx * 0.08 + 50, wz * 0.08 + 50, seedVal + 42, 4);
-
-      let biome;
-      if (islandValue < -0.15) {
-        biome = "water";
-      } else if (islandValue < 0.0) {
-        biome = "coast"; // beach/shallow boundary
-      } else if (islandValue > 0.4) {
-        biome = moisture > 0.1 ? "dense_forest" : "highland";
-      } else if (islandValue > 0.2) {
-        biome = moisture > 0 ? "forest" : "grass";
-      } else {
-        biome = "grass";
-      }
-
-      data.push({ col, row, wx, wz, biome, islandValue, moisture });
-    }
-  }
-  return data;
-}
-
-// Biome visual properties
-const BIOME_COLORS = {
-  water:        [0.15, 0.35, 0.65],
-  coast:        [0.72, 0.68, 0.50],
-  grass:        [0.45, 0.62, 0.28],
-  forest:       [0.22, 0.48, 0.18],
-  dense_forest: [0.14, 0.38, 0.12],
-  highland:     [0.48, 0.44, 0.32],
-};
-
-function HexTerrain({ hexData, seedVal, onSectorHover, onSectorClick }) {
-  const landRef = useRef();
-  const waterRef = useRef();
-
-  const landGeo = useMemo(() => createHexGeo(HEX_RADIUS, CLIFF_DEPTH), []);
-  const landMat = useMemo(() => new THREE.MeshStandardMaterial({
-    roughness: 0.85, metalness: 0.02, flatShading: true,
-  }), []);
-
-  const waterGeo = useMemo(() => createHexGeo(HEX_RADIUS, 0.15), []);
-  const waterMat = useMemo(() => new THREE.MeshStandardMaterial({
-    color: "#1a4a80", roughness: 0.3, metalness: 0.4, flatShading: true,
-  }), []);
-
-  const landHexes = useMemo(() => hexData.filter(d => d.biome !== "water"), [hexData]);
-  const waterHexes = useMemo(() => hexData.filter(d => d.biome === "water"), [hexData]);
-
-  // Index maps for raycasting
-  const landIndexMap = useMemo(() => {
-    const map = new Map();
-    landHexes.forEach((d, i) => {
-      const globalIdx = hexData.indexOf(d);
-      map.set(i, globalIdx);
-    });
-    return map;
-  }, [landHexes, hexData]);
-
-  const waterIndexMap = useMemo(() => {
-    const map = new Map();
-    waterHexes.forEach((d, i) => {
-      const globalIdx = hexData.indexOf(d);
-      map.set(i, globalIdx);
-    });
-    return map;
-  }, [waterHexes, hexData]);
-
-  const dummy = useMemo(() => new THREE.Object3D(), []);
-
-  // Place land tiles
-  React.useEffect(() => {
-    if (!landRef.current) return;
-    for (let i = 0; i < landHexes.length; i++) {
-      const d = landHexes[i];
-      const y = d.biome === "coast" ? BEACH_Y : LAND_Y;
-      dummy.position.set(d.wx, y, d.wz);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      landRef.current.setMatrixAt(i, dummy.matrix);
-
-      const base = BIOME_COLORS[d.biome] || BIOME_COLORS.grass;
-      const v = (hashString(`${seedVal}c${d.col}${d.row}`) % 100) / 500 - 0.1;
-      landRef.current.setColorAt(i, new THREE.Color(
-        Math.max(0, Math.min(1, base[0] + v)),
-        Math.max(0, Math.min(1, base[1] + v)),
-        Math.max(0, Math.min(1, base[2] + v))
-      ));
-    }
-    landRef.current.instanceMatrix.needsUpdate = true;
-    landRef.current.instanceColor.needsUpdate = true;
-  }, [landHexes, seedVal, dummy]);
-
-  // Place water tiles
-  React.useEffect(() => {
-    if (!waterRef.current) return;
-    for (let i = 0; i < waterHexes.length; i++) {
-      const d = waterHexes[i];
-      dummy.position.set(d.wx, WATER_Y, d.wz);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      waterRef.current.setMatrixAt(i, dummy.matrix);
-    }
-    waterRef.current.instanceMatrix.needsUpdate = true;
-  }, [waterHexes, dummy]);
-
-  const { raycaster, pointer, camera } = useThree();
-  const [hoveredIdx, setHoveredIdx] = useState(null);
-
-  useFrame(() => {
-    raycaster.setFromCamera(pointer, camera);
-    let foundIdx = null;
-
-    // Check land first
-    if (landRef.current) {
-      const hits = raycaster.intersectObject(landRef.current);
-      if (hits.length > 0) {
-        foundIdx = landIndexMap.get(hits[0].instanceId);
-      }
-    }
-    // Then water
-    if (foundIdx === null && waterRef.current) {
-      const hits = raycaster.intersectObject(waterRef.current);
-      if (hits.length > 0) {
-        foundIdx = waterIndexMap.get(hits[0].instanceId);
-      }
+      const c = colorForHeight(y, theme.palette);
+      // Slight slope/ridge micro-variation
+      const v = smoothFbm2D(x * 0.9, z * 0.9, seedVal + 409, 2) * 0.06;
+      colors[i * 3] = THREE.MathUtils.clamp(c.r + v, 0, 1);
+      colors[i * 3 + 1] = THREE.MathUtils.clamp(c.g + v, 0, 1);
+      colors[i * 3 + 2] = THREE.MathUtils.clamp(c.b + v, 0, 1);
     }
 
-    if (foundIdx !== hoveredIdx) {
-      setHoveredIdx(foundIdx);
-      onSectorHover?.(foundIdx);
-      document.body.style.cursor = foundIdx !== null ? "pointer" : "default";
-    }
-  });
+    geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    geo.computeVertexNormals();
 
-  // Recolor only the affected land tiles when hover changes — not all ~300 every frame
-  const landIdxByGlobal = React.useMemo(() => {
-    const map = new Map();
-    landIndexMap.forEach((globalIdx, i) => map.set(globalIdx, i));
-    return map;
-  }, [landIndexMap]);
+    // Subtle geological cutaway pedestal slab beneath the relief
+    const base = new THREE.BoxGeometry(SLAB_W + 0.4, 1.4, SLAB_D + 0.4);
+    base.translate(0, -2.55, 0);
 
-  const colorLandTile = React.useCallback((i, highlighted) => {
-    const d = landHexes[i];
-    if (!d) return null;
-    const base = BIOME_COLORS[d.biome] || BIOME_COLORS.grass;
-    const v = (hashString(`${seedVal}c${d.col}${d.row}`) % 100) / 500 - 0.1;
-    const [r, g, b] = highlighted
-      ? [Math.min(1, base[0] + 0.2), Math.min(1, base[1] + 0.2), Math.min(1, base[2] + 0.2)]
-      : [Math.max(0, base[0] + v), Math.max(0, base[1] + v), Math.max(0, base[2] + v)];
-    return new THREE.Color(r, g, b);
-  }, [landHexes, seedVal]);
+    return { terrainGeo: geo, crustGeo: base };
+  }, [seedVal, theme]);
 
-  const prevHoveredRef = React.useRef(null);
-  React.useEffect(() => {
-    if (!landRef.current || !landRef.current.instanceColor) {
-      prevHoveredRef.current = hoveredIdx;
-      return;
-    }
-    const prev = prevHoveredRef.current;
-    if (prev !== null && prev !== hoveredIdx && landIdxByGlobal.has(prev)) {
-      const c = colorLandTile(landIdxByGlobal.get(prev), false);
-      if (c) landRef.current.setColorAt(landIdxByGlobal.get(prev), c);
-    }
-    if (hoveredIdx !== null && landIdxByGlobal.has(hoveredIdx)) {
-      const i = landIdxByGlobal.get(hoveredIdx);
-      const c = colorLandTile(i, true);
-      if (c) landRef.current.setColorAt(i, c);
-    }
-    prevHoveredRef.current = hoveredIdx;
-    landRef.current.instanceColor.needsUpdate = true;
-  }, [hoveredIdx, landIdxByGlobal, colorLandTile]);
-
-  const handleClick = useCallback((e) => {
-    e.stopPropagation();
-    // Determine global index from land or water
-    if (landRef.current) {
-      const hits = raycaster.intersectObject(landRef.current);
-      if (hits.length > 0) {
-        const idx = landIndexMap.get(hits[0].instanceId);
-        if (idx != null) onSectorClick?.(idx);
-        return;
-      }
-    }
-    if (waterRef.current) {
-      const hits = raycaster.intersectObject(waterRef.current);
-      if (hits.length > 0) {
-        const idx = waterIndexMap.get(hits[0].instanceId);
-        if (idx != null) onSectorClick?.(idx);
-      }
-    }
-  }, [onSectorClick, landIndexMap, waterIndexMap, raycaster]);
+  useEffect(
+    () => () => {
+      terrainGeo.dispose();
+      crustGeo.dispose();
+    },
+    [terrainGeo, crustGeo]
+  );
 
   return (
-    <group onClick={handleClick}>
-      {landHexes.length > 0 && (
-        <instancedMesh ref={landRef} args={[landGeo, landMat, landHexes.length]} castShadow receiveShadow />
-      )}
-      {waterHexes.length > 0 && (
-        <instancedMesh ref={waterRef} args={[waterGeo, waterMat, waterHexes.length]} receiveShadow />
-      )}
+    <group>
+      <mesh geometry={terrainGeo} receiveShadow castShadow>
+        <meshStandardMaterial vertexColors roughness={0.82} metalness={0.08} />
+      </mesh>
+      <mesh geometry={crustGeo}>
+        <meshStandardMaterial color="#0b0c18" roughness={0.95} metalness={0.2} />
+      </mesh>
+      {/* Glowing holographic surveyor rim frame around the region slab */}
+      <lineSegments position={[0, -1.85, 0]}>
+        <edgesGeometry args={[new THREE.BoxGeometry(SLAB_W + 0.6, 1.45, SLAB_D + 0.6)]} />
+        <lineBasicMaterial color={theme.accent} transparent opacity={0.35} />
+      </lineSegments>
     </group>
   );
 }
 
-// Trees: conifers and deciduous, properly sized
-function Trees({ hexData, seedVal }) {
-  const treeData = useMemo(() => {
-    const items = [];
-    for (const d of hexData) {
-      if (!["grass", "forest", "dense_forest"].includes(d.biome)) continue;
-      const count = d.biome === "dense_forest" ? 6 : d.biome === "forest" ? 3 : 1;
-      for (let t = 0; t < count; t++) {
-        const h = hashString(`${seedVal}t${d.col}${d.row}${t}`);
-        const angle = ((h % 360) / 360) * Math.PI * 2;
-        const dist = ((h % 80) / 80) * HEX_RADIUS * 0.6;
-        const x = d.wx + Math.cos(angle) * dist;
-        const z = d.wz + Math.sin(angle) * dist;
-        const scale = 0.6 + (h % 50) / 80;
-        const type = h % 3; // 0=conifer, 1=deciduous, 2=tall conifer
-        items.push({ x, z, scale, type });
-      }
-    }
-    return items;
-  }, [hexData, seedVal]);
-
-  // Conifer: cone
-  const coniferGeo = useMemo(() => new THREE.ConeGeometry(0.18, 0.7, 6), []);
-  const coniferMat = useMemo(() => new THREE.MeshStandardMaterial({ color: "#1e5c28", roughness: 0.85 }), []);
-  // Deciduous: sphere
-  const decidGeo = useMemo(() => new THREE.SphereGeometry(0.22, 6, 5), []);
-  const decidMat = useMemo(() => new THREE.MeshStandardMaterial({ color: "#2e6a20", roughness: 0.8 }), []);
-  // Trunks
-  const trunkGeo = useMemo(() => new THREE.CylinderGeometry(0.03, 0.05, 0.35, 5), []);
-  const trunkMat = useMemo(() => new THREE.MeshStandardMaterial({ color: "#5a3a1a", roughness: 0.95 }), []);
-
-  const conifers = useMemo(() => treeData.filter(t => t.type === 0 || t.type === 2), [treeData]);
-  const deciduous = useMemo(() => treeData.filter(t => t.type === 1), [treeData]);
-  const allTrunks = useMemo(() => [...conifers, ...deciduous], [conifers, deciduous]);
-
-  const coniferRef = useRef();
-  const decidRef = useRef();
-  const trunkRef = useRef();
-  const dummy = useMemo(() => new THREE.Object3D(), []);
-
-  React.useEffect(() => {
-    if (coniferRef.current) {
-      for (let i = 0; i < conifers.length; i++) {
-        const t = conifers[i];
-        const h = t.type === 2 ? t.scale * 1.3 : t.scale;
-        dummy.position.set(t.x, LAND_Y + h * 0.5 + 0.2, t.z);
-        dummy.scale.set(t.scale, h, t.scale);
-        dummy.updateMatrix();
-        coniferRef.current.setMatrixAt(i, dummy.matrix);
-        // Color variation
-        const v = (hashString(`${t.x}${t.z}`) % 40) / 200;
-        coniferRef.current.setColorAt(i, new THREE.Color(0.12 + v, 0.36 + v, 0.16 + v));
-      }
-      coniferRef.current.instanceMatrix.needsUpdate = true;
-      coniferRef.current.instanceColor.needsUpdate = true;
-    }
-    if (decidRef.current) {
-      for (let i = 0; i < deciduous.length; i++) {
-        const t = deciduous[i];
-        dummy.position.set(t.x, LAND_Y + t.scale * 0.5 + 0.3, t.z);
-        dummy.scale.setScalar(t.scale);
-        dummy.updateMatrix();
-        decidRef.current.setMatrixAt(i, dummy.matrix);
-        const v = (hashString(`${t.x}${t.z}d`) % 40) / 200;
-        decidRef.current.setColorAt(i, new THREE.Color(0.18 + v, 0.42 + v, 0.12 + v));
-      }
-      decidRef.current.instanceMatrix.needsUpdate = true;
-      decidRef.current.instanceColor.needsUpdate = true;
-    }
-    if (trunkRef.current) {
-      for (let i = 0; i < allTrunks.length; i++) {
-        const t = allTrunks[i];
-        dummy.position.set(t.x, LAND_Y + 0.1, t.z);
-        dummy.scale.set(t.scale, t.scale, t.scale);
-        dummy.updateMatrix();
-        trunkRef.current.setMatrixAt(i, dummy.matrix);
-      }
-      trunkRef.current.instanceMatrix.needsUpdate = true;
-    }
-  }, [conifers, deciduous, allTrunks, dummy]);
-
-  return (
-    <>
-      {conifers.length > 0 && <instancedMesh ref={coniferRef} args={[coniferGeo, coniferMat, conifers.length]} castShadow />}
-      {deciduous.length > 0 && <instancedMesh ref={decidRef} args={[decidGeo, decidMat, deciduous.length]} castShadow />}
-      {allTrunks.length > 0 && <instancedMesh ref={trunkRef} args={[trunkGeo, trunkMat, allTrunks.length]} />}
-    </>
+// Animated shader liquid (ocean / molten magma / cryo-methane / acid pools)
+function AnimatedLiquid({ theme }) {
+  const mat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: liquidSurfaceVertexShader,
+        fragmentShader: liquidSurfaceFragmentShader,
+        uniforms: {
+          deepColor: { value: new THREE.Color(theme.waterColor).multiplyScalar(0.55) },
+          shallowColor: { value: new THREE.Color(theme.waterColor).lerp(new THREE.Color(theme.accent), 0.35) },
+          emissiveColor: { value: new THREE.Color(theme.waterEmissive) },
+          emissiveStrength: { value: theme.waterEmissiveIntensity },
+          time: { value: 0 },
+          waveAmp: { value: 0.08 },
+          opacity: { value: theme.isLiquidEmissive ? 0.96 : 0.84 },
+        },
+        transparent: true,
+      }),
+    [theme]
   );
-}
 
-// Simple houses on grass tiles
-function Houses({ hexData, seedVal }) {
-  const houseData = useMemo(() => {
-    const items = [];
-    for (const d of hexData) {
-      if (d.biome !== "grass") continue;
-      const h = hashString(`${seedVal}house${d.col}${d.row}`);
-      if (h % 8 !== 0) continue; // ~12% of grass tiles get a house
-      const angle = ((h % 360) / 360) * Math.PI * 2;
-      const dist = ((h % 60) / 60) * HEX_RADIUS * 0.3;
-      items.push({
-        x: d.wx + Math.cos(angle) * dist,
-        z: d.wz + Math.sin(angle) * dist,
-        rotY: (h % 6) * Math.PI / 3,
-        scale: 0.12 + (h % 30) / 200,
-      });
-    }
-    return items;
-  }, [hexData, seedVal]);
-
-  // House body (box)
-  const bodyGeo = useMemo(() => new THREE.BoxGeometry(0.4, 0.3, 0.35), []);
-  const bodyMat = useMemo(() => new THREE.MeshStandardMaterial({ color: "#c4a060", roughness: 0.8 }), []);
-  // Roof (pyramid-ish)
-  const roofGeo = useMemo(() => new THREE.ConeGeometry(0.32, 0.25, 4), []);
-  const roofMat = useMemo(() => new THREE.MeshStandardMaterial({ color: "#8b3a2a", roughness: 0.75 }), []);
-
-  const bodyRef = useRef();
-  const roofRef = useRef();
-  const dummy = useMemo(() => new THREE.Object3D(), []);
-
-  React.useEffect(() => {
-    if (bodyRef.current) {
-      for (let i = 0; i < houseData.length; i++) {
-        const h = houseData[i];
-        dummy.position.set(h.x, LAND_Y + 0.15, h.z);
-        dummy.rotation.set(0, h.rotY, 0);
-        dummy.scale.setScalar(h.scale * 3);
-        dummy.updateMatrix();
-        bodyRef.current.setMatrixAt(i, dummy.matrix);
-      }
-      bodyRef.current.instanceMatrix.needsUpdate = true;
-    }
-    if (roofRef.current) {
-      for (let i = 0; i < houseData.length; i++) {
-        const h = houseData[i];
-        dummy.position.set(h.x, LAND_Y + 0.35, h.z);
-        dummy.rotation.set(0, h.rotY + Math.PI / 4, 0);
-        dummy.scale.setScalar(h.scale * 3);
-        dummy.updateMatrix();
-        roofRef.current.setMatrixAt(i, dummy.matrix);
-      }
-      roofRef.current.instanceMatrix.needsUpdate = true;
-    }
-  }, [houseData, dummy]);
-
-  if (houseData.length === 0) return null;
-  return (
-    <>
-      <instancedMesh ref={bodyRef} args={[bodyGeo, bodyMat, houseData.length]} castShadow />
-      <instancedMesh ref={roofRef} args={[roofGeo, roofMat, houseData.length]} castShadow />
-    </>
-  );
-}
-
-// Rocks on coast/highland
-function Rocks({ hexData, seedVal }) {
-  const items = useMemo(() => {
-    const result = [];
-    for (const d of hexData) {
-      if (!["coast", "highland"].includes(d.biome)) continue;
-      const count = d.biome === "highland" ? 3 : 2;
-      for (let t = 0; t < count; t++) {
-        const h = hashString(`${seedVal}r${d.col}${d.row}${t}`);
-        const angle = ((h % 360) / 360) * Math.PI * 2;
-        const dist = ((h % 80) / 80) * HEX_RADIUS * 0.5;
-        const y = d.biome === "coast" ? BEACH_Y : LAND_Y;
-        result.push({
-          x: d.wx + Math.cos(angle) * dist,
-          y: y + 0.08,
-          z: d.wz + Math.sin(angle) * dist,
-          scale: 0.08 + (h % 30) / 250,
-        });
-      }
-    }
-    return result;
-  }, [hexData, seedVal]);
-
-  const geo = useMemo(() => new THREE.DodecahedronGeometry(0.12, 0), []);
-  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: "#7a7570", roughness: 0.95 }), []);
-  const ref = useRef();
-  const dummy = useMemo(() => new THREE.Object3D(), []);
-
-  React.useEffect(() => {
-    if (!ref.current) return;
-    for (let i = 0; i < items.length; i++) {
-      const r = items[i];
-      dummy.position.set(r.x, r.y, r.z);
-      dummy.scale.setScalar(r.scale * 5);
-      dummy.rotation.set(hashString(`${r.x}rx`) % 3, hashString(`${r.z}ry`) % 3, 0);
-      dummy.updateMatrix();
-      ref.current.setMatrixAt(i, dummy.matrix);
-    }
-    ref.current.instanceMatrix.needsUpdate = true;
-  }, [items, dummy]);
-
-  if (items.length === 0) return null;
-  return <instancedMesh ref={ref} args={[geo, mat, items.length]} />;
-}
-
-// Animated water surface
-function WaterSurface() {
-  const ref = useRef();
-  const totalW = COLS * (HEX_RADIUS + GAP) * 2 * 0.75 + 8;
-  const totalH = ROWS * (HEX_H + GAP) + 8;
-  const geo = useMemo(() => new THREE.PlaneGeometry(totalW, totalH, 80, 40), [totalW, totalH]);
+  useEffect(() => () => mat.dispose(), [mat]);
 
   useFrame(({ clock }) => {
-    if (!ref.current) return;
-    const t = clock.getElapsedTime();
-    const pos = ref.current.geometry.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i);
-      const z = pos.getZ(i);
-      pos.setY(i, Math.sin(x * 0.4 + t * 0.7) * 0.015 + Math.cos(z * 0.5 + t * 0.5) * 0.01);
+    mat.uniforms.time.value = clock.getElapsedTime();
+  });
+
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, WATER_LEVEL, 0]} material={mat}>
+      <planeGeometry args={[SLAB_W, SLAB_D, 72, 48]} />
+    </mesh>
+  );
+}
+
+// Planet-type-aware procedural landmark features (alpine spires, ice shards, volcanic columns, etc.)
+function BiomeLandmarks({ seedVal, theme }) {
+  const meshRef = useRef();
+
+  const { geometry, material, instances } = useMemo(() => {
+    const rand = createSeededRandom(`regionProps:${seedVal}`);
+    let geo;
+    let mat;
+    if (theme.featureType === "iceCrystals") {
+      geo = new THREE.OctahedronGeometry(0.28, 0);
+      geo.scale(0.65, 2.3, 0.65);
+      mat = new THREE.MeshStandardMaterial({
+        color: "#b8f0ff",
+        emissive: "#1a6899",
+        emissiveIntensity: 0.35,
+        roughness: 0.18,
+        metalness: 0.35,
+      });
+    } else if (theme.featureType === "basaltPillars" || theme.featureType === "mesaSpires") {
+      geo = new THREE.CylinderGeometry(0.14, 0.24, 0.85, 6);
+      mat = new THREE.MeshStandardMaterial({
+        color: theme.palette[2],
+        roughness: 0.9,
+        metalness: 0.12,
+        flatShading: true,
+      });
+    } else if (theme.featureType === "ventSpires" || theme.featureType === "stormSpires") {
+      geo = new THREE.ConeGeometry(0.22, 0.85, 6);
+      mat = new THREE.MeshStandardMaterial({
+        color: theme.palette[3],
+        emissive: theme.accent,
+        emissiveIntensity: 0.25,
+        roughness: 0.65,
+      });
+    } else {
+      // Forest / coral conifers
+      geo = new THREE.ConeGeometry(0.22, 0.78, 6);
+      mat = new THREE.MeshStandardMaterial({
+        color: theme.palette[1],
+        roughness: 0.85,
+        flatShading: true,
+      });
+    }
+
+    const list = [];
+    for (let i = 0; i < 420; i++) {
+      const x = (rand() - 0.5) * (SLAB_W - 2.4);
+      const z = (rand() - 0.5) * (SLAB_D - 2.4);
+      const y = sampleRegionHeight(x, z, seedVal);
+      if (y < WATER_LEVEL + 0.35 || y > 2.65) continue;
+      const s = 0.55 + rand() * 1.15;
+      list.push({ x, y: y + s * 0.28, z, s, ry: rand() * Math.PI * 2 });
+    }
+    return { geometry: geo, material: mat, instances: list };
+  }, [seedVal, theme]);
+
+  useEffect(() => {
+    if (!meshRef.current) return;
+    const dummy = new THREE.Object3D();
+    instances.forEach((p, i) => {
+      dummy.position.set(p.x, p.y, p.z);
+      dummy.rotation.set(0, p.ry, 0);
+      dummy.scale.setScalar(p.s);
+      dummy.updateMatrix();
+      meshRef.current.setMatrixAt(i, dummy.matrix);
+    });
+    meshRef.current.instanceMatrix.needsUpdate = true;
+  }, [instances]);
+
+  useEffect(
+    () => () => {
+      geometry.dispose();
+      material.dispose();
+    },
+    [geometry, material]
+  );
+
+  if (instances.length === 0) return null;
+  return <instancedMesh ref={meshRef} args={[geometry, material, instances.length]} castShadow />;
+}
+
+// Floating atmospheric cloud/ember wisps drifting over the region
+function AtmosphericWisps({ seedVal, theme }) {
+  const ptsRef = useRef();
+  const count = 240;
+
+  const geometry = useMemo(() => {
+    const rand = createSeededRandom(`wisps:${seedVal}`);
+    const pos = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      pos[i * 3] = (rand() - 0.5) * (SLAB_W + 4);
+      pos[i * 3 + 1] = 2.8 + rand() * 4.5;
+      pos[i * 3 + 2] = (rand() - 0.5) * (SLAB_D + 4);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    return g;
+  }, [seedVal]);
+
+  useEffect(() => () => geometry.dispose(), [geometry]);
+
+  useFrame((_, delta) => {
+    if (!ptsRef.current) return;
+    const pos = ptsRef.current.geometry.attributes.position;
+    for (let i = 0; i < count; i++) {
+      let x = pos.getX(i) + delta * 0.65;
+      if (x > SLAB_W * 0.55) x = -SLAB_W * 0.55;
+      pos.setX(i, x);
     }
     pos.needsUpdate = true;
   });
 
+  const spriteTex = useMemo(() => getSoftParticleTexture(), []);
+
   return (
-    <mesh ref={ref} geometry={geo} rotation={[-Math.PI / 2, 0, 0]} position={[0, WATER_Y - 0.08, 0]}>
-      <meshPhysicalMaterial
-        color="#1a4880"
-        roughness={0.15}
-        metalness={0.5}
+    <points ref={ptsRef} geometry={geometry}>
+      <pointsMaterial
+        map={spriteTex}
+        color={theme.isLiquidEmissive ? theme.accent : "#d8f0ff"}
+        size={theme.isLiquidEmissive ? 0.55 : 0.78}
         transparent
-        opacity={0.9}
+        opacity={0.55}
+        blending={THREE.AdditiveBlending}
+        depthWrite={false}
       />
-    </mesh>
+    </points>
+  );
+}
+
+// 22x14 = 308 interactive holographic survey sectors draped over the sculpted terrain
+function SectorSurveyGrid({ seedVal, theme, onSectorHover, onSectorClick }) {
+  const hitMeshRef = useRef();
+  const beaconRef = useRef();
+  const { raycaster, pointer, camera } = useThree();
+  const [hoveredIdx, setHoveredIdx] = useState(null);
+
+  const cellW = SLAB_W / COLS;
+  const cellD = SLAB_D / ROWS;
+
+  const sectors = useMemo(() => {
+    const list = [];
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const wx = (c + 0.5) * cellW - SLAB_W / 2;
+        const wz = (r + 0.5) * cellD - SLAB_D / 2;
+        const rawY = sampleRegionHeight(wx, wz, seedVal);
+        const y = Math.max(WATER_LEVEL + 0.06, rawY + 0.08);
+        list.push({
+          idx: r * COLS + c,
+          col: c,
+          row: r,
+          wx,
+          wy: y,
+          wz,
+          rawY,
+          biome: classifyElevation(rawY, theme),
+        });
+      }
+    }
+    return list;
+  }, [seedVal, theme, cellW, cellD]);
+
+  // Crisp holographic grid wireframe conforming to terrain height
+  const gridGeo = useMemo(() => {
+    const pts = [];
+    for (let r = 0; r <= ROWS; r++) {
+      const z = r * cellD - SLAB_D / 2;
+      for (let c = 0; c < COLS; c++) {
+        const x1 = c * cellW - SLAB_W / 2;
+        const x2 = (c + 1) * cellW - SLAB_W / 2;
+        const y1 = Math.max(WATER_LEVEL + 0.06, sampleRegionHeight(x1, z, seedVal) + 0.08);
+        const y2 = Math.max(WATER_LEVEL + 0.06, sampleRegionHeight(x2, z, seedVal) + 0.08);
+        pts.push(new THREE.Vector3(x1, y1, z), new THREE.Vector3(x2, y2, z));
+      }
+    }
+    for (let c = 0; c <= COLS; c++) {
+      const x = c * cellW - SLAB_W / 2;
+      for (let r = 0; r < ROWS; r++) {
+        const z1 = r * cellD - SLAB_D / 2;
+        const z2 = (r + 1) * cellD - SLAB_D / 2;
+        const y1 = Math.max(WATER_LEVEL + 0.06, sampleRegionHeight(x, z1, seedVal) + 0.08);
+        const y2 = Math.max(WATER_LEVEL + 0.06, sampleRegionHeight(x, z2, seedVal) + 0.08);
+        pts.push(new THREE.Vector3(x, y1, z1), new THREE.Vector3(x, y2, z2));
+      }
+    }
+    return new THREE.BufferGeometry().setFromPoints(pts);
+  }, [seedVal, cellW, cellD]);
+
+  // Invisible sculpted hit surface matching the grid for pinpoint raycasting
+  const hitGeo = useMemo(() => {
+    const geo = new THREE.PlaneGeometry(SLAB_W, SLAB_D, 44, 28);
+    geo.rotateX(-Math.PI / 2);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const z = pos.getZ(i);
+      pos.setY(i, Math.max(WATER_LEVEL + 0.05, sampleRegionHeight(x, z, seedVal) + 0.06));
+    }
+    geo.computeVertexNormals();
+    return geo;
+  }, [seedVal]);
+
+  useEffect(
+    () => () => {
+      gridGeo.dispose();
+      hitGeo.dispose();
+    },
+    [gridGeo, hitGeo]
+  );
+
+  const pointToIdx = useCallback(
+    (pt) => {
+      const c = Math.floor(((pt.x + SLAB_W / 2) / SLAB_W) * COLS);
+      const r = Math.floor(((pt.z + SLAB_D / 2) / SLAB_D) * ROWS);
+      if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return null;
+      return r * COLS + c;
+    },
+    []
+  );
+
+  useFrame(({ clock }) => {
+    if (beaconRef.current) {
+      beaconRef.current.position.y = 1.15 + Math.sin(clock.getElapsedTime() * 4) * 0.14;
+    }
+    if (!hitMeshRef.current) return;
+    raycaster.setFromCamera(pointer, camera);
+    const hits = raycaster.intersectObject(hitMeshRef.current);
+    const idx = hits.length > 0 ? pointToIdx(hits[0].point) : null;
+    if (idx !== hoveredIdx) {
+      setHoveredIdx(idx);
+      onSectorHover?.(idx);
+      document.body.style.cursor = idx !== null ? "pointer" : "default";
+    }
+  });
+
+  const hovered = hoveredIdx !== null ? sectors[hoveredIdx] : null;
+
+  return (
+    <group>
+      <lineSegments geometry={gridGeo}>
+        <lineBasicMaterial color={theme.accent} transparent opacity={0.14} />
+      </lineSegments>
+
+      <mesh
+        ref={hitMeshRef}
+        geometry={hitGeo}
+        onClick={(e) => {
+          e.stopPropagation();
+          const idx = pointToIdx(e.point);
+          if (idx !== null) onSectorClick?.(idx);
+        }}
+      >
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
+
+      {hovered && (
+        <group position={[hovered.wx, hovered.wy + 0.06, hovered.wz]}>
+          {/* Glowing holographic survey pad */}
+          <mesh rotation={[-Math.PI / 2, 0, 0]}>
+            <planeGeometry args={[cellW * 0.94, cellD * 0.94]} />
+            <meshBasicMaterial
+              color="#4df4ff"
+              transparent
+              opacity={0.38}
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+              side={THREE.DoubleSide}
+            />
+          </mesh>
+          {/* Vertical LIDAR scan pillar */}
+          <mesh position={[0, 1.4, 0]}>
+            <cylinderGeometry args={[0.04, 0.22, 2.8, 12, 1, true]} />
+            <meshBasicMaterial
+              color="#4df4ff"
+              transparent
+              opacity={0.32}
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+              side={THREE.DoubleSide}
+            />
+          </mesh>
+          {/* Floating beacon ring */}
+          <mesh ref={beaconRef} rotation={[Math.PI / 2, 0, 0]} position={[0, 1.15, 0]}>
+            <ringGeometry args={[0.35, 0.48, 24]} />
+            <meshBasicMaterial
+              color="#7df7ff"
+              transparent
+              opacity={0.85}
+              side={THREE.DoubleSide}
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+            />
+          </mesh>
+          <Html position={[0, 2.9, 0]} center style={{ pointerEvents: "none" }}>
+            <div
+              style={{
+                background: "rgba(8, 6, 26, 0.9)",
+                border: "1px solid rgba(77, 244, 255, 0.45)",
+                borderRadius: 5,
+                padding: "4px 10px",
+                fontFamily: '"Roboto Mono", monospace',
+                whiteSpace: "nowrap",
+                boxShadow: "0 0 16px rgba(77, 244, 255, 0.28)",
+              }}
+            >
+              <div style={{ color: "#4df4ff", fontSize: "0.66rem", fontWeight: 600 }}>
+                Sector #{hovered.idx} · {hovered.biome}
+              </div>
+              <div style={{ color: "#b6f7ff", fontSize: "0.5rem", opacity: 0.8 }}>
+                Elev {(hovered.rawY * 420).toFixed(0)}m · ~10⁴⁷ keys · Click to dive
+              </div>
+            </div>
+          </Html>
+        </group>
+      )}
+    </group>
   );
 }
 
 export default function GlobeView({ onSectorHover }) {
   const { galaxyId, starId, planetId, regionId } = useParams();
   const navigate = useNavigate();
-  const seed = `${galaxyId}${starId}${planetId}r${regionId}`;
-  const seedVal = hashString(seed);
+  const controlsRef = useRef();
 
-  const hexData = useMemo(() => generateTerrain(seedVal), [seedVal]);
-  const [hoveredIdx, setHoveredIdx] = useState(null);
+  const planetSeed = `${galaxyId}${starId}${planetId}`;
+  const planetType = useMemo(() => getRandomPlanetType(planetSeed), [planetSeed]);
+  const theme = useMemo(() => getPlanetBiomeTheme(planetType.id), [planetType.id]);
+  const seedVal = useMemo(() => hashString(`${planetSeed}:r${regionId}`), [planetSeed, regionId]);
 
   const handleSectorHover = useCallback(
-    (idx) => { setHoveredIdx(idx); onSectorHover?.(idx); },
+    (idx) => {
+      onSectorHover?.(idx);
+    },
     [onSectorHover]
   );
 
-  React.useEffect(() => { return () => { document.body.style.cursor = "default"; }; }, []);
+  useEffect(() => () => { document.body.style.cursor = "default"; }, []);
 
   const handleSectorClick = useCallback(
     (idx) => {
@@ -542,59 +498,44 @@ export default function GlobeView({ onSectorHover }) {
 
   return (
     <>
-      {/* Isometric-style camera: limited rotation, fixed angle */}
       <OrbitControls
-        minDistance={10}
-        maxDistance={50}
-        target={[0, 0, 0]}
-        enableZoom enablePan
-        enableRotate={true}
-        dampingFactor={0.08}
+        ref={controlsRef}
+        minDistance={12}
+        maxDistance={64}
+        target={[0, 0.4, 0]}
+        enableZoom
+        enablePan
+        enableRotate
+        dampingFactor={0.07}
         enableDamping
-        // Lock to near-isometric angle
-        minPolarAngle={Math.PI * 0.15}
-        maxPolarAngle={Math.PI * 0.38}
-        minAzimuthAngle={-Math.PI * 0.25}
-        maxAzimuthAngle={Math.PI * 0.25}
+        minPolarAngle={Math.PI * 0.12}
+        maxPolarAngle={Math.PI * 0.44}
+      />
+      <CameraArrival
+        position={[0, 21, 27]}
+        startOffset={[0, 14, 18]}
+        target={[0, 0.4, 0]}
+        controlsRef={controlsRef}
+        resetKey={`${planetSeed}-${regionId}`}
       />
 
-      {/* Sky-colored background light */}
-      <color attach="background" args={["#87a8c4"]} />
-      <fog attach="fog" args={["#87a8c4", 40, 90]} />
+      <color attach="background" args={[theme.sky]} />
+      <fog attach="fog" args={[theme.fog, theme.fogNear, theme.fogFar]} />
 
-      {/* Lighting: warm key + cool fill */}
-      <ambientLight intensity={0.5} color="#d4e0f0" />
-      <directionalLight
-        position={[-20, 25, 15]} intensity={1.6} color="#fff8e8"
-        castShadow
-        shadow-mapSize-width={2048} shadow-mapSize-height={2048}
-        shadow-camera-far={80} shadow-camera-left={-25} shadow-camera-right={25}
-        shadow-camera-top={25} shadow-camera-bottom={-25} shadow-bias={-0.001}
+      <ambientLight intensity={0.42} color={theme.fillColor} />
+      <directionalLight position={[-22, 26, 18]} intensity={1.75} color={theme.sunColor} castShadow />
+      <directionalLight position={[18, 12, -16]} intensity={0.45} color={theme.fillColor} />
+
+      <RegionRelief seedVal={seedVal} theme={theme} />
+      <AnimatedLiquid theme={theme} />
+      <BiomeLandmarks seedVal={seedVal} theme={theme} />
+      <AtmosphericWisps seedVal={seedVal} theme={theme} />
+      <SectorSurveyGrid
+        seedVal={seedVal}
+        theme={theme}
+        onSectorHover={handleSectorHover}
+        onSectorClick={handleSectorClick}
       />
-      <directionalLight position={[15, 10, -10]} intensity={0.3} color="#8ab4e0" />
-
-      <WaterSurface />
-      <HexTerrain hexData={hexData} seedVal={seedVal} onSectorHover={handleSectorHover} onSectorClick={handleSectorClick} />
-      <Trees hexData={hexData} seedVal={seedVal} />
-      <Houses hexData={hexData} seedVal={seedVal} />
-      <Rocks hexData={hexData} seedVal={seedVal} />
-
-      {/* Hover label */}
-      {hoveredIdx !== null && (() => {
-        const d = hexData[hoveredIdx];
-        const y = d.biome === "water" ? WATER_Y + 0.5 : LAND_Y + 0.8;
-        return (
-          <Html position={[d.wx, y, d.wz]} center style={{ pointerEvents: "none" }}>
-            <div style={{
-              color: "#fff", fontSize: "0.65rem", fontFamily: '"Roboto Mono", monospace',
-              textShadow: "0 1px 3px rgba(0,0,0,0.5)", whiteSpace: "nowrap",
-              background: "rgba(0, 0, 0, 0.5)", padding: "3px 10px", borderRadius: 4,
-            }}>
-              Sector {hoveredIdx} — {d.biome.replace(/_/g, " ")}
-            </div>
-          </Html>
-        );
-      })()}
     </>
   );
 }

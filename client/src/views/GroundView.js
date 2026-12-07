@@ -1,155 +1,346 @@
-import React, { useRef, useMemo, useState, useCallback } from "react";
+import React, { useRef, useMemo, useState, useCallback, useEffect } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
-import { OrbitControls, Stars } from "@react-three/drei";
+import { OrbitControls, Html } from "@react-three/drei";
 import { useParams, useNavigate } from "react-router-dom";
-import { hashString } from "../config/planetTypes";
-import { ORBIT_CONTROLS } from "../config/renderConfig";
+import { getRandomPlanetType, hashString } from "../config/planetTypes";
+import {
+  CameraArrival,
+  smoothFbm2D,
+  getPlanetBiomeTheme,
+  createSeededRandom,
+  getSoftParticleTexture,
+} from "../utils/sceneKit";
 
-function noise2D(x, y, seed) {
-  const n = Math.sin(x * 12.9898 + y * 78.233 + seed * 43.12) * 43758.5453;
-  return (n - Math.floor(n)) * 2 - 1;
-}
-
-function fbm2D(x, y, seed, octaves = 6) {
-  let value = 0, amplitude = 1, frequency = 1, maxValue = 0;
-  for (let i = 0; i < octaves; i++) {
-    value += amplitude * noise2D(x * frequency, y * frequency, seed + i * 17);
-    maxValue += amplitude;
-    amplitude *= 0.5;
-    frequency *= 2.0;
-  }
-  return value / maxValue;
-}
-
-const GRID_SIZE = 50;
+// Matches VISIBLE_GRAINS = 2000 in keyspaceHierarchy.js
 const GRAIN_COUNT = 2000;
-const GRAIN_RADIUS = 0.08;
+const BED_SIZE = 18;
+const MINERAL_TYPES = ["Quartz Crystal", "Feldspar Shard", "Silica Grain", "Obsidian Micro-Facet", "Mica Flake"];
 
-function TerrainSurface({ seedVal }) {
-  const geometry = useMemo(() => {
-    const geo = new THREE.PlaneGeometry(GRID_SIZE, GRID_SIZE, 128, 128);
-    const vertices = geo.attributes.position.array;
-    for (let i = 0; i < vertices.length; i += 3) {
-      vertices[i + 2] = fbm2D(vertices[i] * 0.1, vertices[i + 1] * 0.1, seedVal, 7) * 2;
+function sampleBedY(x, z, seedVal) {
+  const ripple = Math.sin(x * 0.85 + z * 0.3) * 0.25;
+  const swell = smoothFbm2D(x * 0.22, z * 0.22, seedVal, 4) * 1.1;
+  return swell + ripple;
+}
+
+// Sculpted irregular crystal grain geometry (organic facets instead of plain spheres)
+function createFacetedGrainGeo() {
+  const geo = new THREE.IcosahedronGeometry(0.19, 1);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const vx = pos.getX(i);
+    const vy = pos.getY(i);
+    const vz = pos.getZ(i);
+    // Deterministic facet warp per vertex direction
+    const n = 0.78 + 0.34 * Math.abs(Math.sin(vx * 11.3 + vy * 7.7 + vz * 13.1));
+    pos.setXYZ(i, vx * n, vy * n * 0.78, vz * n);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Sunlit underlying micro-sediment bed
+function SedimentBed({ seedVal, theme }) {
+  const geo = useMemo(() => {
+    const g = new THREE.PlaneGeometry(BED_SIZE + 6, BED_SIZE + 6, 96, 96);
+    g.rotateX(-Math.PI / 2);
+    const pos = g.attributes.position;
+    const cols = new Float32Array(pos.count * 3);
+    const cDark = new THREE.Color(theme.grainColors[3] || theme.palette[0]).multiplyScalar(0.55);
+    const cLight = new THREE.Color(theme.grainColors[0] || theme.palette[2]).multiplyScalar(0.75);
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const z = pos.getZ(i);
+      const y = sampleBedY(x, z, seedVal) - 0.14;
+      pos.setY(i, y);
+      const t = THREE.MathUtils.clamp((y + 1.2) / 2.4, 0, 1);
+      const c = cDark.clone().lerp(cLight, t);
+      cols[i * 3] = c.r;
+      cols[i * 3 + 1] = c.g;
+      cols[i * 3 + 2] = c.b;
     }
-    geo.computeVertexNormals();
-    return geo;
-  }, [seedVal]);
+    g.setAttribute("color", new THREE.BufferAttribute(cols, 3));
+    g.computeVertexNormals();
+    return g;
+  }, [seedVal, theme]);
+
+  useEffect(() => () => geo.dispose(), [geo]);
 
   return (
-    <mesh geometry={geometry} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-      <meshStandardMaterial color="#6B5B3A" roughness={0.9} metalness={0.1} flatShading />
+    <mesh geometry={geo} receiveShadow>
+      <meshStandardMaterial vertexColors roughness={0.92} metalness={0.08} />
     </mesh>
   );
 }
 
-function Grains({ seedVal, onGrainHover, onGrainClick }) {
+// 2,000 faceted, iridescent, macro-scale sand grains packed right before the camera
+function MacroGrainField({ seedVal, theme, onGrainHover, onGrainClick }) {
   const meshRef = useRef();
-
-  const positions = useMemo(() => {
-    const pos = new Float32Array(GRAIN_COUNT * 3);
-    for (let i = 0; i < GRAIN_COUNT; i++) {
-      const grainSeed = seedVal + i * 7919;
-      const x = ((hashString(`${grainSeed}x`) % 1000) / 1000 - 0.5) * (GRID_SIZE - 4);
-      const z = ((hashString(`${grainSeed}z`) % 1000) / 1000 - 0.5) * (GRID_SIZE - 4);
-      const y = fbm2D(x * 0.1, z * 0.1, seedVal, 7) * 2 + GRAIN_RADIUS;
-      pos[i * 3] = x;
-      pos[i * 3 + 1] = y;
-      pos[i * 3 + 2] = z;
-    }
-    return pos;
-  }, [seedVal]);
-
-  const dummy = useMemo(() => new THREE.Object3D(), []);
-  const geometry = useMemo(() => new THREE.SphereGeometry(GRAIN_RADIUS, 8, 8), []);
-  const material = useMemo(
-    () => new THREE.MeshStandardMaterial({ color: "#C4A87A", roughness: 0.7, metalness: 0.3 }),
-    []
-  );
-
-  React.useEffect(() => {
-    if (!meshRef.current) return;
-    for (let i = 0; i < GRAIN_COUNT; i++) {
-      dummy.position.set(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]);
-      const scale = 0.8 + (hashString(`${seedVal}s${i}`) % 100) / 200;
-      dummy.scale.set(scale, scale, scale);
-      dummy.updateMatrix();
-      meshRef.current.setMatrixAt(i, dummy.matrix);
-      const variation = (hashString(`${seedVal}c${i}`) % 100) / 500;
-      meshRef.current.setColorAt(i, new THREE.Color(0.77 + variation, 0.66 + variation, 0.48 + variation));
-    }
-    meshRef.current.instanceMatrix.needsUpdate = true;
-    meshRef.current.instanceColor.needsUpdate = true;
-  }, [positions, seedVal, dummy]);
-
+  const ringRef = useRef();
   const { raycaster, pointer, camera } = useThree();
   const [hoveredIdx, setHoveredIdx] = useState(null);
 
-  useFrame(() => {
+  const { geometry, material, grains } = useMemo(() => {
+    const rand = createSeededRandom(`grains:${seedVal}`);
+    const geo = createFacetedGrainGeo();
+    const mat = new THREE.MeshPhysicalMaterial({
+      roughness: 0.28,
+      metalness: 0.12,
+      clearcoat: 0.65,
+      clearcoatRoughness: 0.22,
+      flatShading: true,
+    });
+
+    const list = [];
+    const palette = theme.grainColors.map((hex) => new THREE.Color(hex));
+    for (let i = 0; i < GRAIN_COUNT; i++) {
+      // Spiral-jittered dense macro packing so the foreground is rich with clickable grains
+      const rNorm = Math.sqrt((i + rand()) / GRAIN_COUNT);
+      const angle = i * 2.3999632 + rand() * 0.4; // golden angle distribution
+      const rad = rNorm * (BED_SIZE * 0.48);
+      const x = Math.cos(angle) * rad;
+      const z = Math.sin(angle) * rad;
+      const baseY = sampleBedY(x, z, seedVal);
+      const sx = 0.65 + rand() * 1.25;
+      const sy = 0.55 + rand() * 0.95;
+      const sz = 0.65 + rand() * 1.25;
+      const y = baseY + sy * 0.12;
+      const cBase = palette[Math.floor(rand() * palette.length)].clone();
+      // Subtle quartz/mineral sparkle tint
+      if (rand() > 0.78) cBase.lerp(new THREE.Color("#ffffff"), 0.4);
+      const mineral = MINERAL_TYPES[Math.floor(rand() * MINERAL_TYPES.length)];
+      list.push({
+        idx: i,
+        x,
+        y,
+        z,
+        rx: rand() * Math.PI * 2,
+        ry: rand() * Math.PI * 2,
+        rz: rand() * Math.PI * 2,
+        sx,
+        sy,
+        sz,
+        color: cBase,
+        mineral,
+      });
+    }
+    return { geometry: geo, material: mat, grains: list };
+  }, [seedVal, theme]);
+
+  useEffect(() => {
+    if (!meshRef.current) return;
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < GRAIN_COUNT; i++) {
+      const g = grains[i];
+      dummy.position.set(g.x, g.y, g.z);
+      dummy.rotation.set(g.rx, g.ry, g.rz);
+      dummy.scale.set(g.sx, g.sy, g.sz);
+      dummy.updateMatrix();
+      meshRef.current.setMatrixAt(i, dummy.matrix);
+      meshRef.current.setColorAt(i, g.color);
+    }
+    meshRef.current.instanceMatrix.needsUpdate = true;
+    if (meshRef.current.instanceColor) meshRef.current.instanceColor.needsUpdate = true;
+  }, [grains]);
+
+  useEffect(
+    () => () => {
+      geometry.dispose();
+      material.dispose();
+    },
+    [geometry, material]
+  );
+
+  // Highlight only the changed grain on hover
+  const prevHoverRef = useRef(null);
+  useEffect(() => {
+    if (!meshRef.current || !meshRef.current.instanceColor) {
+      prevHoverRef.current = hoveredIdx;
+      return;
+    }
+    const prev = prevHoverRef.current;
+    if (prev !== null && prev !== hoveredIdx && grains[prev]) {
+      meshRef.current.setColorAt(prev, grains[prev].color);
+    }
+    if (hoveredIdx !== null && grains[hoveredIdx]) {
+      meshRef.current.setColorAt(hoveredIdx, new THREE.Color("#7df7ff"));
+    }
+    prevHoverRef.current = hoveredIdx;
+    meshRef.current.instanceColor.needsUpdate = true;
+  }, [hoveredIdx, grains]);
+
+  useFrame(({ clock }) => {
+    if (ringRef.current) {
+      ringRef.current.rotation.z = clock.getElapsedTime() * 1.4;
+    }
     if (!meshRef.current) return;
     raycaster.setFromCamera(pointer, camera);
-    const intersects = raycaster.intersectObject(meshRef.current);
-    if (intersects.length > 0) {
-      const idx = intersects[0].instanceId;
-      if (idx !== hoveredIdx) {
-        setHoveredIdx(idx);
-        onGrainHover?.(idx);
-        document.body.style.cursor = "pointer";
-      }
-    } else if (hoveredIdx !== null) {
-      setHoveredIdx(null);
-      onGrainHover?.(null);
-      document.body.style.cursor = "default";
+    const hits = raycaster.intersectObject(meshRef.current);
+    const idx = hits.length > 0 ? hits[0].instanceId : null;
+    if (idx !== hoveredIdx) {
+      setHoveredIdx(idx);
+      onGrainHover?.(idx);
+      document.body.style.cursor = idx !== null ? "pointer" : "default";
     }
   });
 
+  const hovered = hoveredIdx !== null ? grains[hoveredIdx] : null;
+
   return (
-    <instancedMesh
-      ref={meshRef}
-      args={[geometry, material, GRAIN_COUNT]}
-      onClick={(e) => {
-        e.stopPropagation();
-        if (e.instanceId != null) onGrainClick?.(e.instanceId);
-      }}
-    />
+    <group>
+      <instancedMesh
+        ref={meshRef}
+        args={[geometry, material, GRAIN_COUNT]}
+        castShadow
+        receiveShadow
+        onClick={(e) => {
+          e.stopPropagation();
+          if (e.instanceId != null) onGrainClick?.(e.instanceId);
+        }}
+      />
+
+      {hovered && (
+        <group position={[hovered.x, hovered.y + 0.25, hovered.z]}>
+          <mesh ref={ringRef} rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[0.38, 0.48, 24]} />
+            <meshBasicMaterial
+              color="#4df4ff"
+              transparent
+              opacity={0.9}
+              side={THREE.DoubleSide}
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+              toneMapped={false}
+            />
+          </mesh>
+          <Html position={[0, 0.95, 0]} center style={{ pointerEvents: "none" }}>
+            <div
+              style={{
+                background: "rgba(8, 6, 26, 0.92)",
+                border: "1px solid rgba(77, 244, 255, 0.5)",
+                borderRadius: 5,
+                padding: "4px 10px",
+                fontFamily: '"Roboto Mono", monospace',
+                whiteSpace: "nowrap",
+                boxShadow: "0 0 16px rgba(77, 244, 255, 0.3)",
+              }}
+            >
+              <div style={{ color: "#4df4ff", fontSize: "0.66rem", fontWeight: 600 }}>
+                Molecule Site #{hovered.idx.toLocaleString()} · {hovered.mineral}
+              </div>
+              <div style={{ color: "#b6f7ff", fontSize: "0.48rem", opacity: 0.85 }}>
+                ~10¹⁹ keys · Click to enter crystal lattice
+              </div>
+            </div>
+          </Html>
+        </group>
+      )}
+    </group>
+  );
+}
+
+// Sparkling micro-dust catching the macro raking light
+function MacroDust({ seedVal, accent }) {
+  const ref = useRef();
+  const geo = useMemo(() => {
+    const rand = createSeededRandom(`dust:${seedVal}`);
+    const count = 180;
+    const pos = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      pos[i * 3] = (rand() - 0.5) * BED_SIZE;
+      pos[i * 3 + 1] = 0.2 + rand() * 3.8;
+      pos[i * 3 + 2] = (rand() - 0.5) * BED_SIZE;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    return g;
+  }, [seedVal]);
+
+  useEffect(() => () => geo.dispose(), [geo]);
+
+  useFrame(({ clock }) => {
+    if (ref.current) ref.current.rotation.y = clock.getElapsedTime() * 0.025;
+  });
+
+  const spriteTex = useMemo(() => getSoftParticleTexture(), []);
+
+  return (
+    <points ref={ref} geometry={geo}>
+      <pointsMaterial
+        map={spriteTex}
+        color={accent}
+        size={0.28}
+        transparent
+        opacity={0.65}
+        blending={THREE.AdditiveBlending}
+        depthWrite={false}
+      />
+    </points>
   );
 }
 
 export default function GroundView({ onGrainHover }) {
   const params = useParams();
-  const { galaxyId, starId, planetId, regionId, sectorId, areaId, groundId } = params;
+  const { galaxyId, starId, planetId, regionId, sectorId, areaId, groundId, grainId } = params;
   const navigate = useNavigate();
-  const seed = `${galaxyId}${starId}${planetId}r${regionId}s${sectorId}a${areaId}g${groundId}`;
-  const seedVal = hashString(seed);
+  const controlsRef = useRef();
 
-  const handleGrainHover = useCallback(
-    (idx) => { onGrainHover?.(idx); },
-    [onGrainHover]
-  );
+  const planetSeed = `${galaxyId}${starId}${planetId}`;
+  const planetType = useMemo(() => getRandomPlanetType(planetSeed), [planetSeed]);
+  const theme = useMemo(() => getPlanetBiomeTheme(planetType.id), [planetType.id]);
+  const seedStr = `${planetSeed}:r${regionId}:s${sectorId}:a${areaId}:g${groundId}:gr${grainId}`;
+  const seedVal = useMemo(() => hashString(seedStr), [seedStr]);
 
-  React.useEffect(() => {
-    return () => { document.body.style.cursor = "default"; };
-  }, []);
+  useEffect(() => () => { document.body.style.cursor = "default"; }, []);
 
   const handleGrainClick = useCallback(
     (idx) => {
       navigate(
-        `/galaxy/${galaxyId}/star/${starId}/planet/${planetId}/region/${regionId}/sector/${sectorId}/area/${areaId}/ground/${groundId}/grain/${idx}`
+        `/galaxy/${galaxyId}/star/${starId}/planet/${planetId}/region/${regionId}/sector/${sectorId}/area/${areaId}/ground/${groundId}/grain/${grainId}/molecule/${idx}`
       );
     },
-    [navigate, galaxyId, starId, planetId, regionId, sectorId, areaId, groundId]
+    [navigate, galaxyId, starId, planetId, regionId, sectorId, areaId, groundId, grainId]
   );
 
   return (
     <>
-      <OrbitControls {...ORBIT_CONTROLS} minDistance={2} maxDistance={80} target={[0, 0, 0]} enableZoom enablePan enableRotate zoomSpeed={1.5} dampingFactor={0.05} />
-      <ambientLight intensity={0.5} />
-      <directionalLight position={[-5, 8, 5]} intensity={1.4} castShadow />
-      <pointLight position={[0, 10, 0]} intensity={0.3} color="#fff4ea" />
-      <Stars radius={500} depth={25} count={2000} factor={2} saturation={1} fade speed={0} />
-      <TerrainSurface seedVal={seedVal} />
-      <Grains seedVal={seedVal} onGrainHover={handleGrainHover} onGrainClick={handleGrainClick} />
+      <OrbitControls
+        ref={controlsRef}
+        minDistance={2.2}
+        maxDistance={22}
+        target={[0, 0.1, 0]}
+        enableZoom
+        enablePan
+        enableRotate
+        zoomSpeed={1.3}
+        enableDamping
+        dampingFactor={0.07}
+        minPolarAngle={Math.PI * 0.1}
+        maxPolarAngle={Math.PI * 0.44}
+      />
+      <CameraArrival
+        position={[0, 5.2, 8.8]}
+        startOffset={[0, 5.5, 7.5]}
+        target={[0, 0.1, 0]}
+        controlsRef={controlsRef}
+        resetKey={seedStr}
+      />
+
+      <color attach="background" args={[theme.sky]} />
+      <fog attach="fog" args={[theme.fog, 14, 38]} />
+
+      <ambientLight intensity={0.45} color={theme.fillColor} />
+      <directionalLight position={[-10, 9, 8]} intensity={2.1} color={theme.sunColor} castShadow />
+      <pointLight position={[6, 4, -6]} intensity={0.9} color={theme.accent} distance={24} />
+
+      <SedimentBed seedVal={seedVal} theme={theme} />
+      <MacroGrainField
+        seedVal={seedVal}
+        theme={theme}
+        onGrainHover={onGrainHover}
+        onGrainClick={handleGrainClick}
+      />
+      <MacroDust seedVal={seedVal} accent={theme.accent} />
     </>
   );
 }
