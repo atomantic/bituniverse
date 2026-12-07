@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef, useMemo, useCallback } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
 import { EffectComposer, Bloom } from "@react-three/postprocessing";
-import { OrbitControls, Stars } from "@react-three/drei";
+import { OrbitControls, Stars } from "./components/3d/ScenePrimitives";
 import { Box, Typography } from "@mui/material";
 import GalaxiesView from "./views/GalaxiesView";
 import SolarSystemView from "./views/SolarSystemView";
