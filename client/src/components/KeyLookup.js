@@ -184,7 +184,7 @@ export default function KeyLookup({ active, onClose }) {
               background: "none",
               border: "none",
               padding: "2px 4px",
-              font: "inherit",
+              fontFamily: "inherit",
               "&:hover": { opacity: 0.95 },
             }}
           >
@@ -241,7 +241,7 @@ export default function KeyLookup({ active, onClose }) {
               background: "none",
               border: "none",
               padding: "2px 4px",
-              font: "inherit",
+              fontFamily: "inherit",
               "&:hover": { opacity: 0.95, color: "var(--theme-secondary)" },
             }}
           >
@@ -324,7 +324,7 @@ export default function KeyLookup({ active, onClose }) {
                 minHeight: 40,
                 display: "flex",
                 alignItems: "center",
-                font: "inherit",
+                fontFamily: "inherit",
                 "&:hover": { background: "rgba(77, 244, 255, 0.2)", borderColor: "rgba(77, 244, 255, 0.5)" },
               }}
             >

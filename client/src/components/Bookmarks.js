@@ -134,11 +134,12 @@ function BookmarkEntry({ bookmark, isCurrent, onNavigate, onDelete, onRename }) 
               background: "none",
               border: "none",
               padding: 0,
-              font: "inherit",
+              fontFamily: "inherit",
               cursor: isCurrent ? "default" : "pointer",
             }}
           >
-            <Typography sx={{
+            <Typography component="span" sx={{
+              display: "block",
               color: "var(--theme-text)",
               fontSize: "0.55rem",
               opacity: isCurrent ? 0.9 : 0.7,
@@ -150,7 +151,8 @@ function BookmarkEntry({ bookmark, isCurrent, onNavigate, onDelete, onRename }) 
               {displayName}
             </Typography>
             {bookmark.name && (
-              <Typography sx={{
+              <Typography component="span" sx={{
+                display: "block",
                 color: "var(--theme-accent)",
                 fontSize: "0.45rem",
                 opacity: 0.35,
@@ -181,7 +183,7 @@ function BookmarkEntry({ bookmark, isCurrent, onNavigate, onDelete, onRename }) 
             background: "none",
             border: "none",
             padding: "2px 4px",
-            font: "inherit",
+            fontFamily: "inherit",
             "&:hover": { opacity: 1 },
           }}
           title="Rename"
@@ -201,7 +203,7 @@ function BookmarkEntry({ bookmark, isCurrent, onNavigate, onDelete, onRename }) 
             background: "none",
             border: "none",
             padding: "2px 4px",
-            font: "inherit",
+            fontFamily: "inherit",
             "&:hover": { opacity: 1, color: "#ff5757" },
           }}
           title="Remove"
@@ -327,7 +329,7 @@ export default function Bookmarks({ active, onClose, currentPath, currentView, c
               background: "none",
               border: "none",
               padding: "2px 4px",
-              font: "inherit",
+              fontFamily: "inherit",
               "&:hover": { opacity: 0.95 },
             }}
           >
@@ -356,7 +358,7 @@ export default function Bookmarks({ active, onClose, currentPath, currentView, c
               py: 0.6,
               borderRadius: "4px",
               background: "transparent",
-              font: "inherit",
+              fontFamily: "inherit",
               border: isCurrentBookmarked
                 ? "1px solid rgba(77, 244, 255, 0.1)"
                 : "1px dashed rgba(77, 244, 255, 0.25)",

@@ -183,7 +183,7 @@ export default function NavigationHistory({ active, onClose, history, currentPat
               background: "none",
               border: "none",
               padding: "2px 4px",
-              font: "inherit",
+              fontFamily: "inherit",
               "&:hover": { opacity: 0.95 },
             }}
           >

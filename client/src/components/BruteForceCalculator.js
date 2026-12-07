@@ -157,7 +157,7 @@ export default function BruteForceCalculator({ active, onClose }) {
               background: "none",
               border: "none",
               padding: "2px 4px",
-              font: "inherit",
+              fontFamily: "inherit",
               "&:hover": { opacity: 0.95 },
             }}
           >

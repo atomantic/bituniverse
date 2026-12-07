@@ -180,7 +180,7 @@ export default function ShareOverlay({ active, onClose, view }) {
               background: "none",
               border: "none",
               padding: "2px 4px",
-              font: "inherit",
+              fontFamily: "inherit",
               "&:hover": { opacity: 0.95 },
             }}
           >
@@ -251,11 +251,15 @@ export default function ShareOverlay({ active, onClose, view }) {
           aria-live="polite"
           sx={{
             position: "absolute",
-            width: 1,
-            height: 1,
+            width: "1px",
+            height: "1px",
+            padding: 0,
+            margin: "-1px",
+            border: 0,
             overflow: "hidden",
-            clip: "rect(0 0 0 0)",
+            clip: "rect(0, 0, 0, 0)",
             whiteSpace: "nowrap",
+            pointerEvents: "none",
           }}
         >
           {copied === "link" ? "Link copied to clipboard" : copied === "text" ? "Location context copied to clipboard" : ""}
