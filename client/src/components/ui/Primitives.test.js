@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Box, Typography, ArrowBackIcon, resolveSx } from "./Primitives";
@@ -151,5 +154,33 @@ describe("ArrowBackIcon", () => {
     expect(html).toContain('aria-hidden="true"');
     expect(html).toContain("font-size:14px");
     expect(html).toContain("<path");
+  });
+});
+
+describe("Codebase migration guard", () => {
+  function collectSourceFiles(dir) {
+    const out = [];
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        out.push(...collectSourceFiles(full));
+      } else if (entry.name.endsWith(".js") && !entry.name.endsWith(".test.js")) {
+        out.push(full);
+      }
+    }
+    return out;
+  }
+
+  it("has zero @mui/@emotion imports and zero sx pseudo-selectors or @keyframes in JS sources", () => {
+    const srcRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+    const files = collectSourceFiles(srcRoot);
+    expect(files.length).toBeGreaterThan(0);
+
+    for (const file of files) {
+      const content = fs.readFileSync(file, "utf8");
+      expect(content, `${file} still imports MUI or Emotion`).not.toMatch(/from\s+["']@(?:mui|emotion)\//);
+      expect(content, `${file} still has sx pseudo-selector`).not.toMatch(/["']&:/);
+      expect(content, `${file} still has sx @keyframes`).not.toMatch(/["']@keyframes\b/);
+    }
   });
 });

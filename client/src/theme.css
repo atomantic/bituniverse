@@ -827,6 +827,7 @@ body {
 }
 
 .ui-list-row {
+  border: none;
   background: transparent;
   border-left: 2px solid transparent;
 }
@@ -1007,7 +1008,7 @@ body {
   background: rgba(77, 244, 255, 0.12);
   border-color: rgba(77, 244, 255, 0.35);
 }
-.ui-preset-btn:hover {
+.ui-preset-btn:not(.ui-preset-btn--active):hover {
   background: rgba(77, 244, 255, 0.08);
   border-color: rgba(77, 244, 255, 0.25);
 }

@@ -1,3 +1,7 @@
+// Owned UI primitives replacing @mui/material, @mui/icons-material, and @emotion.
+// Theme palette/reset tokens live in client/src/theme.css via CSS custom properties.
+// `sx` supports standard camelCase CSS properties, spacing shorthands (8px scale),
+// and `bgcolor`; pseudo-selectors (&:hover, &:focus-visible) and @keyframes belong in theme.css.
 import React from "react";
 
 const SPACING_UNIT_PX = 8;
