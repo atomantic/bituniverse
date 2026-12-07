@@ -1,5 +1,5 @@
 import React from "react";
-import { Box, Typography } from "@mui/material";
+import { Box, Typography } from "./ui/Primitives";
 import { starTypes } from "../config/starDistributions";
 import HudWidget, { InfoRow } from "./HudWidget";
 

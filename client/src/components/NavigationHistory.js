@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from "react";
-import { Box, Typography } from "@mui/material";
+import { Box, Typography } from "./ui/Primitives";
 import { useNavigate } from "react-router-dom";
 
 // View level labels and icons for display
@@ -44,6 +44,7 @@ function HistoryEntry({ entry, isCurrent, onClick }) {
       disabled={isCurrent}
       aria-current={isCurrent ? "location" : undefined}
       onClick={onClick}
+      className={isCurrent ? "ui-list-row ui-list-row--current" : "ui-list-row"}
       sx={{
         width: "100%",
         textAlign: "left",
@@ -53,18 +54,9 @@ function HistoryEntry({ entry, isCurrent, onClick }) {
         pl: 0.5 + depth * 0.4,
         py: 0.4,
         cursor: isCurrent ? "default" : "pointer",
-        border: "none",
-        borderLeft: isCurrent
-          ? "2px solid var(--theme-secondary)"
-          : "2px solid transparent",
-        background: isCurrent ? "rgba(77, 244, 255, 0.06)" : "transparent",
         font: "inherit",
         transition: "all 0.15s ease",
         minHeight: 40,
-        "&:hover": isCurrent ? {} : {
-          background: "rgba(77, 244, 255, 0.04)",
-          borderLeftColor: "rgba(77, 244, 255, 0.3)",
-        },
       }}
     >
       <Typography component="span" aria-hidden="true" sx={{ color: "var(--theme-secondary)", fontSize: "0.65rem", opacity: isCurrent ? 1 : 0.5, width: 14, textAlign: "center" }}>
@@ -173,18 +165,17 @@ export default function NavigationHistory({ active, onClose, history, currentPat
           <Box
             component="button"
             type="button"
+            className="ui-esc-btn"
             aria-label="Close Navigation History"
             onClick={onClose}
             sx={{
               color: "var(--theme-accent)",
               fontSize: "0.6rem",
-              opacity: 0.6,
               cursor: "pointer",
               background: "none",
               border: "none",
               padding: "2px 4px",
               fontFamily: "inherit",
-              "&:hover": { opacity: 0.95 },
             }}
           >
             ESC
@@ -199,13 +190,12 @@ export default function NavigationHistory({ active, onClose, history, currentPat
         {/* History list */}
         <Box
           ref={listRef}
+          className="ui-thin-scroll"
           sx={{
             flex: 1,
             overflowY: "auto",
             px: 1,
             pb: 1.5,
-            "&::-webkit-scrollbar": { width: 4 },
-            "&::-webkit-scrollbar-thumb": { background: "rgba(77, 244, 255, 0.15)", borderRadius: 2 },
           }}
         >
           {history.length === 0 ? (

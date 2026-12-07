@@ -1,8 +1,8 @@
 import React, { useEffect, useState, useRef, useMemo, useCallback } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
-import { EffectComposer, Bloom } from "@react-three/postprocessing";
+import BloomComposer from "./components/3d/BloomComposer";
 import { OrbitControls, Stars } from "./components/3d/ScenePrimitives";
-import { Box, Typography } from "@mui/material";
+import { Box, Typography } from "./components/ui/Primitives";
 import GalaxiesView from "./views/GalaxiesView";
 import SolarSystemView from "./views/SolarSystemView";
 import PlanetView from "./views/PlanetView";
@@ -66,6 +66,7 @@ import {
   computeHexKey,
   DEEP_ZOOM_LEVELS,
 } from "./utils/keyspaceHierarchy";
+import { RESET_CAMERA_EVENT } from "./utils/sceneKit";
 
 // Ordered list of deep-zoom view names (after planet)
 const DEEP_VIEWS = ["map", "sector", "region", "area", "ground", "grain", "molecule", "atom", "quark"];
@@ -272,7 +273,11 @@ function SceneContent({
         animateCamera(controls, new THREE.Vector3(position[0] + 50, position[1] + 50, position[2] + 50));
       },
       [KEYBOARD_ACTIONS.RESET_CAMERA]: () => {
-        if (!camera || !controlsRef.current) return;
+        if (view !== "galaxy" || !controlsRef.current) {
+          window.dispatchEvent(new CustomEvent(RESET_CAMERA_EVENT));
+          return;
+        }
+        if (!camera) return;
         const controls = controlsRef.current;
         controls.target.set(0, 0, 0);
         animateCamera(controls, new THREE.Vector3(CAMERA.position[0], CAMERA.position[1], CAMERA.position[2]));
@@ -392,30 +397,25 @@ function SceneContent({
         <QuarkView onStringHover={onDeepHover} />
       ) : null}
 
-      <EffectComposer>
-        <Bloom
-          mipmapBlur
-          radius={view === "galaxy" ? BLOOM_PARAMS.bloomRadius : 0.65}
-          levels={6}
-          luminanceSmoothing={0.82}
-          luminanceThreshold={
-            view === "galaxy"
-              ? BLOOM_PARAMS.bloomThreshold
-              : ["map", "sector", "region", "area", "ground"].includes(view)
-                ? 0.72
-                : 0.42
-          }
-          intensity={
-            view === "galaxy"
-              ? BLOOM_PARAMS.bloomStrength
-              : ["map", "sector", "region", "area", "ground"].includes(view)
-                ? 0.45
-                : ["quark", "atom", "solarSystem"].includes(view)
-                  ? 1.15
-                  : 0.75
-          }
-        />
-      </EffectComposer>
+      <BloomComposer
+        radius={view === "galaxy" ? BLOOM_PARAMS.bloomRadius : 0.65}
+        threshold={
+          view === "galaxy"
+            ? BLOOM_PARAMS.bloomThreshold
+            : ["map", "sector", "region", "area", "ground"].includes(view)
+              ? 0.72
+              : 0.42
+        }
+        strength={
+          view === "galaxy"
+            ? BLOOM_PARAMS.bloomStrength
+            : ["map", "sector", "region", "area", "ground"].includes(view)
+              ? 0.45
+              : ["quark", "atom", "solarSystem"].includes(view)
+                ? 1.15
+                : 0.75
+        }
+      />
     </>
   );
 }
@@ -426,16 +426,14 @@ function HudToggleButton({ active = false, onClick, children }) {
     <Typography
       component="button"
       type="button"
+      className="ui-hud-toggle"
       onClick={onClick}
       aria-pressed={active}
       sx={{
         background: "none", border: "none", padding: 0, font: "inherit",
         color: active ? "var(--theme-secondary)" : "var(--theme-accent)",
         fontSize: "0.5rem",
-        opacity: active ? 0.8 : 0.4,
         cursor: "pointer", userSelect: "none",
-        "&:hover": { opacity: 0.8 },
-        "&:focus-visible": { outline: "1px solid var(--theme-secondary)", opacity: 0.9 },
       }}
     >
       {children}
@@ -764,12 +762,12 @@ function Scene({ baseKeyOffset, onKeyOffsetChange, view = "galaxy" }) {
                 <Typography
                   component="button"
                   type="button"
+                  className="ui-scene-ascend"
                   onClick={stepUp}
                   sx={{
-                    background: "none", border: "none", padding: "2px 6px", font: "inherit",
-                    color: "var(--theme-accent)", fontSize: "0.54rem", cursor: "pointer",
-                    opacity: 0.75, borderRadius: "4px",
-                    "&:hover": { opacity: 1, background: "rgba(77, 244, 255, 0.12)", color: "#4df4ff" },
+                    border: "none", padding: "2px 6px", font: "inherit",
+                    fontSize: "0.54rem", cursor: "pointer",
+                    borderRadius: "4px",
                   }}
                 >
                   ↑ Ascend
@@ -787,9 +785,9 @@ function Scene({ baseKeyOffset, onKeyOffsetChange, view = "galaxy" }) {
                 <Typography
                   component="button"
                   type="button"
+                  className="ui-scene-dive"
                   onClick={stepDeeper}
                   sx={{
-                    background: "rgba(77, 244, 255, 0.12)",
                     border: "1px solid rgba(77, 244, 255, 0.32)",
                     padding: "2px 8px",
                     font: "inherit",
@@ -798,7 +796,6 @@ function Scene({ baseKeyOffset, onKeyOffsetChange, view = "galaxy" }) {
                     fontWeight: 600,
                     cursor: "pointer",
                     borderRadius: "999px",
-                    "&:hover": { background: "rgba(77, 244, 255, 0.24)" },
                   }}
                 >
                   ↓ Dive to {currentMeta.next}
@@ -808,9 +805,9 @@ function Scene({ baseKeyOffset, onKeyOffsetChange, view = "galaxy" }) {
                   <Typography
                     component="button"
                     type="button"
+                    className="ui-scene-key-nav"
                     onClick={() => stepSiblingKey(-1)}
                     sx={{
-                      background: "rgba(255, 97, 216, 0.12)",
                       border: "1px solid rgba(255, 97, 216, 0.35)",
                       padding: "2px 7px",
                       font: "inherit",
@@ -818,7 +815,6 @@ function Scene({ baseKeyOffset, onKeyOffsetChange, view = "galaxy" }) {
                       fontSize: "0.52rem",
                       cursor: "pointer",
                       borderRadius: "999px",
-                      "&:hover": { background: "rgba(255, 97, 216, 0.25)" },
                     }}
                   >
                     ← Prev Key
@@ -826,9 +822,9 @@ function Scene({ baseKeyOffset, onKeyOffsetChange, view = "galaxy" }) {
                   <Typography
                     component="button"
                     type="button"
+                    className="ui-scene-key-nav"
                     onClick={() => stepSiblingKey(1)}
                     sx={{
-                      background: "rgba(255, 97, 216, 0.12)",
                       border: "1px solid rgba(255, 97, 216, 0.35)",
                       padding: "2px 7px",
                       font: "inherit",
@@ -836,7 +832,6 @@ function Scene({ baseKeyOffset, onKeyOffsetChange, view = "galaxy" }) {
                       fontSize: "0.52rem",
                       cursor: "pointer",
                       borderRadius: "999px",
-                      "&:hover": { background: "rgba(255, 97, 216, 0.25)" },
                     }}
                   >
                     Next Key →
