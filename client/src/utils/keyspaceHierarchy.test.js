@@ -6,6 +6,7 @@ import {
   KEYS_PER_STRING,
   TOTAL_GALAXIES,
   buildHierarchyPath,
+  buildHierarchyPathBySegment,
   computeHexKey,
   formatKeysCount,
   keyToLocation,
@@ -146,16 +147,30 @@ describe("keyspaceHierarchy", () => {
       expect(HIERARCHY_BY_VIEW.quark.next).toBeNull();
     });
 
-    it("builds paths by view id or URL segment with default fills", () => {
+    it("builds paths strictly by view id for every hierarchy level without segment collisions", () => {
+      const params = {
+        galaxyId: "5", starId: "12", planetId: "3", regionId: "7",
+        sectorId: "8", areaId: "9", groundId: "10", grainId: "11",
+        moleculeId: "12", atomId: "13", quarkId: "14", stringId: "15",
+      };
+      for (const level of HIERARCHY_LEVELS) {
+        const path = buildHierarchyPath(level.id, params);
+        const parts = path.split("/").filter(Boolean);
+        expect(parts).toHaveLength(level.depth * 2);
+        expect(parts[parts.length - 2]).toBe(level.urlSegment);
+        expect(parts[parts.length - 1]).toBe(params[level.paramName]);
+      }
+      // Explicitly verify colliding view ids resolve to their own view, not shallower urlSegments
+      expect(buildHierarchyPath("region", params)).toMatch(/\/area\/9$/);
+      expect(buildHierarchyPath("atom", params)).toMatch(/\/quark\/14$/);
+      expect(buildHierarchyPath("quark", params)).toMatch(/\/string\/15$/);
+    });
+
+    it("builds paths strictly by URL segment with default fills", () => {
       const params = { galaxyId: "5", starId: "12", planetId: "3", regionId: "7" };
-      expect(buildHierarchyPath("galaxy", params)).toBe("/galaxy/5");
-      expect(buildHierarchyPath("solarSystem", params)).toBe("/galaxy/5/star/12");
-      expect(buildHierarchyPath("star", params)).toBe("/galaxy/5/star/12");
-      expect(buildHierarchyPath("map", params)).toBe("/galaxy/5/star/12/planet/3/region/7");
-      expect(buildHierarchyPath("sector", params)).toBe(
-        "/galaxy/5/star/12/planet/3/region/7/sector/0"
-      );
-      expect(buildHierarchyPath("string", params)).toBe(
+      expect(buildHierarchyPathBySegment("star", params)).toBe("/galaxy/5/star/12");
+      expect(buildHierarchyPathBySegment("region", params)).toBe("/galaxy/5/star/12/planet/3/region/7");
+      expect(buildHierarchyPathBySegment("string", params)).toBe(
         "/galaxy/5/star/12/planet/3/region/7/sector/0/area/0/ground/0/grain/0/molecule/0/atom/0/quark/0/string/0"
       );
     });
