@@ -106,12 +106,13 @@ export default function BruteForceCalculator({ active, onClose }) {
 
   return (
     <Box
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="brute-force-title"
       onClick={onClose}
       sx={{
         position: "absolute",
         inset: 0,
-        role: "dialog",
-        "aria-modal": true,
         zIndex: 100,
         display: "flex",
         alignItems: "center",
@@ -136,15 +137,32 @@ export default function BruteForceCalculator({ active, onClose }) {
       >
         {/* Header */}
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1.5 }}>
-          <Typography sx={{ color: "var(--theme-secondary)", fontSize: "0.7rem", textTransform: "uppercase", letterSpacing: "0.15em" }}>
+          <Typography
+            component="h2"
+            id="brute-force-title"
+            sx={{ color: "var(--theme-secondary)", fontSize: "0.7rem", textTransform: "uppercase", letterSpacing: "0.15em", m: 0 }}
+          >
             Brute Force Calculator
           </Typography>
-          <Typography
+          <Box
+            component="button"
+            type="button"
+            aria-label="Close Brute Force Calculator"
             onClick={onClose}
-            sx={{ color: "var(--theme-accent)", fontSize: "0.6rem", opacity: 0.5, cursor: "pointer", "&:hover": { opacity: 0.8 } }}
+            sx={{
+              color: "var(--theme-accent)",
+              fontSize: "0.6rem",
+              opacity: 0.6,
+              cursor: "pointer",
+              background: "none",
+              border: "none",
+              padding: "2px 4px",
+              fontFamily: "inherit",
+              "&:hover": { opacity: 0.95 },
+            }}
           >
             ESC
-          </Typography>
+          </Box>
         </Box>
 
         <Typography sx={{ color: "var(--theme-text)", fontSize: "0.6rem", opacity: 0.6, mb: 2, lineHeight: 1.6 }}>
@@ -175,6 +193,8 @@ export default function BruteForceCalculator({ active, onClose }) {
         <Box sx={{ mb: 0.5 }}>
           <input
             type="range"
+            aria-label="Time elapsed"
+            aria-valuetext={formatTime(elapsedSeconds)}
             min={-2}
             max={70}
             step={0.1}
@@ -303,12 +323,16 @@ function ResultRow({ label, value, highlight }) {
 function PresetButton({ label, active, onClick }) {
   return (
     <Box
+      component="button"
+      type="button"
+      aria-pressed={active}
       onClick={onClick}
       sx={{
         padding: "5px 10px",
         minHeight: 40,
         display: "flex",
         alignItems: "center",
+        font: "inherit",
         background: active ? "rgba(77, 244, 255, 0.12)" : "rgba(77, 244, 255, 0.03)",
         border: `1px solid ${active ? "rgba(77, 244, 255, 0.35)" : "rgba(77, 244, 255, 0.1)"}`,
         borderRadius: "4px",
@@ -317,7 +341,7 @@ function PresetButton({ label, active, onClick }) {
         "&:hover": { background: "rgba(77, 244, 255, 0.08)", borderColor: "rgba(77, 244, 255, 0.25)" },
       }}
     >
-      <Typography sx={{
+      <Typography component="span" sx={{
         color: active ? "var(--theme-secondary)" : "var(--theme-text)",
         fontSize: "0.5rem",
         whiteSpace: "nowrap",

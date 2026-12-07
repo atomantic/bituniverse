@@ -77,12 +77,13 @@ export default function ScaleComparison({ active, onClose, view }) {
 
   return (
     <Box
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="scale-comparison-title"
       onClick={onClose}
       sx={{
         position: "absolute",
         inset: 0,
-        role: "dialog",
-        "aria-modal": true,
         zIndex: 100,
         display: "flex",
         alignItems: "center",
@@ -107,15 +108,32 @@ export default function ScaleComparison({ active, onClose, view }) {
       >
         {/* Header */}
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1.5 }}>
-          <Typography sx={{ color: "var(--theme-secondary)", fontSize: "0.7rem", textTransform: "uppercase", letterSpacing: "0.18em" }}>
+          <Typography
+            component="h2"
+            id="scale-comparison-title"
+            sx={{ color: "var(--theme-secondary)", fontSize: "0.7rem", textTransform: "uppercase", letterSpacing: "0.18em", m: 0 }}
+          >
             Scale Comparison
           </Typography>
-          <Typography
+          <Box
+            component="button"
+            type="button"
+            aria-label="Close Scale Comparison"
             onClick={onClose}
-            sx={{ color: "var(--theme-accent)", fontSize: "0.6rem", opacity: 0.5, cursor: "pointer", "&:hover": { opacity: 0.85 } }}
+            sx={{
+              color: "var(--theme-accent)",
+              fontSize: "0.6rem",
+              opacity: 0.6,
+              cursor: "pointer",
+              background: "none",
+              border: "none",
+              padding: "2px 4px",
+              fontFamily: "inherit",
+              "&:hover": { opacity: 0.95 },
+            }}
           >
             ESC
-          </Typography>
+          </Box>
         </Box>
 
         {/* Subtitle */}

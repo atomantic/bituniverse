@@ -130,12 +130,13 @@ export default function ShareOverlay({ active, onClose, view }) {
 
   return (
     <Box
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="share-overlay-title"
       onClick={onClose}
       sx={{
         position: "absolute",
         inset: 0,
-        role: "dialog",
-        "aria-modal": true,
         zIndex: 100,
         display: "flex",
         alignItems: "center",
@@ -159,15 +160,32 @@ export default function ShareOverlay({ active, onClose, view }) {
       >
         {/* Header */}
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2 }}>
-          <Typography sx={{ color: "var(--theme-secondary)", fontSize: "0.7rem", textTransform: "uppercase", letterSpacing: "0.15em" }}>
+          <Typography
+            component="h2"
+            id="share-overlay-title"
+            sx={{ color: "var(--theme-secondary)", fontSize: "0.7rem", textTransform: "uppercase", letterSpacing: "0.15em", m: 0 }}
+          >
             Share Location
           </Typography>
-          <Typography
+          <Box
+            component="button"
+            type="button"
+            aria-label="Close Share Location"
             onClick={onClose}
-            sx={{ color: "var(--theme-accent)", fontSize: "0.6rem", opacity: 0.5, cursor: "pointer", "&:hover": { opacity: 0.8 } }}
+            sx={{
+              color: "var(--theme-accent)",
+              fontSize: "0.6rem",
+              opacity: 0.6,
+              cursor: "pointer",
+              background: "none",
+              border: "none",
+              padding: "2px 4px",
+              fontFamily: "inherit",
+              "&:hover": { opacity: 0.95 },
+            }}
           >
             ESC
-          </Typography>
+          </Box>
         </Box>
 
         {/* Description */}
@@ -228,6 +246,24 @@ export default function ShareOverlay({ active, onClose, view }) {
             secondary
           />
         </Box>
+        <Box
+          role="status"
+          aria-live="polite"
+          sx={{
+            position: "absolute",
+            width: "1px",
+            height: "1px",
+            padding: 0,
+            margin: "-1px",
+            border: 0,
+            overflow: "hidden",
+            clip: "rect(0, 0, 0, 0)",
+            whiteSpace: "nowrap",
+            pointerEvents: "none",
+          }}
+        >
+          {copied === "link" ? "Link copied to clipboard" : copied === "text" ? "Location context copied to clipboard" : ""}
+        </Box>
       </Box>
     </Box>
   );
@@ -236,9 +272,12 @@ export default function ShareOverlay({ active, onClose, view }) {
 function CopyButton({ label, onClick, active, secondary }) {
   return (
     <Box
+      component="button"
+      type="button"
       onClick={onClick}
       sx={{
         padding: "6px 16px",
+        font: "inherit",
         background: active
           ? "rgba(77, 244, 255, 0.25)"
           : secondary
@@ -257,7 +296,7 @@ function CopyButton({ label, onClick, active, secondary }) {
         },
       }}
     >
-      <Typography sx={{
+      <Typography component="span" sx={{
         color: active ? "var(--theme-text)" : "var(--theme-secondary)",
         fontSize: "0.6rem",
         fontWeight: 500,

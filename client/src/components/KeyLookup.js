@@ -135,12 +135,13 @@ export default function KeyLookup({ active, onClose }) {
 
   return (
     <Box
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="key-lookup-title"
       onClick={onClose}
       sx={{
         position: "absolute",
         inset: 0,
-        role: "dialog",
-        "aria-modal": true,
         zIndex: 100,
         display: "flex",
         alignItems: "center",
@@ -163,15 +164,32 @@ export default function KeyLookup({ active, onClose }) {
       >
         {/* Header */}
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2 }}>
-          <Typography sx={{ color: "var(--theme-secondary)", fontSize: "0.7rem", textTransform: "uppercase", letterSpacing: "0.15em" }}>
+          <Typography
+            component="h2"
+            id="key-lookup-title"
+            sx={{ color: "var(--theme-secondary)", fontSize: "0.7rem", textTransform: "uppercase", letterSpacing: "0.15em", m: 0 }}
+          >
             Key Lookup
           </Typography>
-          <Typography
+          <Box
+            component="button"
+            type="button"
+            aria-label="Close Key Lookup"
             onClick={onClose}
-            sx={{ color: "var(--theme-accent)", fontSize: "0.6rem", opacity: 0.5, cursor: "pointer", "&:hover": { opacity: 0.8 } }}
+            sx={{
+              color: "var(--theme-accent)",
+              fontSize: "0.6rem",
+              opacity: 0.6,
+              cursor: "pointer",
+              background: "none",
+              border: "none",
+              padding: "2px 4px",
+              fontFamily: "inherit",
+              "&:hover": { opacity: 0.95 },
+            }}
           >
             ESC
-          </Typography>
+          </Box>
         </Box>
 
         {/* Description */}
@@ -185,6 +203,7 @@ export default function KeyLookup({ active, onClose }) {
           <input
             ref={inputRef}
             type="text"
+            aria-label="256-bit hex key"
             value={input}
             onChange={handleInputChange}
             onKeyDown={handleKeyDown}
@@ -200,26 +219,34 @@ export default function KeyLookup({ active, onClose }) {
               fontFamily: '"Roboto Mono", monospace',
               fontSize: "0.65rem",
               letterSpacing: "0.05em",
-              outline: "none",
               boxSizing: "border-box",
             }}
           />
           {error && (
-            <Typography sx={{ color: "#ff5757", fontSize: "0.55rem", mt: 0.5 }}>{error}</Typography>
+            <Typography role="alert" sx={{ color: "#ff5757", fontSize: "0.55rem", mt: 0.5 }}>{error}</Typography>
           )}
         </Box>
 
         {/* Random button */}
         <Box sx={{ display: "flex", gap: 1, mb: 2 }}>
-          <Typography
+          <Box
+            component="button"
+            type="button"
             onClick={handleRandom}
             sx={{
-              color: "var(--theme-accent)", fontSize: "0.55rem", opacity: 0.5, cursor: "pointer",
-              "&:hover": { opacity: 0.8, color: "var(--theme-secondary)" },
+              color: "var(--theme-accent)",
+              fontSize: "0.55rem",
+              opacity: 0.65,
+              cursor: "pointer",
+              background: "none",
+              border: "none",
+              padding: "2px 4px",
+              fontFamily: "inherit",
+              "&:hover": { opacity: 0.95, color: "var(--theme-secondary)" },
             }}
           >
             Random Key
-          </Typography>
+          </Box>
         </Box>
 
         {/* Location preview */}
@@ -255,10 +282,15 @@ export default function KeyLookup({ active, onClose }) {
         {location && (
           <Box sx={{ display: "flex", gap: 1.5, alignItems: "center" }}>
             <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, flex: 1 }}>
-              <Typography sx={{ color: "var(--theme-accent)", fontSize: "0.55rem", opacity: 0.6, whiteSpace: "nowrap" }}>
+              <Typography
+                component="label"
+                htmlFor="key-lookup-depth"
+                sx={{ color: "var(--theme-accent)", fontSize: "0.55rem", opacity: 0.7, whiteSpace: "nowrap" }}
+              >
                 Navigate to:
               </Typography>
               <select
+                id="key-lookup-depth"
                 value={depth}
                 onChange={(e) => setDepth(e.target.value)}
                 style={{
@@ -270,7 +302,6 @@ export default function KeyLookup({ active, onClose }) {
                   color: "var(--theme-text)",
                   fontFamily: '"Roboto Mono", monospace',
                   fontSize: "0.6rem",
-                  outline: "none",
                 }}
               >
                 {DEPTH_OPTIONS.map((opt) => (
@@ -281,6 +312,8 @@ export default function KeyLookup({ active, onClose }) {
               </select>
             </Box>
             <Box
+              component="button"
+              type="button"
               onClick={handleNavigate}
               sx={{
                 padding: "6px 16px",
@@ -291,10 +324,11 @@ export default function KeyLookup({ active, onClose }) {
                 minHeight: 40,
                 display: "flex",
                 alignItems: "center",
+                fontFamily: "inherit",
                 "&:hover": { background: "rgba(77, 244, 255, 0.2)", borderColor: "rgba(77, 244, 255, 0.5)" },
               }}
             >
-              <Typography sx={{ color: "var(--theme-secondary)", fontSize: "0.6rem", fontWeight: 500, letterSpacing: "0.05em" }}>
+              <Typography component="span" sx={{ color: "var(--theme-secondary)", fontSize: "0.6rem", fontWeight: 500, letterSpacing: "0.05em" }}>
                 Go
               </Typography>
             </Box>

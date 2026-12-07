@@ -39,18 +39,26 @@ function HistoryEntry({ entry, isCurrent, onClick }) {
 
   return (
     <Box
+      component="button"
+      type="button"
+      disabled={isCurrent}
+      aria-current={isCurrent ? "location" : undefined}
       onClick={onClick}
       sx={{
+        width: "100%",
+        textAlign: "left",
         display: "flex",
         alignItems: "center",
         gap: 0.75,
         pl: 0.5 + depth * 0.4,
         py: 0.4,
         cursor: isCurrent ? "default" : "pointer",
+        border: "none",
         borderLeft: isCurrent
           ? "2px solid var(--theme-secondary)"
           : "2px solid transparent",
         background: isCurrent ? "rgba(77, 244, 255, 0.06)" : "transparent",
+        font: "inherit",
         transition: "all 0.15s ease",
         minHeight: 40,
         "&:hover": isCurrent ? {} : {
@@ -59,11 +67,12 @@ function HistoryEntry({ entry, isCurrent, onClick }) {
         },
       }}
     >
-      <Typography sx={{ color: "var(--theme-secondary)", fontSize: "0.65rem", opacity: isCurrent ? 1 : 0.5, width: 14, textAlign: "center" }}>
+      <Typography component="span" aria-hidden="true" sx={{ color: "var(--theme-secondary)", fontSize: "0.65rem", opacity: isCurrent ? 1 : 0.5, width: 14, textAlign: "center" }}>
         {meta.icon}
       </Typography>
-      <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Typography sx={{
+      <Box component="span" sx={{ flex: 1, minWidth: 0 }}>
+        <Typography component="span" sx={{
+          display: "block",
           color: isCurrent ? "var(--theme-text)" : "var(--theme-text)",
           fontSize: "0.55rem",
           opacity: isCurrent ? 0.9 : 0.6,
@@ -74,7 +83,7 @@ function HistoryEntry({ entry, isCurrent, onClick }) {
           {entry.label}
         </Typography>
       </Box>
-      <Typography sx={{ color: "var(--theme-accent)", fontSize: "0.45rem", opacity: 0.4, whiteSpace: "nowrap", pr: 0.5 }}>
+      <Typography component="span" sx={{ color: "var(--theme-accent)", fontSize: "0.45rem", opacity: 0.4, whiteSpace: "nowrap", pr: 0.5 }}>
         {formatTimeAgo(entry.timestamp)}
       </Typography>
     </Box>
@@ -117,12 +126,13 @@ export default function NavigationHistory({ active, onClose, history, currentPat
 
   return (
     <Box
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="navigation-history-title"
       onClick={onClose}
       sx={{
         position: "absolute",
         inset: 0,
-        role: "dialog",
-        "aria-modal": true,
         zIndex: 100,
         display: "flex",
         alignItems: "center",
@@ -149,19 +159,36 @@ export default function NavigationHistory({ active, onClose, history, currentPat
         {/* Header */}
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", px: 2.5, pt: 2, pb: 1 }}>
           <Box sx={{ display: "flex", alignItems: "baseline", gap: 1 }}>
-            <Typography sx={{ color: "var(--theme-secondary)", fontSize: "0.7rem", textTransform: "uppercase", letterSpacing: "0.15em" }}>
+            <Typography
+              component="h2"
+              id="navigation-history-title"
+              sx={{ color: "var(--theme-secondary)", fontSize: "0.7rem", textTransform: "uppercase", letterSpacing: "0.15em", m: 0 }}
+            >
               Navigation History
             </Typography>
             <Typography sx={{ color: "var(--theme-accent)", fontSize: "0.5rem", opacity: 0.4 }}>
               {history.length} {history.length === 1 ? "location" : "locations"}
             </Typography>
           </Box>
-          <Typography
+          <Box
+            component="button"
+            type="button"
+            aria-label="Close Navigation History"
             onClick={onClose}
-            sx={{ color: "var(--theme-accent)", fontSize: "0.6rem", opacity: 0.5, cursor: "pointer", "&:hover": { opacity: 0.8 } }}
+            sx={{
+              color: "var(--theme-accent)",
+              fontSize: "0.6rem",
+              opacity: 0.6,
+              cursor: "pointer",
+              background: "none",
+              border: "none",
+              padding: "2px 4px",
+              fontFamily: "inherit",
+              "&:hover": { opacity: 0.95 },
+            }}
           >
             ESC
-          </Typography>
+          </Box>
         </Box>
 
         {/* Description */}

@@ -69,6 +69,8 @@ function BookmarkEntry({ bookmark, isCurrent, onNavigate, onDelete, onRename }) 
     setEditing(false);
   };
 
+  const displayName = bookmark.name || bookmark.label;
+
   return (
     <Box
       sx={{
@@ -77,7 +79,6 @@ function BookmarkEntry({ bookmark, isCurrent, onNavigate, onDelete, onRename }) 
         gap: 0.75,
         pl: 0.5 + depth * 0.3,
         py: 0.4,
-        cursor: isCurrent ? "default" : "pointer",
         borderLeft: isCurrent
           ? "2px solid var(--theme-secondary)"
           : "2px solid transparent",
@@ -88,17 +89,17 @@ function BookmarkEntry({ bookmark, isCurrent, onNavigate, onDelete, onRename }) 
           background: "rgba(77, 244, 255, 0.04)",
           borderLeftColor: "rgba(77, 244, 255, 0.3)",
         },
-        "&:hover .bookmark-actions": { opacity: 1 },
+        "&:hover .bookmark-actions, &:focus-within .bookmark-actions": { opacity: 1 },
       }}
-      onClick={() => !editing && onNavigate(bookmark)}
     >
-      <Typography sx={{ color: "var(--theme-secondary)", fontSize: "0.65rem", opacity: isCurrent ? 1 : 0.5, width: 14, textAlign: "center" }}>
+      <Typography aria-hidden="true" sx={{ color: "var(--theme-secondary)", fontSize: "0.65rem", opacity: isCurrent ? 1 : 0.5, width: 14, textAlign: "center" }}>
         {meta.icon}
       </Typography>
       <Box sx={{ flex: 1, minWidth: 0 }}>
         {editing ? (
           <input
             ref={inputRef}
+            aria-label={`Rename ${displayName}`}
             value={editValue}
             onChange={(e) => setEditValue(e.target.value)}
             onBlur={handleSubmitRename}
@@ -117,12 +118,28 @@ function BookmarkEntry({ bookmark, isCurrent, onNavigate, onDelete, onRename }) 
               fontFamily: "inherit",
               padding: "2px 6px",
               width: "100%",
-              outline: "none",
             }}
           />
         ) : (
-          <>
-            <Typography sx={{
+          <Box
+            component="button"
+            type="button"
+            disabled={isCurrent}
+            aria-current={isCurrent ? "location" : undefined}
+            onClick={() => onNavigate(bookmark)}
+            sx={{
+              display: "block",
+              width: "100%",
+              textAlign: "left",
+              background: "none",
+              border: "none",
+              padding: 0,
+              fontFamily: "inherit",
+              cursor: isCurrent ? "default" : "pointer",
+            }}
+          >
+            <Typography component="span" sx={{
+              display: "block",
               color: "var(--theme-text)",
               fontSize: "0.55rem",
               opacity: isCurrent ? 0.9 : 0.7,
@@ -131,10 +148,11 @@ function BookmarkEntry({ bookmark, isCurrent, onNavigate, onDelete, onRename }) 
               textOverflow: "ellipsis",
               fontWeight: bookmark.name ? 500 : 400,
             }}>
-              {bookmark.name || bookmark.label}
+              {displayName}
             </Typography>
             {bookmark.name && (
-              <Typography sx={{
+              <Typography component="span" sx={{
+                display: "block",
                 color: "var(--theme-accent)",
                 fontSize: "0.45rem",
                 opacity: 0.35,
@@ -145,27 +163,53 @@ function BookmarkEntry({ bookmark, isCurrent, onNavigate, onDelete, onRename }) 
                 {bookmark.label}
               </Typography>
             )}
-          </>
+          </Box>
         )}
       </Box>
       <Box
         className="bookmark-actions"
         sx={{ display: "flex", gap: 0.5, opacity: 0, transition: "opacity 0.15s", pr: 0.5 }}
       >
-        <Typography
-          onClick={(e) => { e.stopPropagation(); setEditValue(bookmark.name || bookmark.label); setEditing(true); }}
-          sx={{ color: "var(--theme-accent)", fontSize: "0.5rem", opacity: 0.5, cursor: "pointer", "&:hover": { opacity: 1 } }}
+        <Box
+          component="button"
+          type="button"
+          aria-label={`Rename ${displayName}`}
+          onClick={(e) => { e.stopPropagation(); setEditValue(displayName); setEditing(true); }}
+          sx={{
+            color: "var(--theme-accent)",
+            fontSize: "0.5rem",
+            opacity: 0.65,
+            cursor: "pointer",
+            background: "none",
+            border: "none",
+            padding: "2px 4px",
+            fontFamily: "inherit",
+            "&:hover": { opacity: 1 },
+          }}
           title="Rename"
         >
           &#x270E;
-        </Typography>
-        <Typography
+        </Box>
+        <Box
+          component="button"
+          type="button"
+          aria-label={`Remove ${displayName}`}
           onClick={(e) => { e.stopPropagation(); onDelete(bookmark.id); }}
-          sx={{ color: "var(--theme-accent)", fontSize: "0.5rem", opacity: 0.5, cursor: "pointer", "&:hover": { opacity: 1, color: "#ff5757" } }}
+          sx={{
+            color: "var(--theme-accent)",
+            fontSize: "0.5rem",
+            opacity: 0.65,
+            cursor: "pointer",
+            background: "none",
+            border: "none",
+            padding: "2px 4px",
+            fontFamily: "inherit",
+            "&:hover": { opacity: 1, color: "#ff5757" },
+          }}
           title="Remove"
         >
           &#x2715;
-        </Typography>
+        </Box>
       </Box>
       <Typography sx={{ color: "var(--theme-accent)", fontSize: "0.42rem", opacity: 0.3, whiteSpace: "nowrap", pr: 0.5 }}>
         {formatDate(bookmark.timestamp)}
@@ -229,12 +273,13 @@ export default function Bookmarks({ active, onClose, currentPath, currentView, c
 
   return (
     <Box
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="bookmarks-title"
       onClick={onClose}
       sx={{
         position: "absolute",
         inset: 0,
-        role: "dialog",
-        "aria-modal": true,
         zIndex: 100,
         display: "flex",
         alignItems: "center",
@@ -260,37 +305,60 @@ export default function Bookmarks({ active, onClose, currentPath, currentView, c
         {/* Header */}
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", px: 2.5, pt: 2, pb: 1 }}>
           <Box sx={{ display: "flex", alignItems: "baseline", gap: 1 }}>
-            <Typography sx={{ color: "var(--theme-secondary)", fontSize: "0.7rem", textTransform: "uppercase", letterSpacing: "0.15em" }}>
+            <Typography
+              component="h2"
+              id="bookmarks-title"
+              sx={{ color: "var(--theme-secondary)", fontSize: "0.7rem", textTransform: "uppercase", letterSpacing: "0.15em", m: 0 }}
+            >
               Bookmarks
             </Typography>
             <Typography sx={{ color: "var(--theme-accent)", fontSize: "0.5rem", opacity: 0.4 }}>
               {bookmarks.length} saved
             </Typography>
           </Box>
-          <Typography
+          <Box
+            component="button"
+            type="button"
+            aria-label="Close Bookmarks"
             onClick={onClose}
-            sx={{ color: "var(--theme-accent)", fontSize: "0.6rem", opacity: 0.5, cursor: "pointer", "&:hover": { opacity: 0.8 } }}
+            sx={{
+              color: "var(--theme-accent)",
+              fontSize: "0.6rem",
+              opacity: 0.6,
+              cursor: "pointer",
+              background: "none",
+              border: "none",
+              padding: "2px 4px",
+              fontFamily: "inherit",
+              "&:hover": { opacity: 0.95 },
+            }}
           >
             ESC
-          </Typography>
+          </Box>
         </Box>
 
         {/* Description */}
         <Typography sx={{ color: "var(--theme-text)", fontSize: "0.55rem", opacity: 0.5, px: 2.5, pb: 1, lineHeight: 1.5 }}>
-          Save locations to revisit across sessions. Hover entries to rename or remove.
+          Save locations to revisit across sessions. Hover or focus entries to rename or remove.
         </Typography>
 
         {/* Add current location button */}
         <Box sx={{ px: 2.5, pb: 1.5 }}>
           <Box
+            component="button"
+            type="button"
+            disabled={isCurrentBookmarked}
             onClick={isCurrentBookmarked ? undefined : handleAdd}
             sx={{
+              width: "100%",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
               gap: 0.5,
               py: 0.6,
               borderRadius: "4px",
+              background: "transparent",
+              fontFamily: "inherit",
               border: isCurrentBookmarked
                 ? "1px solid rgba(77, 244, 255, 0.1)"
                 : "1px dashed rgba(77, 244, 255, 0.25)",
@@ -307,10 +375,10 @@ export default function Bookmarks({ active, onClose, currentPath, currentView, c
               }),
             }}
           >
-            <Typography sx={{ color: "var(--theme-secondary)", fontSize: "0.6rem" }}>
+            <Typography component="span" aria-hidden="true" sx={{ color: "var(--theme-secondary)", fontSize: "0.6rem" }}>
               {isCurrentBookmarked ? "\u2713" : "+"}
             </Typography>
-            <Typography sx={{ color: "var(--theme-text)", fontSize: "0.55rem" }}>
+            <Typography component="span" sx={{ color: "var(--theme-text)", fontSize: "0.55rem" }}>
               {isCurrentBookmarked ? "Current location bookmarked" : "Bookmark this location"}
             </Typography>
           </Box>
