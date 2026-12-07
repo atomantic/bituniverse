@@ -252,5 +252,37 @@ describe("createAppServer", () => {
     assert.equal(headRes.status, 200);
     assert.equal(headRes.headers["content-type"], "text/html; charset=utf-8");
     assert.equal(headRes.body, "");
+
+    const encodedPercent = await sendRequest(port, { path: "/galaxy/100%25" });
+    assert.equal(encodedPercent.status, 200);
+    assert.match(encodedPercent.body, /bituniverse-spa/);
+  });
+
+  it("sends Cache-Control, Accept-Ranges: none, and handles If-Modified-Since with 304", async () => {
+    const htmlRes = await sendRequest(port, { path: "/" });
+    assert.equal(htmlRes.status, 200);
+    assert.equal(htmlRes.headers["cache-control"], "no-cache");
+    assert.equal(htmlRes.headers["accept-ranges"], "none");
+
+    const jsRes = await sendRequest(port, { path: "/assets/app.js" });
+    assert.equal(jsRes.status, 200);
+    assert.equal(jsRes.headers["cache-control"], "public, max-age=0");
+    assert.equal(jsRes.headers["accept-ranges"], "none");
+
+    const notModified = await sendRequest(port, {
+      path: "/assets/app.js",
+      headers: { "If-Modified-Since": jsRes.headers["last-modified"] },
+    });
+    assert.equal(notModified.status, 304);
+    assert.equal(notModified.headers["cache-control"], "public, max-age=0");
+    assert.equal(notModified.headers["last-modified"], jsRes.headers["last-modified"]);
+    assert.equal(notModified.body, "");
+
+    const stale = await sendRequest(port, {
+      path: "/assets/app.js",
+      headers: { "If-Modified-Since": "Thu, 01 Jan 1970 00:00:00 GMT" },
+    });
+    assert.equal(stale.status, 200);
+    assert.equal(stale.body, "console.log('app');");
   });
 });

@@ -91,11 +91,28 @@ async function resolveStaticFile(buildDir, requestPath) {
 function serveFile(req, res, filePath, stats) {
   const ext = path.extname(filePath).toLowerCase();
   const contentType = MIME_TYPES[ext] || "application/octet-stream";
+  const lastModified = stats.mtime.toUTCString();
+  const cacheControl = ext === ".html" ? "no-cache" : "public, max-age=0";
+
+  const ifModifiedSince = req.headers["if-modified-since"];
+  if (ifModifiedSince) {
+    const imsTime = Date.parse(ifModifiedSince);
+    if (!Number.isNaN(imsTime) && Math.floor(stats.mtimeMs / 1000) <= Math.floor(imsTime / 1000)) {
+      res.writeHead(304, {
+        "Cache-Control": cacheControl,
+        "Last-Modified": lastModified,
+      });
+      res.end();
+      return;
+    }
+  }
 
   res.writeHead(200, {
     "Content-Type": contentType,
     "Content-Length": stats.size,
-    "Last-Modified": stats.mtime.toUTCString(),
+    "Last-Modified": lastModified,
+    "Cache-Control": cacheControl,
+    "Accept-Ranges": "none",
   });
 
   if (req.method === "HEAD") {
