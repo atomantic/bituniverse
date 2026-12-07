@@ -1,9 +1,6 @@
 import React from "react";
-import { Box, Typography } from "@mui/material";
+import { Box, Typography, ArrowBackIcon } from "./ui/Primitives";
 import { useNavigate } from "react-router-dom";
-// Use the ESM subpath so Vite 8 / Rolldown (with `"type": "module"`) doesn't
-// wrap the CommonJS `__esModule` default export as an object.
-import ArrowBackIcon from "@mui/icons-material/esm/ArrowBack";
 
 export default function BreadcrumbNav({ items }) {
   const navigate = useNavigate();
@@ -40,24 +37,17 @@ export default function BreadcrumbNav({ items }) {
             <Box
               component="button"
               type="button"
+              className="ui-breadcrumb-btn"
               sx={{
                 display: "flex",
                 alignItems: "center",
                 gap: 0.5,
                 cursor: "pointer",
-                opacity: 0.7,
                 background: "none",
                 border: "none",
                 padding: 0,
-                color: "inherit",
                 font: "inherit",
                 borderRadius: "2px",
-                "&:hover": { opacity: 1, color: "var(--theme-accent)" },
-                "&:focus-visible": {
-                  outline: "1px solid var(--theme-secondary)",
-                  outlineOffset: "2px",
-                  opacity: 1,
-                },
               }}
               onClick={() => navigate(item.path)}
             >

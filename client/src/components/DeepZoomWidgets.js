@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { Box, Typography } from "@mui/material";
+import { Box, Typography } from "./ui/Primitives";
 import HudWidget, { InfoRow, SectionLabel } from "./HudWidget";
 import {
   KEYS_PER_SECTOR,
@@ -281,9 +281,9 @@ export function QuarkWidget({ stringId, hexKey, isPreviewing }) {
               <Typography
                 component="button"
                 type="button"
+                className="ui-mini-copy-btn"
                 onClick={handleCopy}
                 sx={{
-                  background: "rgba(77, 244, 255, 0.1)",
                   border: "1px solid rgba(77, 244, 255, 0.3)",
                   borderRadius: "3px",
                   px: 0.6,
@@ -292,7 +292,6 @@ export function QuarkWidget({ stringId, hexKey, isPreviewing }) {
                   fontSize: "0.45rem",
                   fontFamily: '"Roboto Mono", monospace',
                   cursor: "pointer",
-                  "&:hover": { background: "rgba(77, 244, 255, 0.2)" },
                 }}
               >
                 {copied ? "Copied!" : "Copy"}

@@ -1,5 +1,5 @@
 import React from "react";
-import { Box, Typography } from "@mui/material";
+import { Box, Typography } from "./ui/Primitives";
 import { useNavigate, useParams } from "react-router-dom";
 
 const ZOOM_LEVELS = [
@@ -82,6 +82,15 @@ export default function ZoomDepthGauge({ view }) {
             <Box
               component={isClickable ? "button" : "div"}
               type={isClickable ? "button" : undefined}
+              className={[
+                "ui-gauge-step",
+                isCurrent && "ui-gauge-step--current",
+                isVisited && "ui-gauge-step--visited",
+                isKeyLevel && "ui-gauge-step--key",
+                isClickable && "ui-gauge-step--clickable",
+              ]
+                .filter(Boolean)
+                .join(" ")}
               aria-current={isCurrent ? "step" : undefined}
               aria-label={`${level.fullLabel}${actionSuffix}`}
               title={`${level.fullLabel}${idx > currentIdx ? " — Click to dive" : idx < currentIdx ? " — Click to ascend" : ""}`}
@@ -99,32 +108,8 @@ export default function ZoomDepthGauge({ view }) {
                 px: 0.5,
                 borderRadius: "3px",
                 border: "none",
-                background: "transparent",
                 font: "inherit",
                 transition: "all 0.2s",
-                "&:focus-visible": {
-                  outline: "1px solid var(--theme-secondary)",
-                  outlineOffset: "1px",
-                  "& .gauge-label": { opacity: 1 },
-                },
-                ...(isCurrent && {
-                  background: isKeyLevel ? "rgba(255, 97, 216, 0.14)" : "rgba(77, 244, 255, 0.12)",
-                  boxShadow: isKeyLevel
-                    ? "0 0 10px rgba(255, 97, 216, 0.3)"
-                    : "0 0 8px rgba(77, 244, 255, 0.25)",
-                }),
-                ...(isClickable && {
-                  "&:hover": {
-                    background: isKeyLevel ? "rgba(255, 97, 216, 0.18)" : "rgba(77, 244, 255, 0.16)",
-                    "& .gauge-dot": {
-                      background: isKeyLevel ? "#ff61d8" : "var(--theme-secondary)",
-                      boxShadow: isKeyLevel
-                        ? "0 0 6px rgba(255, 97, 216, 0.8)"
-                        : "0 0 5px var(--theme-glow-secondary)",
-                    },
-                    "& .gauge-label": { opacity: 0.95 },
-                  },
-                }),
               }}
             >
               <Box
@@ -133,20 +118,6 @@ export default function ZoomDepthGauge({ view }) {
                   width: isCurrent ? 7 : 4,
                   height: isCurrent ? 7 : 4,
                   borderRadius: "50%",
-                  background: isCurrent
-                    ? isKeyLevel
-                      ? "#ff61d8"
-                      : "var(--theme-secondary)"
-                    : isVisited
-                      ? "rgba(77, 244, 255, 0.5)"
-                      : isKeyLevel
-                        ? "rgba(255, 97, 216, 0.35)"
-                        : "rgba(77, 244, 255, 0.18)",
-                  boxShadow: isCurrent
-                    ? isKeyLevel
-                      ? "0 0 8px rgba(255, 97, 216, 0.85)"
-                      : "0 0 6px var(--theme-glow-secondary)"
-                    : "none",
                   animation: isCurrent
                     ? "depthGaugePulse 2s ease-in-out infinite"
                     : "none",
@@ -166,7 +137,6 @@ export default function ZoomDepthGauge({ view }) {
                     : isKeyLevel
                       ? "#ff8ae2"
                       : "var(--theme-accent)",
-                  opacity: isCurrent ? 1 : isVisited ? 0.55 : 0.28,
                   whiteSpace: "nowrap",
                   fontWeight: isCurrent ? 700 : 500,
                   lineHeight: 1,

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo } from "react";
-import { Box, Typography } from "@mui/material";
+import { Box, Typography } from "./ui/Primitives";
 import { DEEP_ZOOM_LEVELS, KEYS_PER_PLANET, KEYS_PER_STAR } from "../utils/keyspaceHierarchy";
 import { TOTAL_KEYS, KEYS_PER_GALAXY } from "../utils/constants";
 
@@ -118,18 +118,17 @@ export default function ScaleComparison({ active, onClose, view }) {
           <Box
             component="button"
             type="button"
+            className="ui-esc-btn"
             aria-label="Close Scale Comparison"
             onClick={onClose}
             sx={{
               color: "var(--theme-accent)",
               fontSize: "0.6rem",
-              opacity: 0.6,
               cursor: "pointer",
               background: "none",
               border: "none",
               padding: "2px 4px",
               fontFamily: "inherit",
-              "&:hover": { opacity: 0.95 },
             }}
           >
             ESC
