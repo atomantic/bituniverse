@@ -63,12 +63,12 @@ describe("resolveSx", () => {
     });
   });
 
-  it("supports array and conditional sx objects and skips pseudo/at-rule keys", () => {
+  it("supports array and conditional sx objects and skips pseudo/at-rule and nested object values", () => {
     const active = true;
     const disabled = false;
     expect(
       resolveSx([
-        { p: 1, color: "white", "&:hover": { opacity: 1 }, "@keyframes x": {} },
+        { p: 1, color: "white", "&:hover": { opacity: 1 }, "@keyframes x": {}, nested: { foo: 1 } },
         disabled && { opacity: 0.3 },
         active && { p: 2, opacity: 0.9 },
         null,

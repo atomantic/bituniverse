@@ -36,7 +36,7 @@ function toSpacingValue(value) {
 function applySxObject(target, sxObj) {
   if (!sxObj || typeof sxObj !== "object") return;
   for (const [key, value] of Object.entries(sxObj)) {
-    if (value === undefined || value === null) continue;
+    if (value === undefined || value === null || typeof value === "object") continue;
     if (key.startsWith("&") || key.startsWith("@")) continue;
 
     if (key === "bgcolor") {
