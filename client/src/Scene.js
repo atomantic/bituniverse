@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef, useMemo, useCallback } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
-import { EffectComposer, Bloom } from "@react-three/postprocessing";
+import BloomComposer from "./components/3d/BloomComposer";
 import { OrbitControls, Stars } from "@react-three/drei";
 import { Box, Typography } from "@mui/material";
 import GalaxiesView from "./views/GalaxiesView";
@@ -392,30 +392,25 @@ function SceneContent({
         <QuarkView onStringHover={onDeepHover} />
       ) : null}
 
-      <EffectComposer>
-        <Bloom
-          mipmapBlur
-          radius={view === "galaxy" ? BLOOM_PARAMS.bloomRadius : 0.65}
-          levels={6}
-          luminanceSmoothing={0.82}
-          luminanceThreshold={
-            view === "galaxy"
-              ? BLOOM_PARAMS.bloomThreshold
-              : ["map", "sector", "region", "area", "ground"].includes(view)
-                ? 0.72
-                : 0.42
-          }
-          intensity={
-            view === "galaxy"
-              ? BLOOM_PARAMS.bloomStrength
-              : ["map", "sector", "region", "area", "ground"].includes(view)
-                ? 0.45
-                : ["quark", "atom", "solarSystem"].includes(view)
-                  ? 1.15
-                  : 0.75
-          }
-        />
-      </EffectComposer>
+      <BloomComposer
+        radius={view === "galaxy" ? BLOOM_PARAMS.bloomRadius : 0.65}
+        threshold={
+          view === "galaxy"
+            ? BLOOM_PARAMS.bloomThreshold
+            : ["map", "sector", "region", "area", "ground"].includes(view)
+              ? 0.72
+              : 0.42
+        }
+        strength={
+          view === "galaxy"
+            ? BLOOM_PARAMS.bloomStrength
+            : ["map", "sector", "region", "area", "ground"].includes(view)
+              ? 0.45
+              : ["quark", "atom", "solarSystem"].includes(view)
+                ? 1.15
+                : 0.75
+        }
+      />
     </>
   );
 }
