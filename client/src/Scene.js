@@ -443,22 +443,12 @@ function Scene({ baseKeyOffset, onKeyOffsetChange, view = "galaxy" }) {
     if (planetId !== undefined && !["galaxy", "solarSystem"].includes(view)) {
       labelParts.push(generatePlanetName(`${galaxyId}${starId}${planetId}`));
     }
-    const deepLabels = [
-      { param: regionId, label: "Region" },
-      { param: sectorId, label: "Sector" },
-      { param: areaId, label: "Area" },
-      { param: groundId, label: "Ground" },
-      { param: grainId, label: "Grain" },
-      { param: moleculeId, label: "Molecule" },
-      { param: atomId, label: "Atom" },
-      { param: quarkId, label: "Quark" },
-      { param: stringId, label: "String" },
-    ];
-    for (const { param, label } of deepLabels) {
-      if (param !== undefined) labelParts.push(`${label} ${param}`);
+    for (const lvl of DEEP_ZOOM_LEVELS) {
+      const val = params[lvl.paramName];
+      if (val !== undefined) labelParts.push(`${lvl.name} ${val}`);
     }
     return labelParts.join(" > ") || "Home";
-  }, [view, galaxyId, starId, planetId, regionId, sectorId, areaId, groundId, grainId, moleculeId, atomId, quarkId, stringId]);
+  }, [view, params, galaxyId, starId, planetId]);
 
   // Track navigation history
   useEffect(() => {

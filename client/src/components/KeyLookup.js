@@ -1,13 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
-<<<<<<< HEAD
 import { Box, Typography } from "./ui/Primitives";
 import { useNavigate } from "../utils/router";
-import { keyToLocation, buildHierarchyPath } from "../utils/keyspaceHierarchy";
-=======
-import { Box, Typography } from "@mui/material";
-import { useNavigate } from "react-router-dom";
 import { keyToLocation, buildHierarchyPathBySegment } from "../utils/keyspaceHierarchy";
->>>>>>> 11b91fc (fix: separate view-id and url-segment hierarchy path lookup)
 import { generateGalaxyName } from "../utils/galaxyNames";
 import { generatePlanetName } from "../utils/planetStats";
 
