@@ -55,7 +55,7 @@ function AppContent() {
 function App() {
   return (
     <div className="App">
-      <Router>
+      <Router basename={import.meta.env.BASE_URL}>
         <AppContent />
       </Router>
     </div>

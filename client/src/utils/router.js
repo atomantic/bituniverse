@@ -7,7 +7,32 @@ const noopNavigate = () => {};
 const RouterContext = createContext({
   location: DEFAULT_LOCATION,
   navigate: noopNavigate,
+  basename: "",
 });
+
+export function normalizeBasename(basename) {
+  if (!basename) return "";
+  const trimmed = String(basename).trim().replace(/^\/+|\/+$/g, "");
+  return trimmed ? `/${trimmed}` : "";
+}
+
+export function stripBasename(pathname, basename) {
+  const base = normalizeBasename(basename);
+  const path = pathname || "/";
+  if (!base) return path;
+  if (path.toLowerCase() === base.toLowerCase()) return "/";
+  if (path.toLowerCase().startsWith(`${base.toLowerCase()}/`)) {
+    return path.slice(base.length) || "/";
+  }
+  return path;
+}
+
+export function prependBasename(pathname, basename) {
+  const base = normalizeBasename(basename);
+  const path = !pathname ? "/" : pathname.startsWith("/") ? pathname : `/${pathname}`;
+  if (!base) return path;
+  return path === "/" ? `${base}/` : `${base}${path}`;
+}
 
 const ParamsContext = createContext(EMPTY_PARAMS);
 
@@ -59,12 +84,15 @@ export function parseLocation(input) {
   return { pathname, search, hash };
 }
 
-export function readWindowLocation(win = typeof window !== "undefined" ? window : undefined) {
+export function readWindowLocation(
+  win = typeof window !== "undefined" ? window : undefined,
+  basename = ""
+) {
   if (!win || !win.location) {
     return { pathname: "/", search: "", hash: "" };
   }
   return {
-    pathname: win.location.pathname || "/",
+    pathname: stripBasename(win.location.pathname || "/", basename),
     search: win.location.search || "",
     hash: win.location.hash || "",
   };
@@ -109,7 +137,8 @@ export function matchPath(pattern, pathname) {
 export function applyHistoryNavigation(
   to,
   options = {},
-  win = typeof window !== "undefined" ? window : undefined
+  win = typeof window !== "undefined" ? window : undefined,
+  basename = ""
 ) {
   if (typeof to === "number") {
     if (win?.history && typeof win.history.go === "function") {
@@ -119,7 +148,8 @@ export function applyHistoryNavigation(
   }
 
   const next = parseLocation(to);
-  const url = `${next.pathname}${next.search}${next.hash}`;
+  const fullPath = prependBasename(next.pathname, basename);
+  const url = `${fullPath}${next.search}${next.hash}`;
   if (win?.history) {
     if (options?.replace && typeof win.history.replaceState === "function") {
       win.history.replaceState(options.state ?? null, "", url);
@@ -133,12 +163,13 @@ export function applyHistoryNavigation(
 
 export function subscribePopState(
   onPopState,
-  win = typeof window !== "undefined" ? window : undefined
+  win = typeof window !== "undefined" ? window : undefined,
+  basename = ""
 ) {
   if (!win || typeof win.addEventListener !== "function") {
     return () => {};
   }
-  const handler = () => onPopState(readWindowLocation(win));
+  const handler = () => onPopState(readWindowLocation(win, basename));
   win.addEventListener("popstate", handler);
   return () => {
     if (typeof win.removeEventListener === "function") {
@@ -174,39 +205,48 @@ function collectRoutes(children, out = []) {
   return out;
 }
 
-export function BrowserRouter({ children }) {
-  const [location, setLocation] = useState(() => readWindowLocation());
+export function BrowserRouter({ basename = "", children }) {
+  const normalizedBase = useMemo(() => normalizeBasename(basename), [basename]);
+  const [location, setLocation] = useState(() => readWindowLocation(undefined, normalizedBase));
 
-  React.useEffect(() => subscribePopState(setLocation), []);
+  React.useEffect(() => subscribePopState(setLocation, undefined, normalizedBase), [normalizedBase]);
 
-  const navigate = useCallback((to, options = {}) => {
-    const next = applyHistoryNavigation(to, options);
-    if (!next) return;
-    setLocation((prev) =>
-      prev.pathname === next.pathname &&
-      prev.search === next.search &&
-      prev.hash === next.hash
-        ? prev
-        : next
-    );
-  }, []);
+  const navigate = useCallback(
+    (to, options = {}) => {
+      const next = applyHistoryNavigation(to, options, undefined, normalizedBase);
+      if (!next) return;
+      setLocation((prev) =>
+        prev.pathname === next.pathname &&
+        prev.search === next.search &&
+        prev.hash === next.hash
+          ? prev
+          : next
+      );
+    },
+    [normalizedBase]
+  );
 
-  const value = useMemo(() => ({ location, navigate }), [location, navigate]);
+  const value = useMemo(
+    () => ({ location, navigate, basename: normalizedBase }),
+    [location, navigate, normalizedBase]
+  );
 
   return <RouterContext.Provider value={value}>{children}</RouterContext.Provider>;
 }
 
 export { BrowserRouter as Router };
 
-export function StaticRouter({ location = "/", children }) {
+export function StaticRouter({ location = "/", basename = "", children }) {
+  const normalizedBase = useMemo(() => normalizeBasename(basename), [basename]);
   const parsed = parseLocation(location);
+  const strippedPath = stripBasename(parsed.pathname, normalizedBase);
   const stableLocation = useMemo(
-    () => ({ pathname: parsed.pathname, search: parsed.search, hash: parsed.hash }),
-    [parsed.pathname, parsed.search, parsed.hash]
+    () => ({ pathname: strippedPath, search: parsed.search, hash: parsed.hash }),
+    [strippedPath, parsed.search, parsed.hash]
   );
   const value = useMemo(
-    () => ({ location: stableLocation, navigate: noopNavigate }),
-    [stableLocation]
+    () => ({ location: stableLocation, navigate: noopNavigate, basename: normalizedBase }),
+    [stableLocation, normalizedBase]
   );
 
   return <RouterContext.Provider value={value}>{children}</RouterContext.Provider>;
@@ -258,4 +298,8 @@ export function useNavigate() {
 
 export function useParams() {
   return useContext(ParamsContext);
+}
+
+export function useBasename() {
+  return useContext(RouterContext).basename;
 }

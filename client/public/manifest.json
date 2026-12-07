@@ -2,12 +2,12 @@
   "name": "bituniverse",
   "icons": [
     {
-      "src": "/bituniverse.svg",
+      "src": "./bituniverse.svg",
       "sizes": "any",
       "type": "image/svg+xml"
     },
     {
-      "src": "/bituniverse-1024.png",
+      "src": "./bituniverse-1024.png",
       "sizes": "1024x1024",
       "type": "image/png"
     }

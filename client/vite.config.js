@@ -15,6 +15,7 @@ const jsxInJs = {
 };
 
 export default defineConfig({
+  base: process.env.VITE_BASE_PATH || "/",
   plugins: [jsxInJs, react({ include: /\.(js|jsx)$/ })],
   server: {
     port: 3218,

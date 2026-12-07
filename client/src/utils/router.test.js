@@ -16,6 +16,9 @@ import {
   readWindowLocation,
   applyHistoryNavigation,
   subscribePopState,
+  normalizeBasename,
+  stripBasename,
+  prependBasename,
 } from "./router";
 
 const P = "/galaxy/:galaxyId/star/:starId/planet/:planetId";
@@ -482,6 +485,46 @@ describe("router parity tests", () => {
 
         for (const fn of cleanups) fn();
         expect(win.removeEventListener).toHaveBeenCalledWith("popstate", expect.any(Function));
+      } finally {
+        effectSpy.mockRestore();
+        globalThis.window = origWindow;
+      }
+    });
+
+    it("supports subpath basename for GitHub Pages deployment", () => {
+      expect(normalizeBasename("/")).toBe("");
+      expect(normalizeBasename("/bituniverse/")).toBe("/bituniverse");
+      expect(stripBasename("/bituniverse", "/bituniverse/")).toBe("/");
+      expect(stripBasename("/bituniverse/", "/bituniverse/")).toBe("/");
+      expect(stripBasename("/bituniverse/galaxy/42/star/7", "/bituniverse/")).toBe("/galaxy/42/star/7");
+      expect(stripBasename("/bituniverse-other/galaxy/1", "/bituniverse/")).toBe("/bituniverse-other/galaxy/1");
+      expect(prependBasename("/", "/bituniverse/")).toBe("/bituniverse/");
+      expect(prependBasename("/galaxy/42", "/bituniverse/")).toBe("/bituniverse/galaxy/42");
+      expect(prependBasename("/galaxy/42", "/")).toBe("/galaxy/42");
+
+      const origWindow = globalThis.window;
+      const win = createMockWindow("/bituniverse/galaxy/42/star/7");
+      globalThis.window = win;
+
+      let capturedLoc = null;
+      let capturedNav = null;
+      const effectSpy = vi.spyOn(React, "useEffect").mockImplementation(() => {});
+
+      function Probe() {
+        capturedLoc = useLocation();
+        capturedNav = useNavigate();
+        return null;
+      }
+
+      try {
+        renderToStaticMarkup(
+          <BrowserRouter basename="/bituniverse/">
+            <Probe />
+          </BrowserRouter>
+        );
+        expect(capturedLoc.pathname).toBe("/galaxy/42/star/7");
+        capturedNav("/galaxy/42/star/7/planet/3");
+        expect(win.history.pushState).toHaveBeenCalledWith(null, "", "/bituniverse/galaxy/42/star/7/planet/3");
       } finally {
         effectSpy.mockRestore();
         globalThis.window = origWindow;

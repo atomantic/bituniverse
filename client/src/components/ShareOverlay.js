@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { Box, Typography } from "./ui/Primitives";
-import { useLocation, useParams } from "../utils/router";
+import { useLocation, useParams, useBasename, prependBasename } from "../utils/router";
 import { generateGalaxyName } from "../utils/galaxyNames";
 import { generatePlanetName } from "../utils/planetStats";
 
@@ -59,6 +59,7 @@ function buildLocationDescription(view, params) {
 export default function ShareOverlay({ active, onClose, view }) {
   const [copied, setCopied] = useState(null); // "link" | "text" | null
   const location = useLocation();
+  const basename = useBasename();
   const params = useParams();
   const overlayRef = useRef(null);
 
@@ -112,7 +113,7 @@ export default function ShareOverlay({ active, onClose, view }) {
     return () => window.removeEventListener("keydown", handleKey, true);
   }, [active, onClose]);
 
-  const currentUrl = `${window.location.origin}${location.pathname}`;
+  const currentUrl = `${window.location.origin}${prependBasename(location.pathname, basename)}`;
   const locationDesc = buildLocationDescription(view, params);
   const viewLabel = VIEW_LABELS[view] || view;
 
