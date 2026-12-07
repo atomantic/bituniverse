@@ -1,10 +1,11 @@
 import { vi, describe, it, expect, beforeEach } from "vitest";
+import * as THREE from "three";
 
 // Lightweight React hook harness for Node test environment (no jsdom needed)
 const hookState = {
-  memos: [],
+  refs: [],
   effects: [],
-  memoIdx: 0,
+  refIdx: 0,
   effectIdx: 0,
 };
 
@@ -17,16 +18,13 @@ function depsChanged(prev, next) {
 }
 
 function resetHooks() {
-  hookState.memos = [];
+  hookState.refs = [];
   hookState.effects = [];
-  hookState.memoIdx = 0;
+  hookState.refIdx = 0;
   hookState.effectIdx = 0;
 }
 
-function renderComponent(Component, props) {
-  hookState.memoIdx = 0;
-  hookState.effectIdx = 0;
-  const result = Component(props);
+function flushEffects() {
   for (const entry of hookState.effects) {
     if (entry.pending) {
       if (typeof entry.cleanup === "function") {
@@ -36,6 +34,13 @@ function renderComponent(Component, props) {
       entry.pending = false;
     }
   }
+}
+
+function renderComponent(Component, props) {
+  hookState.refIdx = 0;
+  hookState.effectIdx = 0;
+  const result = Component(props);
+  flushEffects();
   return result;
 }
 
@@ -48,28 +53,36 @@ function unmountComponent() {
   }
 }
 
+// Simulate React 18 StrictMode's cleanup + replay of effects without re-running render
+function replayStrictModeEffects() {
+  unmountComponent();
+  for (const entry of hookState.effects) {
+    entry.cleanup = entry.fn();
+  }
+}
+
+function registerEffect(fn, deps) {
+  const idx = hookState.effectIdx++;
+  const prev = hookState.effects[idx];
+  if (!prev) {
+    hookState.effects[idx] = { fn, deps, cleanup: undefined, pending: true };
+  } else if (depsChanged(prev.deps, deps)) {
+    prev.fn = fn;
+    prev.deps = deps;
+    prev.pending = true;
+  }
+}
+
 vi.mock("react", () => ({
-  useMemo(factory, deps) {
-    const idx = hookState.memoIdx++;
-    const prev = hookState.memos[idx];
-    if (!prev || depsChanged(prev.deps, deps)) {
-      const value = factory();
-      hookState.memos[idx] = { value, deps };
-      return value;
+  useRef(initialValue) {
+    const idx = hookState.refIdx++;
+    if (!(idx in hookState.refs)) {
+      hookState.refs[idx] = { current: initialValue };
     }
-    return prev.value;
+    return hookState.refs[idx];
   },
-  useEffect(fn, deps) {
-    const idx = hookState.effectIdx++;
-    const prev = hookState.effects[idx];
-    if (!prev) {
-      hookState.effects[idx] = { fn, deps, cleanup: undefined, pending: true };
-    } else if (depsChanged(prev.deps, deps)) {
-      prev.fn = fn;
-      prev.deps = deps;
-      prev.pending = true;
-    }
-  },
+  useEffect: registerEffect,
+  useLayoutEffect: registerEffect,
 }));
 
 const threeState = {
@@ -94,8 +107,9 @@ const outputPassInstances = [];
 
 vi.mock("three/examples/jsm/postprocessing/EffectComposer.js", () => ({
   EffectComposer: class MockEffectComposer {
-    constructor(renderer) {
+    constructor(renderer, renderTarget) {
       this.renderer = renderer;
+      this.renderTarget = renderTarget;
       this.passes = [];
       this.addPass = vi.fn((pass) => {
         this.passes.push(pass);
@@ -103,7 +117,9 @@ vi.mock("three/examples/jsm/postprocessing/EffectComposer.js", () => ({
       this.setPixelRatio = vi.fn();
       this.setSize = vi.fn();
       this.render = vi.fn();
-      this.dispose = vi.fn();
+      this.dispose = vi.fn(() => {
+        this.renderTarget?.dispose?.();
+      });
       composerInstances.push(this);
     }
   },
@@ -153,14 +169,17 @@ describe("BloomComposer", () => {
     bloomPassInstances.length = 0;
     outputPassInstances.length = 0;
 
-    threeState.gl = { getPixelRatio: vi.fn(() => 1.5) };
+    threeState.gl = {
+      getPixelRatio: vi.fn(() => 1.5),
+      capabilities: { isWebGL2: true, maxSamples: 8 },
+    };
     threeState.scene = { id: "scene-1" };
     threeState.camera = { id: "camera-1" };
     threeState.size = { width: 1280, height: 720 };
     threeState.viewport = { dpr: 2 };
   });
 
-  it("sets up RenderPass, UnrealBloomPass, and OutputPass in order", () => {
+  it("sets up RenderPass, UnrealBloomPass, OutputPass, and multisampled HalfFloat render target", () => {
     const out = renderComponent(BloomComposer, {
       strength: 1.0,
       radius: 0.8,
@@ -179,9 +198,25 @@ describe("BloomComposer", () => {
     const outputPass = outputPassInstances[0];
 
     expect(composer.renderer).toBe(threeState.gl);
+    expect(composer.renderTarget).toBeInstanceOf(THREE.WebGLRenderTarget);
+    expect(composer.renderTarget.texture.type).toBe(THREE.HalfFloatType);
+    expect(composer.renderTarget.samples).toBe(8);
     expect(renderPass.scene).toBe(threeState.scene);
     expect(renderPass.camera).toBe(threeState.camera);
     expect(composer.passes).toEqual([renderPass, bloomPass, outputPass]);
+  });
+
+  it("clamps multisampling to maxSamples on WebGL2 and disables it on WebGL1", () => {
+    threeState.gl.capabilities = { isWebGL2: true, maxSamples: 4 };
+    renderComponent(BloomComposer, {});
+    expect(composerInstances[0].renderTarget.samples).toBe(4);
+    unmountComponent();
+
+    resetHooks();
+    composerInstances.length = 0;
+    threeState.gl.capabilities = { isWebGL2: false };
+    renderComponent(BloomComposer, {});
+    expect(composerInstances[0].renderTarget.samples).toBe(0);
   });
 
   it("syncs pixel ratio, size, and bloom uniforms on mount and updates without recreating composer", () => {
@@ -228,22 +263,29 @@ describe("BloomComposer", () => {
     expect(composer.setSize).not.toHaveBeenCalled();
   });
 
-  it("registers useFrame at priority 1 and invokes composer.render()", () => {
-    renderComponent(BloomComposer, {});
+  it("registers useFrame at priority 1 and invokes the live composer across StrictMode replay", () => {
+    renderComponent(BloomComposer, { strength: 1.2, radius: 0.7, threshold: 0.4 });
 
     expect(useFrameMock).toHaveBeenCalledTimes(1);
     const [callback, priority] = useFrameMock.mock.calls[0];
     expect(priority).toBe(1);
 
-    const composer = composerInstances[0];
-    expect(composer.render).not.toHaveBeenCalled();
+    const firstComposer = composerInstances[0];
+    replayStrictModeEffects();
+
+    expect(firstComposer.dispose).toHaveBeenCalledTimes(1);
+    expect(composerInstances).toHaveLength(2);
+
+    const liveComposer = composerInstances[1];
     callback();
-    expect(composer.render).toHaveBeenCalledTimes(1);
+    expect(firstComposer.render).not.toHaveBeenCalled();
+    expect(liveComposer.render).toHaveBeenCalledTimes(1);
   });
 
-  it("disposes all passes and the composer on unmount", () => {
+  it("disposes all passes and the composer on unmount and stops rendering", () => {
     renderComponent(BloomComposer, {});
 
+    const [callback] = useFrameMock.mock.calls[0];
     const composer = composerInstances[0];
     const renderPass = renderPassInstances[0];
     const bloomPass = bloomPassInstances[0];
@@ -255,5 +297,8 @@ describe("BloomComposer", () => {
     expect(bloomPass.dispose).toHaveBeenCalledTimes(1);
     expect(outputPass.dispose).toHaveBeenCalledTimes(1);
     expect(composer.dispose).toHaveBeenCalledTimes(1);
+
+    callback();
+    expect(composer.render).not.toHaveBeenCalled();
   });
 });
