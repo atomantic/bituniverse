@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { Box, Typography } from "@mui/material";
+import { Box, Typography } from "./ui/Primitives";
 import { useNavigate } from "react-router-dom";
 
 const STORAGE_KEY = "bituniverse_bookmarks";
@@ -73,23 +73,15 @@ function BookmarkEntry({ bookmark, isCurrent, onNavigate, onDelete, onRename }) 
 
   return (
     <Box
+      className={isCurrent ? "ui-list-row ui-list-row--current ui-bookmark-row" : "ui-list-row ui-bookmark-row"}
       sx={{
         display: "flex",
         alignItems: "center",
         gap: 0.75,
         pl: 0.5 + depth * 0.3,
         py: 0.4,
-        borderLeft: isCurrent
-          ? "2px solid var(--theme-secondary)"
-          : "2px solid transparent",
-        background: isCurrent ? "rgba(77, 244, 255, 0.06)" : "transparent",
         transition: "all 0.15s ease",
         minHeight: 40,
-        "&:hover": isCurrent ? {} : {
-          background: "rgba(77, 244, 255, 0.04)",
-          borderLeftColor: "rgba(77, 244, 255, 0.3)",
-        },
-        "&:hover .bookmark-actions, &:focus-within .bookmark-actions": { opacity: 1 },
       }}
     >
       <Typography aria-hidden="true" sx={{ color: "var(--theme-secondary)", fontSize: "0.65rem", opacity: isCurrent ? 1 : 0.5, width: 14, textAlign: "center" }}>
@@ -168,23 +160,21 @@ function BookmarkEntry({ bookmark, isCurrent, onNavigate, onDelete, onRename }) 
       </Box>
       <Box
         className="bookmark-actions"
-        sx={{ display: "flex", gap: 0.5, opacity: 0, transition: "opacity 0.15s", pr: 0.5 }}
+        sx={{ display: "flex", gap: 0.5, transition: "opacity 0.15s", pr: 0.5 }}
       >
         <Box
           component="button"
           type="button"
+          className="ui-icon-action"
           aria-label={`Rename ${displayName}`}
           onClick={(e) => { e.stopPropagation(); setEditValue(displayName); setEditing(true); }}
           sx={{
-            color: "var(--theme-accent)",
             fontSize: "0.5rem",
-            opacity: 0.65,
             cursor: "pointer",
             background: "none",
             border: "none",
             padding: "2px 4px",
             fontFamily: "inherit",
-            "&:hover": { opacity: 1 },
           }}
           title="Rename"
         >
@@ -193,18 +183,16 @@ function BookmarkEntry({ bookmark, isCurrent, onNavigate, onDelete, onRename }) 
         <Box
           component="button"
           type="button"
+          className="ui-icon-action ui-icon-action--danger"
           aria-label={`Remove ${displayName}`}
           onClick={(e) => { e.stopPropagation(); onDelete(bookmark.id); }}
           sx={{
-            color: "var(--theme-accent)",
             fontSize: "0.5rem",
-            opacity: 0.65,
             cursor: "pointer",
             background: "none",
             border: "none",
             padding: "2px 4px",
             fontFamily: "inherit",
-            "&:hover": { opacity: 1, color: "#ff5757" },
           }}
           title="Remove"
         >
@@ -319,18 +307,17 @@ export default function Bookmarks({ active, onClose, currentPath, currentView, c
           <Box
             component="button"
             type="button"
+            className="ui-esc-btn"
             aria-label="Close Bookmarks"
             onClick={onClose}
             sx={{
               color: "var(--theme-accent)",
               fontSize: "0.6rem",
-              opacity: 0.6,
               cursor: "pointer",
               background: "none",
               border: "none",
               padding: "2px 4px",
               fontFamily: "inherit",
-              "&:hover": { opacity: 0.95 },
             }}
           >
             ESC
@@ -347,6 +334,7 @@ export default function Bookmarks({ active, onClose, currentPath, currentView, c
           <Box
             component="button"
             type="button"
+            className="ui-bookmark-add-btn"
             disabled={isCurrentBookmarked}
             onClick={isCurrentBookmarked ? undefined : handleAdd}
             sx={{
@@ -357,22 +345,10 @@ export default function Bookmarks({ active, onClose, currentPath, currentView, c
               gap: 0.5,
               py: 0.6,
               borderRadius: "4px",
-              background: "transparent",
               fontFamily: "inherit",
-              border: isCurrentBookmarked
-                ? "1px solid rgba(77, 244, 255, 0.1)"
-                : "1px dashed rgba(77, 244, 255, 0.25)",
               cursor: isCurrentBookmarked ? "default" : "pointer",
-              opacity: isCurrentBookmarked ? 0.4 : 0.7,
               transition: "all 0.15s ease",
               minHeight: 40,
-              ...(!isCurrentBookmarked && {
-                "&:hover": {
-                  opacity: 1,
-                  borderColor: "rgba(77, 244, 255, 0.5)",
-                  background: "rgba(77, 244, 255, 0.04)",
-                },
-              }),
             }}
           >
             <Typography component="span" aria-hidden="true" sx={{ color: "var(--theme-secondary)", fontSize: "0.6rem" }}>
@@ -386,13 +362,12 @@ export default function Bookmarks({ active, onClose, currentPath, currentView, c
 
         {/* Bookmarks list */}
         <Box
+          className="ui-thin-scroll"
           sx={{
             flex: 1,
             overflowY: "auto",
             px: 1,
             pb: 1.5,
-            "&::-webkit-scrollbar": { width: 4 },
-            "&::-webkit-scrollbar-thumb": { background: "rgba(77, 244, 255, 0.15)", borderRadius: 2 },
           }}
         >
           {bookmarks.length === 0 ? (

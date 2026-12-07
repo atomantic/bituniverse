@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { Box, Typography } from "@mui/material";
+import { Box, Typography } from "./ui/Primitives";
 
 // Presets for number of computers
 const COMPUTER_PRESETS = [
@@ -147,18 +147,17 @@ export default function BruteForceCalculator({ active, onClose }) {
           <Box
             component="button"
             type="button"
+            className="ui-esc-btn"
             aria-label="Close Brute Force Calculator"
             onClick={onClose}
             sx={{
               color: "var(--theme-accent)",
               fontSize: "0.6rem",
-              opacity: 0.6,
               cursor: "pointer",
               background: "none",
               border: "none",
               padding: "2px 4px",
               fontFamily: "inherit",
-              "&:hover": { opacity: 0.95 },
             }}
           >
             ESC
@@ -325,6 +324,7 @@ function PresetButton({ label, active, onClick }) {
     <Box
       component="button"
       type="button"
+      className={active ? "ui-preset-btn ui-preset-btn--active" : "ui-preset-btn"}
       aria-pressed={active}
       onClick={onClick}
       sx={{
@@ -333,12 +333,9 @@ function PresetButton({ label, active, onClick }) {
         display: "flex",
         alignItems: "center",
         font: "inherit",
-        background: active ? "rgba(77, 244, 255, 0.12)" : "rgba(77, 244, 255, 0.03)",
-        border: `1px solid ${active ? "rgba(77, 244, 255, 0.35)" : "rgba(77, 244, 255, 0.1)"}`,
         borderRadius: "4px",
         cursor: "pointer",
         transition: "all 0.15s",
-        "&:hover": { background: "rgba(77, 244, 255, 0.08)", borderColor: "rgba(77, 244, 255, 0.25)" },
       }}
     >
       <Typography component="span" sx={{

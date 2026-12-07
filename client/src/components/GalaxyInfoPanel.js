@@ -1,5 +1,5 @@
 import React from "react";
-import { Box, Typography } from "@mui/material";
+import { Box, Typography } from "./ui/Primitives";
 import { STAR_TYPES, KEYS_PER_GALAXY, TOTAL_KEYS } from "../utils/constants";
 import { toBigIntSafe } from "../utils/keyspaceHierarchy";
 import { generateGalaxyName } from "../utils/galaxyNames";
