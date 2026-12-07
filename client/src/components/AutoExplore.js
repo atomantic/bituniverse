@@ -4,6 +4,8 @@ import { useNavigate } from "../utils/router";
 import {
   HIERARCHY_LEVELS,
   DEEP_ZOOM_LEVELS,
+  STARS_PER_GALAXY,
+  PLANETS_PER_STAR,
   buildHierarchyPath,
   randomGalaxyId,
 } from "../utils/keyspaceHierarchy";
@@ -49,8 +51,8 @@ export default function AutoExplore({ active, onClose }) {
   const generateChoices = useCallback(() => {
     const choices = {
       galaxyId: randomGalaxyId(),
-      starId: randInt(1000),
-      planetId: randInt(10),
+      starId: randInt(Number(STARS_PER_GALAXY)),
+      planetId: randInt(Number(PLANETS_PER_STAR)),
     };
     for (const level of DEEP_ZOOM_LEVELS) {
       choices[level.paramName] = randInt(level.visible);

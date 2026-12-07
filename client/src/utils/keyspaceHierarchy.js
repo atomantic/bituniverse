@@ -1,6 +1,6 @@
 import { KEYS_PER_GALAXY, TOTAL_KEYS } from "./constants";
 
-// Total galaxies in the 256-bit keyspace (10^12)
+// Total galaxies in the 256-bit keyspace (floor(2^256 / KEYS_PER_GALAXY))
 export const TOTAL_GALAXIES = Number(TOTAL_KEYS / KEYS_PER_GALAXY);
 
 // Subdivision factors at each level
@@ -108,7 +108,7 @@ export function buildHierarchyPathBySegment(targetSegment, params = {}, options)
 // 2^53 produces floats whose toString() is exponential ("4.2e+64"), which
 // parseInt would later mangle back to a tiny id.
 export function randomGalaxyId() {
-  const digits = String(Math.ceil(TOTAL_GALAXIES)).length;
+  const digits = String(TOTAL_GALAXIES).length;
   let candidate;
   do {
     let s = "";
@@ -116,7 +116,7 @@ export function randomGalaxyId() {
       s += Math.floor(Math.random() * 10);
     }
     candidate = BigInt(s);
-  } while (candidate >= BigInt(Math.ceil(TOTAL_GALAXIES)));
+  } while (candidate >= BigInt(TOTAL_GALAXIES));
   return candidate.toString();
 }
 

@@ -66,6 +66,7 @@ import {
   DEEP_ZOOM_LEVELS,
   HIERARCHY_BY_VIEW,
   PLANETS_PER_STAR,
+  STARS_PER_GALAXY,
   TOTAL_GALAXIES,
   VISIBLE_REGIONS,
   VISIBLE_STRINGS,
@@ -200,7 +201,7 @@ function SceneContent({
           const next = wrapIndex(parseInt(planetId, 10) - 1, Number(PLANETS_PER_STAR));
           navigate(`/galaxy/${galaxyId}/star/${starId}/planet/${next}`, { replace: true });
         } else if (view === "solarSystem") {
-          const next = wrapIndex(parseInt(starId, 10) - 1, 100000000000);
+          const next = wrapIndex(parseInt(starId, 10) - 1, Number(STARS_PER_GALAXY));
           navigate(`/galaxy/${galaxyId}/star/${next}`, { replace: true });
         } else {
           const next = wrapIndex(baseKeyOffset - 1, TOTAL_GALAXIES);
@@ -221,7 +222,7 @@ function SceneContent({
           const next = wrapIndex(parseInt(planetId, 10) + 1, Number(PLANETS_PER_STAR));
           navigate(`/galaxy/${galaxyId}/star/${starId}/planet/${next}`, { replace: true });
         } else if (view === "solarSystem") {
-          const next = wrapIndex(parseInt(starId, 10) + 1, 100000000000);
+          const next = wrapIndex(parseInt(starId, 10) + 1, Number(STARS_PER_GALAXY));
           navigate(`/galaxy/${galaxyId}/star/${next}`, { replace: true });
         } else {
           const next = wrapIndex(baseKeyOffset + 1, TOTAL_GALAXIES);
@@ -514,7 +515,7 @@ function Scene({ baseKeyOffset, onKeyOffsetChange, view = "galaxy" }) {
         const lvl = DEEP_ZOOM_LEVELS[i];
         const id = params[lvl.paramName];
         if (id == null) break;
-        const crumbLabel = `${lvl.urlSegment[0].toUpperCase()}${lvl.urlSegment.slice(1)} ${id}`;
+        const crumbLabel = `${lvl.name} ${id}`;
         if (i === deepIdx) {
           items.push({ label: crumbLabel });
         } else {
