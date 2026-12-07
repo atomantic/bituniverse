@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo } from "react";
 import { Box, Typography } from "./ui/Primitives";
-import { DEEP_ZOOM_LEVELS, KEYS_PER_PLANET, KEYS_PER_STAR } from "../utils/keyspaceHierarchy";
+import { DEEP_ZOOM_LEVELS, HIERARCHY_BY_VIEW, KEYS_PER_PLANET, KEYS_PER_STAR } from "../utils/keyspaceHierarchy";
 import { TOTAL_KEYS, KEYS_PER_GALAXY } from "../utils/constants";
 
 function bigIntLog10(bn) {
@@ -279,19 +279,5 @@ function superscript(n) {
 }
 
 function labelForView(view) {
-  const map = {
-    galaxy: "Galaxy",
-    solarSystem: "Star System",
-    planet: "Planet",
-    map: "Region",
-    sector: "Sector",
-    region: "Area",
-    area: "Ground",
-    ground: "Grain",
-    grain: "Molecule",
-    molecule: "Atom",
-    atom: "Quark",
-    quark: "String / Key",
-  };
-  return map[view] ?? view;
+  return HIERARCHY_BY_VIEW[view]?.name ?? view;
 }
