@@ -16,7 +16,6 @@ npm run build # production build to /build
 - **@react-three/drei** — Helpers for R3F (OrbitControls, Stars)
 - **@react-three/postprocessing** — Post-processing effects (Bloom)
 - **@mui/material** — UI components
-- **react-router-dom** — Client-side routing
 
 ## Directory Structure
 

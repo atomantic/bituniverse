@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import { OrbitControls, Html } from "../components/3d/ScenePrimitives";
 import * as THREE from "three";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate } from "../utils/router";
 import { starTypes } from "../config/starDistributions";
 import ProceduralPlanet from "../components/3d/ProceduralPlanet";
 import {

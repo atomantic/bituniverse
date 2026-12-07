@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import { Box, Typography } from "@mui/material";
-import { useParams } from "react-router-dom";
+import { useParams } from "../utils/router";
 import { generatePlanetName, generatePlanetStats } from "../utils/planetStats";
 import { getRandomPlanetType } from "../config/planetTypes";
 import { KEYS_PER_GALAXY } from "../utils/constants";

@@ -14,7 +14,7 @@ import {
   Route,
   Navigate,
   useParams,
-} from "react-router-dom";
+} from "./utils/router";
 
 const darkTheme = createTheme({
   palette: {

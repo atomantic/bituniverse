@@ -2,7 +2,7 @@ import React, { useRef, useMemo, useState, useCallback, useEffect } from "react"
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls, Html } from "../components/3d/ScenePrimitives";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate } from "../utils/router";
 import { hashString } from "../config/planetTypes";
 import { CameraArrival, createSeededRandom } from "../utils/sceneKit";
 import {

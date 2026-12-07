@@ -4,7 +4,7 @@ import { Galaxy } from "../components/3d/Galaxy";
 import * as THREE from "three";
 import { CAMERA } from "../config/renderConfig";
 import { TOTAL_KEYS, KEYS_PER_GALAXY } from "../utils/constants";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate } from "../utils/router";
 
 // Helper function to wrap galaxy index
 function wrapGalaxyIndex(index) {

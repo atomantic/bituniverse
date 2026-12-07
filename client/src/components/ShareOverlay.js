@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { Box, Typography } from "@mui/material";
-import { useLocation, useParams } from "react-router-dom";
+import { useLocation, useParams } from "../utils/router";
 import { generateGalaxyName } from "../utils/galaxyNames";
 import { generatePlanetName } from "../utils/planetStats";
 

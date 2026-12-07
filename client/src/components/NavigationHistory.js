@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import { Box, Typography } from "@mui/material";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "../utils/router";
 
 // View level labels and icons for display
 const VIEW_META = {

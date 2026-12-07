@@ -1,6 +1,6 @@
 import React from "react";
 import { Box, Typography } from "@mui/material";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "../utils/router";
 // Use the ESM subpath so Vite 8 / Rolldown (with `"type": "module"`) doesn't
 // wrap the CommonJS `__esModule` default export as an object.
 import ArrowBackIcon from "@mui/icons-material/esm/ArrowBack";

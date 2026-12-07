@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { Box, Typography } from "@mui/material";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "../utils/router";
 
 // Tour stops — one per zoom level, navigating down a specific path
 const BASE = "/galaxy/0";

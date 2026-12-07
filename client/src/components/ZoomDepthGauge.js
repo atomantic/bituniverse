@@ -1,6 +1,6 @@
 import React from "react";
 import { Box, Typography } from "@mui/material";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "../utils/router";
 
 const ZOOM_LEVELS = [
   { id: "galaxy",      label: "GAL", fullLabel: "Galaxy (~10⁶⁵ keys)" },
