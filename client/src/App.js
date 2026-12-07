@@ -1,11 +1,5 @@
-import "@fontsource/roboto/300.css";
-import "@fontsource/roboto/400.css";
-import "@fontsource/roboto/500.css";
-import "@fontsource/roboto/700.css";
-import { ThemeProvider, createTheme } from "@mui/material/styles";
 import Scene from "./Scene";
-import Box from "@mui/material/Box";
-import CssBaseline from "@mui/material/CssBaseline";
+import { Box } from "./components/ui/Primitives";
 import React, { useState, useEffect } from "react";
 import "./theme.css";
 import {
@@ -15,32 +9,6 @@ import {
   Navigate,
   useParams,
 } from "./utils/router";
-
-const darkTheme = createTheme({
-  palette: {
-    mode: "dark",
-    primary: { main: "#ff61d8" },
-    secondary: { main: "#4df4ff" },
-    success: { main: "#7bffa0" },
-    error: { main: "#ff5757" },
-    warning: { main: "#ff9b3d" },
-    background: { default: "#1a1040", paper: "#2a1b50" },
-  },
-  components: {
-    MuiPaper: {
-      styleOverrides: {
-        root: { backgroundColor: "#2a1b50", backgroundImage: "none", border: "none" },
-      },
-    },
-    MuiButton: {
-      styleOverrides: { root: { fontFamily: '"Roboto Mono", monospace' } },
-    },
-    MuiTypography: {
-      styleOverrides: { root: { fontFamily: '"Roboto Mono", monospace' } },
-    },
-  },
-  typography: { fontFamily: '"Roboto Mono", monospace' },
-});
 
 // Deep zoom path built incrementally
 const P = "/galaxy/:galaxyId/star/:starId/planet/:planetId";
@@ -71,7 +39,6 @@ function AppContent() {
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", height: "100vh", background: "#000" }}>
-      <CssBaseline />
       <Box component="main" sx={{ flexGrow: 1, position: "relative", overflow: "hidden" }}>
         <Routes>
             <Route path="/" element={<Scene {...sceneProps} />} />
@@ -96,14 +63,11 @@ function AppContent() {
 
 function App() {
   return (
-    <ThemeProvider theme={darkTheme}>
-      <CssBaseline />
-      <div className="App">
-        <Router>
-          <AppContent />
-        </Router>
-      </div>
-    </ThemeProvider>
+    <div className="App">
+      <Router>
+        <AppContent />
+      </Router>
+    </div>
   );
 }
 

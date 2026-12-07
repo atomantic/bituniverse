@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useCallback, useState } from "react";
-import { Box, Typography } from "@mui/material";
+import { Box, Typography } from "./ui/Primitives";
 import { useNavigate } from "../utils/router";
 import { TOTAL_KEYS, KEYS_PER_GALAXY } from "../utils/constants";
 import {
@@ -191,18 +191,17 @@ export default function AutoExplore({ active, onClose }) {
       {/* Main indicator */}
       <Box
         onClick={onClose}
+        className="ui-auto-explore-pill"
         sx={{
           display: "flex",
           alignItems: "center",
           gap: 1.5,
           padding: "6px 16px",
           background: "rgba(10, 6, 30, 0.9)",
-          border: "1px solid rgba(77, 244, 255, 0.25)",
           borderRadius: "20px",
           cursor: "pointer",
           backdropFilter: "blur(8px)",
           transition: "border-color 0.3s",
-          "&:hover": { borderColor: "rgba(77, 244, 255, 0.5)" },
         }}
       >
         {/* Pulsing dot */}
@@ -214,10 +213,6 @@ export default function AutoExplore({ active, onClose }) {
             background: "var(--theme-secondary)",
             boxShadow: "0 0 8px var(--theme-glow-secondary)",
             animation: "autoExplorePulse 2s ease-in-out infinite",
-            "@keyframes autoExplorePulse": {
-              "0%, 100%": { opacity: 0.4, transform: "scale(0.8)" },
-              "50%": { opacity: 1, transform: "scale(1.2)" },
-            },
           }}
         />
         <Typography

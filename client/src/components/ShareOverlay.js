@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { Box, Typography } from "@mui/material";
+import { Box, Typography } from "./ui/Primitives";
 import { useLocation, useParams } from "../utils/router";
 import { generateGalaxyName } from "../utils/galaxyNames";
 import { generatePlanetName } from "../utils/planetStats";
@@ -170,18 +170,17 @@ export default function ShareOverlay({ active, onClose, view }) {
           <Box
             component="button"
             type="button"
+            className="ui-esc-btn"
             aria-label="Close Share Location"
             onClick={onClose}
             sx={{
               color: "var(--theme-accent)",
               fontSize: "0.6rem",
-              opacity: 0.6,
               cursor: "pointer",
               background: "none",
               border: "none",
               padding: "2px 4px",
               fontFamily: "inherit",
-              "&:hover": { opacity: 0.95 },
             }}
           >
             ESC
@@ -270,30 +269,28 @@ export default function ShareOverlay({ active, onClose, view }) {
 }
 
 function CopyButton({ label, onClick, active, secondary }) {
+  const cls = [
+    "ui-copy-btn",
+    secondary && "ui-copy-btn--secondary",
+    active && "ui-copy-btn--active",
+  ]
+    .filter(Boolean)
+    .join(" ");
   return (
     <Box
       component="button"
       type="button"
+      className={cls}
       onClick={onClick}
       sx={{
         padding: "6px 16px",
         font: "inherit",
-        background: active
-          ? "rgba(77, 244, 255, 0.25)"
-          : secondary
-            ? "rgba(77, 244, 255, 0.05)"
-            : "rgba(77, 244, 255, 0.12)",
-        border: `1px solid rgba(77, 244, 255, ${active ? "0.5" : secondary ? "0.15" : "0.3"})`,
         borderRadius: "4px",
         cursor: "pointer",
         minHeight: 40,
         display: "flex",
         alignItems: "center",
         transition: "all 0.15s ease",
-        "&:hover": {
-          background: `rgba(77, 244, 255, ${active ? "0.25" : "0.2"})`,
-          borderColor: "rgba(77, 244, 255, 0.5)",
-        },
       }}
     >
       <Typography component="span" sx={{

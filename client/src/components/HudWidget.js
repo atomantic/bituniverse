@@ -1,5 +1,5 @@
 import React from "react";
-import { Box, Typography } from "@mui/material";
+import { Box, Typography } from "./ui/Primitives";
 
 export default function HudWidget({ title, children, sx, glowColor }) {
   const borderColor = glowColor

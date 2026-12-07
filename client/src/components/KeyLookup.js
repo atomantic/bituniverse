@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { Box, Typography } from "@mui/material";
+import { Box, Typography } from "./ui/Primitives";
 import { useNavigate } from "../utils/router";
 import { keyToLocation } from "../utils/keyspaceHierarchy";
 import { generateGalaxyName } from "../utils/galaxyNames";
@@ -174,18 +174,17 @@ export default function KeyLookup({ active, onClose }) {
           <Box
             component="button"
             type="button"
+            className="ui-esc-btn"
             aria-label="Close Key Lookup"
             onClick={onClose}
             sx={{
               color: "var(--theme-accent)",
               fontSize: "0.6rem",
-              opacity: 0.6,
               cursor: "pointer",
               background: "none",
               border: "none",
               padding: "2px 4px",
               fontFamily: "inherit",
-              "&:hover": { opacity: 0.95 },
             }}
           >
             ESC
@@ -232,17 +231,15 @@ export default function KeyLookup({ active, onClose }) {
           <Box
             component="button"
             type="button"
+            className="ui-text-action-btn"
             onClick={handleRandom}
             sx={{
-              color: "var(--theme-accent)",
               fontSize: "0.55rem",
-              opacity: 0.65,
               cursor: "pointer",
               background: "none",
               border: "none",
               padding: "2px 4px",
               fontFamily: "inherit",
-              "&:hover": { opacity: 0.95, color: "var(--theme-secondary)" },
             }}
           >
             Random Key
@@ -314,18 +311,16 @@ export default function KeyLookup({ active, onClose }) {
             <Box
               component="button"
               type="button"
+              className="ui-cyan-btn"
               onClick={handleNavigate}
               sx={{
                 padding: "6px 16px",
-                background: "rgba(77, 244, 255, 0.12)",
-                border: "1px solid rgba(77, 244, 255, 0.3)",
                 borderRadius: "4px",
                 cursor: "pointer",
                 minHeight: 40,
                 display: "flex",
                 alignItems: "center",
                 fontFamily: "inherit",
-                "&:hover": { background: "rgba(77, 244, 255, 0.2)", borderColor: "rgba(77, 244, 255, 0.5)" },
               }}
             >
               <Typography component="span" sx={{ color: "var(--theme-secondary)", fontSize: "0.6rem", fontWeight: 500, letterSpacing: "0.05em" }}>
