@@ -25,7 +25,7 @@
 
 > Every Universe holds **1 trillion galaxies**. Every galaxy holds **100 billion stars**. Every star averages **10 planets**. Every planet averages **10<sup>19</sup> grains of sand**.
 >
-> It takes **1.16 × 10<sup>34</sup> universes** — roughly *ten nonillion* universes packed with sandy planets — to map every possible 256-bit key to a single grain. BitUniverse compresses that incomprehensible vastness into **12 continuous, deterministic 3D zoom layers** you can actually fly through.
+> It takes **1.16 × 10<sup>34</sup> universes** — roughly *11.6 decillion* universes packed with sandy planets — to map every possible 256-bit key to a single grain. BitUniverse compresses that incomprehensible vastness into **12 continuous, deterministic 3D zoom layers** you can actually fly through.
 
 ## The 12 Scale Layers
 
