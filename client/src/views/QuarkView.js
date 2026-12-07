@@ -1,7 +1,7 @@
 import React, { useRef, useMemo, useState, useCallback, useEffect } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
-import { OrbitControls, Html } from "@react-three/drei";
+import { OrbitControls, Html } from "../components/3d/ScenePrimitives";
 import { useParams, useNavigate } from "react-router-dom";
 import { hashString } from "../config/planetTypes";
 import { computeHexKey } from "../utils/keyspaceHierarchy";
