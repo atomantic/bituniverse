@@ -7,9 +7,12 @@ import HudWidget, { InfoRow, SectionLabel } from "./HudWidget";
 
 export function GalaxyLocationWidget({
   selectedBody,
+  galaxyConfig,
+  hoveredStar,
   onPrevGalaxy,
   onNextGalaxy,
   onRandomGalaxy,
+  onCameraPreset,
 }) {
   if (!selectedBody || selectedBody.type !== "galaxy") return null;
 
@@ -32,13 +35,48 @@ export function GalaxyLocationWidget({
     flexShrink: 0,
   };
 
+  const presetBtnSx = {
+    border: "1px solid rgba(77, 244, 255, 0.22)",
+    background: "rgba(77, 244, 255, 0.06)",
+    color: "var(--theme-accent)",
+    borderRadius: "4px",
+    padding: "2px 5px",
+    font: "inherit",
+    fontSize: "0.45rem",
+    cursor: "pointer",
+    flex: 1,
+    textAlign: "center",
+  };
+
   return (
     <HudWidget>
-      <Typography
-        sx={{ color: "var(--theme-secondary)", fontSize: "0.85rem", fontWeight: 600, lineHeight: 1.2 }}
-      >
-        {galaxyName}
-      </Typography>
+      <Box sx={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 0.5 }}>
+        <Typography
+          sx={{ color: "var(--theme-secondary)", fontSize: "0.85rem", fontWeight: 600, lineHeight: 1.2 }}
+        >
+          {galaxyName}
+        </Typography>
+        {galaxyConfig?.hubbleCode && (
+          <Typography
+            sx={{
+              color: galaxyConfig.hasJets ? "#ff8ae2" : "#70e8ff",
+              fontSize: "0.48rem",
+              fontWeight: 700,
+              px: 0.6,
+              py: 0.15,
+              borderRadius: "4px",
+              border: galaxyConfig.hasJets
+                ? "1px solid rgba(255, 138, 226, 0.38)"
+                : "1px solid rgba(77, 244, 255, 0.3)",
+              background: galaxyConfig.hasJets
+                ? "rgba(255, 97, 216, 0.12)"
+                : "rgba(77, 244, 255, 0.08)",
+            }}
+          >
+            {galaxyConfig.hubbleCode}
+          </Typography>
+        )}
+      </Box>
       <Box
         sx={{
           display: "flex",
@@ -111,14 +149,70 @@ export function GalaxyLocationWidget({
             flexShrink: 0,
           }}
         />
-        <Typography sx={{ color: "var(--theme-text)", fontSize: "0.65rem" }}>
-          {selectedBody.class || "G"} Type Cluster
+        <Typography sx={{ color: "var(--theme-text)", fontSize: "0.62rem" }}>
+          {galaxyConfig?.archetypeLabel || `${selectedBody.class || "G"} Type Cluster`}
         </Typography>
       </Box>
       <Box sx={{ display: "flex", flexDirection: "column", gap: 0.25 }}>
         <InfoRow label="Stars" value="100B" />
         <InfoRow label="Planets" value="1T" />
+        {galaxyConfig?.globularCount && (
+          <InfoRow label="Halo Clusters" value={`${galaxyConfig.globularCount}`} />
+        )}
+        {galaxyConfig?.hasJets && <InfoRow label="Core" value="Active AGN Jets" />}
       </Box>
+
+      {onCameraPreset && (
+        <Box sx={{ mt: 0.7, pt: 0.55, borderTop: "1px solid rgba(77, 244, 255, 0.12)" }}>
+          <Typography
+            sx={{
+              color: "var(--theme-accent)",
+              fontSize: "0.44rem",
+              letterSpacing: "0.08em",
+              textTransform: "uppercase",
+              opacity: 0.6,
+              mb: 0.35,
+            }}
+          >
+            Camera View
+          </Typography>
+          <Box sx={{ display: "flex", gap: 0.4 }}>
+            <Typography component="button" type="button" onClick={() => onCameraPreset("oblique")} sx={presetBtnSx}>
+              Oblique
+            </Typography>
+            <Typography component="button" type="button" onClick={() => onCameraPreset("edge")} sx={presetBtnSx}>
+              Edge-On
+            </Typography>
+            <Typography component="button" type="button" onClick={() => onCameraPreset("top")} sx={presetBtnSx}>
+              Top
+            </Typography>
+            <Typography component="button" type="button" onClick={() => onCameraPreset("core")} sx={presetBtnSx}>
+              Core
+            </Typography>
+          </Box>
+        </Box>
+      )}
+
+      {hoveredStar && hoveredStar.index !== undefined && (
+        <Box
+          sx={{
+            mt: 0.65,
+            px: 0.7,
+            py: 0.45,
+            borderRadius: "5px",
+            background: "rgba(77, 244, 255, 0.1)",
+            border: "1px solid rgba(77, 244, 255, 0.3)",
+          }}
+        >
+          <Typography sx={{ color: "#70f4ff", fontSize: "0.52rem", fontWeight: 700, lineHeight: 1.25 }}>
+            Star #{hoveredStar.index.toLocaleString()}
+          </Typography>
+          <Typography sx={{ color: "var(--theme-text)", fontSize: "0.46rem", opacity: 0.82 }}>
+            {hoveredStar.temperature ? `${hoveredStar.temperature.toLocaleString()}K · ` : ""}Click to enter system
+          </Typography>
+        </Box>
+      )}
+
       <Box
         sx={{
           display: "flex",

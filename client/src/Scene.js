@@ -95,6 +95,7 @@ function SceneContent({
   setIsBookmarksActive,
   setIsScaleComparisonActive,
   onGalaxySelect,
+  onGalaxyConfig,
   onStarHover,
   onPlanetHover,
   onDeepHover,
@@ -281,11 +282,30 @@ function SceneContent({
       },
     };
 
+    const handleCameraPreset = (e) => {
+      if (view !== "galaxy" || !controlsRef.current || !camera) return;
+      const preset = e.detail;
+      const controls = controlsRef.current;
+      controls.target.set(0, 0, 0);
+      const presets = {
+        oblique: new THREE.Vector3(...CAMERA.position),
+        edge: new THREE.Vector3(0, 920, 19800),
+        top: new THREE.Vector3(0, 23800, 1200),
+        core: new THREE.Vector3(0, 220, 620),
+      };
+      const targetPos = presets[preset];
+      if (targetPos) {
+        animateCamera(controls, targetPos, 1100);
+      }
+    };
+
     const handleKeyPress = createKeyboardListener(handlers);
     window.addEventListener("keydown", handleKeyPress);
+    window.addEventListener("bituniverse:galaxy-camera-preset", handleCameraPreset);
     return () => {
       cameraAnimId++; // cancel any in-flight camera animation on rebind/unmount
       window.removeEventListener("keydown", handleKeyPress);
+      window.removeEventListener("bituniverse:galaxy-camera-preset", handleCameraPreset);
     };
   }, [baseKeyOffset, onKeyOffsetChange, navigate, camera, setIsControlsVisible, setIsInfoVisible, setIsTourActive, setIsKeyLookupActive, setIsShareActive, setIsHistoryActive, setIsBruteForceActive, setIsAutoExploreActive, setIsBookmarksActive, setIsScaleComparisonActive, onGalaxySelect, view, params, hoveredChild, galaxyId, starId, planetId]);
 
@@ -295,32 +315,18 @@ function SceneContent({
       <pointLight position={[10, 10, 10]} intensity={1} />
       <pointLight position={[0, 0, 0]} intensity={2} color="#ffffff" />
 
-      {/* Background starfield — rich on cosmic views, subtle on quantum views, hidden on bright terrain views */}
+      {/* Background starfield — clean distant cosmos on galaxy view so the hero galaxy pops */}
       {(view === "galaxy" || view === "solarSystem" || view === "planet" || view === "grain" || view === "molecule" || view === "atom" || view === "quark") && (
-        <>
-          <Stars
-            radius={view === "galaxy" ? 10000 : 420}
-            depth={view === "galaxy" ? 200 : 50}
-            count={view === "galaxy" ? 100000 : view === "solarSystem" || view === "planet" ? 5000 : 1200}
-            factor={view === "galaxy" ? 2 : 3}
-            saturation={1}
-            fade
-            speed={0.001}
-            color="#ffffff"
-          />
-          {view === "galaxy" && (
-            <Stars
-              radius={8000}
-              depth={100}
-              count={50000}
-              factor={4}
-              saturation={1.5}
-              fade
-              speed={0.0005}
-              color="#ffffff"
-            />
-          )}
-        </>
+        <Stars
+          radius={view === "galaxy" ? 65000 : 420}
+          depth={view === "galaxy" ? 28000 : 50}
+          count={view === "galaxy" ? 7500 : view === "solarSystem" || view === "planet" ? 5000 : 1200}
+          factor={view === "galaxy" ? 2.4 : 3}
+          saturation={0.75}
+          fade
+          speed={0.0006}
+          color="#dce8ff"
+        />
       )}
 
       {/* Only render Scene-level OrbitControls for galaxy view.
@@ -343,7 +349,11 @@ function SceneContent({
       )}
 
       {view === "galaxy" ? (
-        <GalaxiesView galaxyIndex={baseKeyOffset} onStarHover={onStarHover} />
+        <GalaxiesView
+          galaxyIndex={baseKeyOffset}
+          onStarHover={onStarHover}
+          onGalaxyConfig={onGalaxyConfig}
+        />
       ) : view === "solarSystem" ? (
         <SolarSystemView onPlanetHover={onPlanetHover} onStarHover={onStarHover} />
       ) : view === "planet" ? (
@@ -433,6 +443,7 @@ function Scene({ baseKeyOffset, onKeyOffsetChange, view = "galaxy" }) {
   const [isControlsVisible, setIsControlsVisible] = useState(false);
   const [isInfoVisible, setIsInfoVisible] = useState(true);
   const [selectedBody, setSelectedBody] = useState(null);
+  const [galaxyConfig, setGalaxyConfig] = useState(null);
   const [selectedStar, setSelectedStar] = useState(null);
   const [selectedPlanet, setSelectedPlanet] = useState(null);
   const [hoveredChild, setHoveredChild] = useState(null);
@@ -610,7 +621,11 @@ function Scene({ baseKeyOffset, onKeyOffsetChange, view = "galaxy" }) {
   const currentMeta = HIERARCHY_BY_VIEW[view] || HIERARCHY_BY_VIEW.galaxy;
 
   const handleStarSelect = useCallback((star) => {
-    if (star) { setSelectedStar(star); setSelectedPlanet(null); }
+    setSelectedStar(star || null);
+    if (star) setSelectedPlanet(null);
+  }, []);
+  const handleCameraPreset = useCallback((preset) => {
+    window.dispatchEvent(new CustomEvent("bituniverse:galaxy-camera-preset", { detail: preset }));
   }, []);
   const handlePlanetSelect = useCallback((planet) => {
     if (planet) setSelectedPlanet(planet);
@@ -639,6 +654,7 @@ function Scene({ baseKeyOffset, onKeyOffsetChange, view = "galaxy" }) {
           setIsBookmarksActive={setIsBookmarksActive}
           setIsScaleComparisonActive={setIsScaleComparisonActive}
           onGalaxySelect={setSelectedBody}
+          onGalaxyConfig={setGalaxyConfig}
           onStarHover={handleStarSelect}
           onPlanetHover={handlePlanetSelect}
           onDeepHover={handleDeepHover}
@@ -682,9 +698,12 @@ function Scene({ baseKeyOffset, onKeyOffsetChange, view = "galaxy" }) {
               {view === "galaxy" && (
                 <GalaxyLocationWidget
                   selectedBody={selectedBody}
+                  galaxyConfig={galaxyConfig}
+                  hoveredStar={selectedStar}
                   onPrevGalaxy={() => stepGalaxy(-1)}
                   onNextGalaxy={() => stepGalaxy(1)}
                   onRandomGalaxy={jumpRandomGalaxy}
+                  onCameraPreset={handleCameraPreset}
                 />
               )}
               {view === "solarSystem" && selectedStar && <StarInfoWidget selectedStar={selectedStar} />}

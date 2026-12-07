@@ -1,136 +1,178 @@
 import * as THREE from "three";
-import { gaussianRandom, spiral } from "../../utils/galaxyUtils";
-import { generateGalaxyConfig } from "../../utils/galaxyConfigGenerator";
 import {
-  TOTAL_STARS,
-  GALAXY_THICKNESS,
-  CORE_X_DIST,
-  OUTER_CORE_X_DIST,
-  ARM_X_DIST,
-  ARM_Y_DIST,
-  ARM_X_MEAN,
-  ARM_Y_MEAN,
-  ARMS,
-  SPIRAL,
-  CORE_STAR_PERCENTAGE,
-  OUTER_CORE_PERCENTAGE,
-  ARM_STAR_PERCENTAGE,
-  BLOOM_LAYER,
-  BASE_LAYER,
-  // Nebula configuration imports
-  NEBULA_COUNT,
-  NEBULA_EXTEND_FACTOR,
-  NEBULA_CENTER_HOLE,
-  NEBULA_MAX_OPACITY,
-  NEBULA_COLORS,
-  NEBULA_MIN_SIZE,
-  NEBULA_MAX_SIZE,
-  NEBULA_MIN_OPACITY,
-  NEBULA_THICKNESS_RATIO,
-  NEBULA_PATCHINESS,
-  // Nebula density variation parameters
-  NEBULA_DENSITY_START,
-  NEBULA_DENSITY_NOISE_FREQS,
-  NEBULA_DENSITY_NOISE_WEIGHTS,
-  NEBULA_DENSITY_BASE_STRENGTH,
-  NEBULA_DENSITY_OUTER_BOOST,
-  // Secondary nebula imports
-  SECONDARY_NEBULA_COUNT,
-  SECONDARY_NEBULA_PATCHINESS,
-  SECONDARY_NEBULA_EXTEND_FACTOR,
-  SECONDARY_NEBULA_THICKNESS_RATIO,
-  SECONDARY_NEBULA_MIN_SIZE,
-  SECONDARY_NEBULA_MAX_SIZE,
-  SECONDARY_NEBULA_MIN_OPACITY,
-  SECONDARY_NEBULA_MAX_OPACITY,
-  SECONDARY_NEBULA_COLORS,
-} from "../../config/renderConfig";
+  generateGalaxyConfig,
+  createSeededRng,
+} from "../../utils/galaxyConfigGenerator";
 import { starTypes } from "../../config/starDistributions";
+import {
+  galaxyStarVertexShader,
+  galaxyStarFragmentShader,
+  volumetricBulgeVertexShader,
+  volumetricBulgeFragmentShader,
+  volumetricNebulaVertexShader,
+  volumetricNebulaFragmentShader,
+  darkDustVertexShader,
+  darkDustFragmentShader,
+  blackHoleHorizonVertexShader,
+  blackHoleHorizonFragmentShader,
+  accretionDiskVertexShader,
+  accretionDiskFragmentShader,
+  relativisticJetVertexShader,
+  relativisticJetFragmentShader,
+  deepFieldGalaxiesVertexShader,
+  deepFieldGalaxiesFragmentShader,
+} from "../../shaders/GalaxyShaders";
 
-const vertexShader = `
-  attribute float size;
-  varying vec3 vColor;
-  
-  void main() {
-    vColor = color;
-    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-    gl_PointSize = size * (300.0 / -mvPosition.z);
-    gl_Position = projectionMatrix * mvPosition;
+// Fast Box-Muller Gaussian sample using a deterministic PRNG
+function seededGaussian(rng) {
+  const u1 = Math.max(rng(), 1e-7);
+  const u2 = rng();
+  return Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
+}
+
+// ---------------------------------------------------------------------------
+// Pre-baked 256x256 Procedural Multi-Octave FBM Cloud & Filament Dust Textures
+// Computed once per session (~10ms) and shared across galaxies -> locked 60fps!
+// ---------------------------------------------------------------------------
+let _cachedCloudTex = null;
+let _cachedDustTex = null;
+
+function hash2d(ix, iy, seed) {
+  let n = Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(seed, 1442695041);
+  n = (n ^ (n >>> 13)) >>> 0;
+  n = Math.imul(n, 1274126177) >>> 0;
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+
+function vnoise2d(x, y, seed) {
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  const fx = x - ix;
+  const fy = y - iy;
+  const ux = fx * fx * (3 - 2 * fx);
+  const uy = fy * fy * (3 - 2 * fy);
+  const a = hash2d(ix, iy, seed);
+  const b = hash2d(ix + 1, iy, seed);
+  const c = hash2d(ix, iy + 1, seed);
+  const d = hash2d(ix + 1, iy + 1, seed);
+  return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+}
+
+function fbm2d(x, y, seed, octaves = 4) {
+  let v = 0;
+  let amp = 0.5;
+  let freq = 1;
+  for (let i = 0; i < octaves; i++) {
+    v += amp * vnoise2d(x * freq, y * freq, seed + i * 31);
+    const nx = x * 0.8 - y * 0.6;
+    const ny = x * 0.6 + y * 0.8;
+    x = nx + 3.17;
+    y = ny + 5.41;
+    freq *= 2.02;
+    amp *= 0.5;
   }
-`;
+  return v;
+}
 
-const fragmentShader = `
-  varying vec3 vColor;
-  
-  void main() {
-    vec2 center = vec2(0.5, 0.5);
-    float dist = length(gl_PointCoord - center);
-    
-    if (dist > 0.5) {
-      discard;
+function getSharedProceduralTextures() {
+  if (_cachedCloudTex && _cachedDustTex) {
+    return { cloudMap: _cachedCloudTex, dustMap: _cachedDustTex };
+  }
+
+  const size = 256;
+  const cloudData = new Uint8Array(size * size * 4);
+  const dustData = new Uint8Array(size * size * 4);
+
+  for (let y = 0; y < size; y++) {
+    const ny = (y + 0.5) / size - 0.5;
+    for (let x = 0; x < size; x++) {
+      const nx = (x + 0.5) / size - 0.5;
+      const r = Math.hypot(nx, ny);
+      const offset = (y * size + x) * 4;
+
+      if (r >= 0.495) {
+        cloudData[offset] = cloudData[offset + 1] = cloudData[offset + 2] = cloudData[offset + 3] = 0;
+        dustData[offset] = dustData[offset + 1] = dustData[offset + 2] = dustData[offset + 3] = 0;
+        continue;
+      }
+
+      const radial = Math.exp(-r * r * 10.5) * THREE.MathUtils.smoothstep(0.495 - r, 0, 0.3);
+
+      // Soft billowing FBM ionized gas wisp
+      const cn1 = fbm2d(nx * 5.2 + 4.1, ny * 5.2 + 2.3, 101, 4);
+      const cn2 = fbm2d(nx * 9.0 + cn1 * 1.1, ny * 9.0 - cn1 * 0.9, 203, 3);
+      const cloudVal = THREE.MathUtils.clamp(
+        radial * (0.28 + 0.95 * THREE.MathUtils.smoothstep(cn1 * 0.6 + cn2 * 0.45, 0.22, 0.82)),
+        0,
+        1
+      );
+      const cb = Math.round(cloudVal * 255);
+      cloudData[offset] = cloudData[offset + 1] = cloudData[offset + 2] = cloudData[offset + 3] = cb;
+
+      // Fractured turbulent filamentary interstellar dust tendrils (stretched & lacy, never a solid blob!)
+      const dn1 = fbm2d(nx * 4.4 + 1.7, ny * 7.8 + 6.2, 409, 4);
+      const dn2 = fbm2d(nx * 10.5 + dn1 * 1.4, ny * 14.5 - dn1 * 1.2, 521, 3);
+      // Carve lace-like gaps through dust so stars & backlit nebula peek through!
+      const ridge = 1.0 - Math.abs(dn1 * 2.0 - 1.0);
+      const filament = THREE.MathUtils.smoothstep(ridge * 0.65 + dn2 * 0.45, 0.44, 0.88);
+      const dustVal = THREE.MathUtils.clamp(radial * filament * 1.15, 0, 1);
+      const db = Math.round(dustVal * 255);
+      dustData[offset] = dustData[offset + 1] = dustData[offset + 2] = dustData[offset + 3] = db;
     }
-    
-    // Make the stars brighter by multiplying the color
-    gl_FragColor = vec4(vColor * 2.0, 1.0);
   }
-`;
 
-// Nebula cloud shader
-const nebulaVertexShader = `
-  attribute float size;
-  attribute float opacity;
-  varying vec3 vColor;
-  varying float vOpacity;
-  
-  void main() {
-    vColor = color;
-    vOpacity = opacity;
-    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-    
-    // Keep nebula cloud sprites proportional without blowing up into giant white sheets
-    float distanceScale = clamp(1200.0 / max(-mvPosition.z, 1.0), 0.35, 3.2);
-    gl_PointSize = clamp(size * distanceScale, 4.0, 220.0);
-    gl_Position = projectionMatrix * mvPosition;
+  _cachedCloudTex = new THREE.DataTexture(cloudData, size, size, THREE.RGBAFormat);
+  _cachedCloudTex.minFilter = THREE.LinearFilter;
+  _cachedCloudTex.magFilter = THREE.LinearFilter;
+  _cachedCloudTex.needsUpdate = true;
+
+  _cachedDustTex = new THREE.DataTexture(dustData, size, size, THREE.RGBAFormat);
+  _cachedDustTex.minFilter = THREE.LinearFilter;
+  _cachedDustTex.magFilter = THREE.LinearFilter;
+  _cachedDustTex.needsUpdate = true;
+
+  return { cloudMap: _cachedCloudTex, dustMap: _cachedDustTex };
+}
+
+// Compute logarithmic spiral angle with optional central bar root and 3D galactic warp
+function computeSpiralPoint(cfg, rNorm, armIndex, angularJitter, radialJitter) {
+  const R = cfg.diskRadius;
+  const r = Math.max(120, rNorm * R * (1 + radialJitter));
+  const armBase = (armIndex * Math.PI * 2) / cfg.arms;
+
+  const logTerm = Math.log(1.0 + r / (R * 0.2));
+  const twist = cfg.spinDirection * cfg.armTwist * logTerm;
+
+  let barOffset = 0;
+  if (cfg.barLength > 0 && r < cfg.barLength * 1.15) {
+    const t = Math.max(0, 1.0 - r / (cfg.barLength * 1.15));
+    barOffset = -twist * t * 0.72;
   }
-`;
 
-const nebulaFragmentShader = `
-  varying vec3 vColor;
-  varying float vOpacity;
-  
-  void main() {
-    vec2 center = vec2(0.5, 0.5);
-    float dist = length(gl_PointCoord - center);
-    if (dist > 0.5) discard;
-    
-    // Soft translucent Gaussian-like cloud falloff so overlapping additive gas never clips to solid white
-    float alpha = exp(-dist * dist * 10.5) * smoothstep(0.5, 0.2, dist);
-    
-    // Soft translucent luminance so nebula glows atmospherically while individual stars shine right through
-    gl_FragColor = vec4(vColor * 0.85, min(alpha * vOpacity * 0.024, 0.055));
-  }
-`;
-
-// Helper function to generate points in a sphere
-function generateSphericalPoint(radius) {
-  const theta = Math.random() * Math.PI * 2;
-  const phi = Math.acos(2 * Math.random() - 1);
-  const r = Math.random() * radius;
-
-  return new THREE.Vector3(
-    r * Math.sin(phi) * Math.cos(theta),
-    r * Math.sin(phi) * Math.sin(theta),
-    r * Math.cos(phi)
-  );
+  const theta = armBase + twist + barOffset + angularJitter;
+  const x = Math.cos(theta) * r;
+  const z = Math.sin(theta) * r;
+  const warp = cfg.warpAmplitude * rNorm * rNorm * Math.sin(theta - cfg.warpPhase);
+  return { x, z, r, theta, warp };
 }
 
 export class Galaxy {
   constructor(galaxyIndex = 0) {
+    this.galaxyIndex = galaxyIndex;
     this.time = 0;
-    this.stars = null;
-    this.nebulaClouds = null;
-    this.secondaryNebulaClouds = null;
     this.config = generateGalaxyConfig(galaxyIndex);
+    this.rng = createSeededRng(`galaxy_build_v4_${this.config.galaxyIndex}`);
+
+    this.rootGroup = new THREE.Group();
+    this.rootGroup.name = `galaxy-${this.config.galaxyIndex}`;
+
+    this.backdropGroup = new THREE.Group();
+    this.backdropGroup.name = "deep-field-backdrop";
+
+    this.sceneGroup = new THREE.Group();
+    this.sceneGroup.add(this.backdropGroup);
+    this.sceneGroup.add(this.rootGroup);
+
     this.raycaster = new THREE.Raycaster();
     this.mouse = new THREE.Vector2();
     this.hoveredStarIndex = -1;
@@ -138,667 +180,862 @@ export class Galaxy {
     this.onStarHover = null;
     this.onStarClick = null;
 
-    // Memory safety check - cap at a reasonable number to prevent browser crashes
-    const safeTotalStars = Math.min(TOTAL_STARS, 500000); // Reduced to 500k stars
+    this.stars = null;
+    this.nebulaClouds = null;
+    this.dustLanes = null;
+    this.bulgeMesh = null;
+    this.blackHoleGroup = null;
+    this.accretionDiskMat = null;
+    this.jetMaterials = [];
+    this.deepField = null;
+    this.disposables = [];
 
-    if (safeTotalStars < TOTAL_STARS) {
-      console.warn(
-        `Reducing star count from ${TOTAL_STARS} to ${safeTotalStars} to prevent memory issues`
-      );
+    this.totalStars = 280000;
+    this.h2KnotCenters = [];
+    this._localCam = new THREE.Vector3();
+    this._invMatrix = new THREE.Matrix4();
+
+    // Shared procedural FBM sprite maps (cached, not disposed per galaxy)
+    this.textures = getSharedProceduralTextures();
+
+    this.buildVolumetricBulge();
+    this.buildBlackHoleCore();
+    if (this.config.hasJets) {
+      this.buildRelativisticJets();
     }
-
-    this.totalStars = safeTotalStars;
-
+    this.generateH2KnotCenters();
     this.generateStarData();
-    this.generateNebulaClouds();
-    this.generateSecondaryNebulaClouds();
+    this.generateVolumetricNebula();
+    this.generateDarkDustLanes();
+    this.generateDeepFieldGalaxies();
   }
 
-  generateStarType() {
-    let num = Math.random() * 100.0;
-    let pct = starTypes.percentage;
-    for (let i = 0; i < pct.length; i++) {
-      num -= pct[i];
-      if (num < 0) {
-        return i;
-      }
-    }
-    return 0;
+  // -------------------------------------------------------------------------
+  // Layer 1: Single-Pass Raymarched 3D Triaxial Galactic Bulge
+  // -------------------------------------------------------------------------
+  buildVolumetricBulge() {
+    const cfg = this.config;
+    const rx = cfg.bulgeRadius * 1.5;
+    const ry = cfg.bulgeHeight * 1.5;
+    const rz = cfg.bulgeRadius * cfg.bulgeRatioZ * 1.5;
+
+    const geometry = new THREE.SphereGeometry(1, 44, 32);
+    geometry.scale(rx, ry, rz);
+
+    const material = new THREE.ShaderMaterial({
+      uniforms: {
+        uRadii: { value: new THREE.Vector3(rx, ry, rz) },
+        uCoreColor: { value: new THREE.Color(cfg.palette.coreInner) },
+        uOuterColor: { value: new THREE.Color(cfg.palette.coreOuter) },
+        uIntensity: { value: cfg.bulgeIntensity },
+        uTime: { value: 0 },
+        uCameraLocal: { value: new THREE.Vector3(0, 8200, 17800) },
+      },
+      vertexShader: volumetricBulgeVertexShader,
+      fragmentShader: volumetricBulgeFragmentShader,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      depthTest: true,
+      side: THREE.BackSide,
+      toneMapped: false,
+    });
+
+    this.bulgeMesh = new THREE.Mesh(geometry, material);
+    this.bulgeMesh.renderOrder = 1;
+    this.bulgeMesh.frustumCulled = false;
+    this.rootGroup.add(this.bulgeMesh);
+    this.disposables.push(geometry, material);
   }
 
-  generateNebulaClouds() {
-    try {
-      const nebulaTotalCount = this.config.NEBULA_COUNT;
-      let positions = new Float32Array(nebulaTotalCount * 3);
-      let colors = new Float32Array(nebulaTotalCount * 3);
-      let sizes = new Float32Array(nebulaTotalCount);
-      let opacities = new Float32Array(nebulaTotalCount);
+  // -------------------------------------------------------------------------
+  // Layer 2: Supermassive Black Hole + Doppler-Beamed Accretion Disk
+  // -------------------------------------------------------------------------
+  buildBlackHoleCore() {
+    const cfg = this.config;
+    const s = cfg.blackHoleScale;
+    const group = new THREE.Group();
+    group.name = "supermassive-black-hole";
 
-      // Convert hex colors to THREE.Color objects
-      const nebulaColors = this.config.NEBULA_COLORS.map(
-        (color) => new THREE.Color(color)
-      );
+    // Event horizon velvet shadow + blazing Einstein photon ring
+    const horizonGeo = new THREE.SphereGeometry(44 * s, 40, 32);
+    const horizonMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uPhotonColor: { value: new THREE.Color(cfg.palette.coreInner) },
+      },
+      vertexShader: blackHoleHorizonVertexShader,
+      fragmentShader: blackHoleHorizonFragmentShader,
+      transparent: true,
+      depthWrite: true,
+      depthTest: true,
+      toneMapped: false,
+    });
+    const horizonMesh = new THREE.Mesh(horizonGeo, horizonMat);
+    horizonMesh.renderOrder = 2;
+    group.add(horizonMesh);
+    this.disposables.push(horizonGeo, horizonMat);
 
-      let currentIndex = 0;
+    // Primary relativistic swirling accretion disk (tilted for iconic Gargantua framing!)
+    const diskRadius = 310 * s;
+    const diskGeo = new THREE.PlaneGeometry(2, 2, 1, 1);
+    diskGeo.rotateX(-Math.PI / 2);
 
-      // Skip core particles and only generate nebula along spiral arms
-      const perArm = Math.floor(nebulaTotalCount / this.config.ARMS);
+    const diskMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uInnerColor: { value: new THREE.Color(0xfff9ec) },
+        uOuterColor: { value: new THREE.Color(cfg.hasJets ? cfg.palette.jetColor : cfg.palette.coreOuter) },
+      },
+      vertexShader: accretionDiskVertexShader,
+      fragmentShader: accretionDiskFragmentShader,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      depthTest: true,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    });
 
-      // Create a noise pattern for patchiness - use different seed than secondary
-      const patchSeed = Math.random() * 2000;
+    const primaryDisk = new THREE.Mesh(diskGeo, diskMat);
+    primaryDisk.scale.set(diskRadius, 1, diskRadius);
+    primaryDisk.rotation.set(0.16, 0, -0.08);
+    primaryDisk.renderOrder = 3;
+    group.add(primaryDisk);
 
-      for (let j = 0; j < this.config.ARMS; j++) {
-        const armOffset = (j * 2 * Math.PI) / this.config.ARMS;
+    // Subtle secondary gravitationally lensed photon arch (M87* / Gargantua silhouette)
+    const lensedDisk = new THREE.Mesh(diskGeo, diskMat);
+    const lensedRadius = 155 * s;
+    lensedDisk.scale.set(lensedRadius, 1, lensedRadius);
+    lensedDisk.rotation.set(Math.PI * 0.48, 0.35, 0.1);
+    lensedDisk.renderOrder = 3;
+    group.add(lensedDisk);
 
-        for (let i = 0; i < perArm && currentIndex < nebulaTotalCount; i++) {
-          // Use non-linear distribution to place more particles in outer regions
-          const armPosition = Math.pow(i / perArm, 0.5);
-
-          // Skip particles that would be too close to the center
-          if (armPosition < NEBULA_CENTER_HOLE) {
-            continue;
-          }
-
-          // Calculate angle from center for wave pattern
-          const angleFromCenter = Math.atan2(
-            Math.sin(
-              armOffset +
-                (armPosition * ARM_X_DIST * this.config.SPIRAL) / ARM_X_DIST
-            ),
-            Math.cos(
-              armOffset +
-                (armPosition * ARM_X_DIST * this.config.SPIRAL) / ARM_X_DIST
-            )
-          );
-
-          // Create jittery density variation
-          let densityVariation = 0;
-          // Only apply jitter in outer regions (after configured start point)
-          if (armPosition > this.config.NEBULA_DENSITY_START) {
-            // Create multiple layers of noise for more organic variation
-            const noises = this.config.NEBULA_DENSITY_NOISE_FREQS.map(
-              (freq, i) =>
-                Math.sin(armPosition * freq + patchSeed * (i + 1)) *
-                Math.cos(angleFromCenter * (freq / 4) + patchSeed * (i + 0.5))
-            );
-
-            // Combine noises with configured weights
-            densityVariation = noises.reduce(
-              (sum, noise, i) =>
-                sum + noise * this.config.NEBULA_DENSITY_NOISE_WEIGHTS[i],
-              0
-            );
-
-            // Increase variation strength in outer regions
-            const outerFactor =
-              (armPosition - this.config.NEBULA_DENSITY_START) /
-              (1 - this.config.NEBULA_DENSITY_START);
-            densityVariation *=
-              this.config.NEBULA_DENSITY_BASE_STRENGTH +
-              outerFactor * this.config.NEBULA_DENSITY_OUTER_BOOST;
-          }
-
-          // Combine with existing patchiness
-          const noiseVal =
-            Math.cos(armPosition * 25 + patchSeed) *
-            Math.sin(armPosition * 12 + patchSeed * 0.5) *
-            Math.cos((j + 1) * 3.5);
-
-          // Skip points based on combined noise and patchiness
-          if (
-            Math.abs(noiseVal + densityVariation) <
-            this.config.NEBULA_PATCHINESS
-          ) {
-            continue;
-          }
-
-          // Extend nebula along spiral arms
-          const distance =
-            armPosition * ARM_X_DIST * this.config.NEBULA_EXTEND_FACTOR;
-          const angle =
-            armOffset + (distance / ARM_X_DIST) * this.config.SPIRAL;
-
-          // More spread in outer regions
-          const angleSpread = 0.05 + 0.5 * armPosition;
-          const widthSpread = 0.1 + 0.5 * armPosition;
-
-          const pos = spiral(
-            distance * (1.0 + (Math.random() - 0.5) * widthSpread),
-            distance * 0.6 * (1.0 + (Math.random() - 0.5) * widthSpread),
-            gaussianRandom(
-              0,
-              GALAXY_THICKNESS * this.config.NEBULA_THICKNESS_RATIO
-            ),
-            angle + gaussianRandom(-angleSpread, angleSpread)
-          );
-
-          // Color selection - pink to purple gradient along arms
-          const colorPos = Math.min(armPosition * 1.5, 1.0);
-          const colorIndex = Math.floor(colorPos * (nebulaColors.length - 1));
-          const colorWeight = colorPos * (nebulaColors.length - 1) - colorIndex;
-
-          const color1 = nebulaColors[colorIndex];
-          const color2 =
-            nebulaColors[Math.min(colorIndex + 1, nebulaColors.length - 1)];
-          const color = new THREE.Color()
-            .copy(color1)
-            .lerp(color2, colorWeight);
-
-          const idx = currentIndex * 3;
-          positions[idx] = pos.x;
-          positions[idx + 1] = pos.y;
-          positions[idx + 2] = pos.z;
-          colors[idx] = color.r;
-          colors[idx + 1] = color.g;
-          colors[idx + 2] = color.b;
-
-          // Size calculation with density variation influence
-          const particleSize =
-            this.config.NEBULA_MIN_SIZE +
-            armPosition *
-              (this.config.NEBULA_MAX_SIZE - this.config.NEBULA_MIN_SIZE);
-          sizes[currentIndex] =
-            particleSize * (0.8 + Math.random() * 0.4) * (1 + densityVariation);
-
-          // Opacity with density variation influence
-          const baseOpacity =
-            this.config.NEBULA_MIN_OPACITY +
-            armPosition *
-              (this.config.NEBULA_MAX_OPACITY - this.config.NEBULA_MIN_OPACITY);
-          opacities[currentIndex] =
-            baseOpacity * (0.85 + Math.random() * 0.3) * (1 + densityVariation);
-
-          currentIndex++;
-        }
-      }
-
-      if (currentIndex === 0) {
-        console.error("No nebula particles were created");
-        return;
-      }
-
-      // Create new arrays with the exact size needed
-      const finalPositions = new Float32Array(currentIndex * 3);
-      const finalColors = new Float32Array(currentIndex * 3);
-      const finalSizes = new Float32Array(currentIndex);
-      const finalOpacities = new Float32Array(currentIndex);
-
-      // Copy data to the new arrays
-      finalPositions.set(positions.subarray(0, currentIndex * 3));
-      finalColors.set(colors.subarray(0, currentIndex * 3));
-      finalSizes.set(sizes.subarray(0, currentIndex));
-      finalOpacities.set(opacities.subarray(0, currentIndex));
-
-      // Create optimized geometry
-      const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute(
-        "position",
-        new THREE.BufferAttribute(finalPositions, 3)
-      );
-      geometry.setAttribute("color", new THREE.BufferAttribute(finalColors, 3));
-      geometry.setAttribute("size", new THREE.BufferAttribute(finalSizes, 1));
-      geometry.setAttribute(
-        "opacity",
-        new THREE.BufferAttribute(finalOpacities, 1)
-      );
-
-      geometry.computeBoundingSphere();
-      geometry.attributes.position.usage = THREE.StaticDrawUsage;
-      geometry.attributes.color.usage = THREE.StaticDrawUsage;
-      geometry.attributes.size.usage = THREE.StaticDrawUsage;
-      geometry.attributes.opacity.usage = THREE.StaticDrawUsage;
-
-      // Create material with hardcoded opacity values for better performance
-      const material = new THREE.ShaderMaterial({
-        uniforms: {},
-        vertexShader: nebulaVertexShader,
-        fragmentShader: nebulaFragmentShader,
-        vertexColors: true,
-        transparent: true,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        depthTest: true,
-        toneMapped: false,
-      });
-
-      // Create the nebula cloud effect
-      this.nebulaClouds = new THREE.Points(geometry, material);
-      this.nebulaClouds.layers.enable(BASE_LAYER);
-      this.nebulaClouds.layers.enable(BLOOM_LAYER);
-      this.nebulaClouds.frustumCulled = false;
-      this.nebulaClouds.matrixAutoUpdate = false;
-      this.nebulaClouds.matrixWorldAutoUpdate = false;
-    } catch (error) {
-      console.error("Error generating nebula clouds:", error);
-    }
+    this.accretionDiskMat = diskMat;
+    this.blackHoleGroup = group;
+    this.rootGroup.add(group);
+    this.disposables.push(diskGeo, diskMat);
   }
 
-  generateStarData() {
-    try {
-      // Pre-allocate arrays with exact sizes for all stars
-      const positions = new Float32Array(this.totalStars * 3);
-      const colors = new Float32Array(this.totalStars * 3);
-      const sizes = new Float32Array(this.totalStars);
-      const starTypeIndices = new Float32Array(this.totalStars);
-      // Per-star id so the shader can highlight exactly one star
-      const starIds = new Float32Array(this.totalStars);
+  // -------------------------------------------------------------------------
+  // Layer 3 (AGN / Quasar): Twin Relativistic Polar Plasma Jets
+  // -------------------------------------------------------------------------
+  buildRelativisticJets() {
+    const cfg = this.config;
+    const jetLen = cfg.jetLength * 1.15;
+    const jetCol = new THREE.Color(cfg.palette.jetColor);
 
-      // Pre-calculate star types and colors
-      const starTypeColors = starTypes.color.map(
-        (color) => new THREE.Color(color)
+    for (const dir of [1, -1]) {
+      const geo = new THREE.CylinderGeometry(
+        dir > 0 ? 440 : 24,
+        dir > 0 ? 24 : 440,
+        jetLen,
+        28,
+        1,
+        true
       );
-
-      let currentIndex = 0;
-
-      // Calculate number of stars for each component
-      const totalCoreStars = Math.floor(this.totalStars * CORE_STAR_PERCENTAGE);
-      const totalOuterCoreStars = Math.floor(
-        this.totalStars * OUTER_CORE_PERCENTAGE
-      );
-      const totalArmStars = Math.floor(this.totalStars * ARM_STAR_PERCENTAGE);
-
-      // Generate core stars
-      for (
-        let i = 0;
-        i < totalCoreStars && currentIndex < this.totalStars;
-        i++
-      ) {
-        const pos = generateSphericalPoint(CORE_X_DIST);
-        const starType = this.generateStarType();
-        const color = starTypeColors[starType];
-        const idx = currentIndex * 3;
-        positions[idx] = pos.x;
-        positions[idx + 1] = pos.y;
-        positions[idx + 2] = pos.z;
-        colors[idx] = color.r;
-        colors[idx + 1] = color.g;
-        colors[idx + 2] = color.b;
-        sizes[currentIndex] = starTypes.size[starType];
-        starTypeIndices[currentIndex] = starType;
-        starIds[currentIndex] = currentIndex;
-        currentIndex++;
-      }
-
-      // Generate outer core stars
-      for (
-        let i = 0;
-        i < totalOuterCoreStars && currentIndex < this.totalStars;
-        i++
-      ) {
-        const pos = generateSphericalPoint(OUTER_CORE_X_DIST);
-        const starType = this.generateStarType();
-        const color = starTypeColors[starType];
-        const idx = currentIndex * 3;
-        positions[idx] = pos.x;
-        positions[idx + 1] = pos.y;
-        positions[idx + 2] = pos.z;
-        colors[idx] = color.r;
-        colors[idx + 1] = color.g;
-        colors[idx + 2] = color.b;
-        sizes[currentIndex] = starTypes.size[starType];
-        starTypeIndices[currentIndex] = starType;
-        starIds[currentIndex] = currentIndex;
-        currentIndex++;
-      }
-
-      // Generate spiral arm stars
-      const starsPerArm = Math.floor(totalArmStars / this.config.ARMS);
-      for (let j = 0; j < this.config.ARMS; j++) {
-        const armOffset = (j * 2 * Math.PI) / this.config.ARMS;
-        for (
-          let i = 0;
-          i < starsPerArm && currentIndex < this.totalStars;
-          i++
-        ) {
-          const pos = spiral(
-            gaussianRandom(ARM_X_MEAN, ARM_X_DIST),
-            gaussianRandom(ARM_Y_MEAN, ARM_Y_DIST),
-            gaussianRandom(0, GALAXY_THICKNESS),
-            armOffset
-          );
-          const starType = this.generateStarType();
-          const color = starTypeColors[starType];
-          const idx = currentIndex * 3;
-          positions[idx] = pos.x;
-          positions[idx + 1] = pos.y;
-          positions[idx + 2] = pos.z;
-          colors[idx] = color.r;
-          colors[idx + 1] = color.g;
-          colors[idx + 2] = color.b;
-          sizes[currentIndex] = starTypes.size[starType];
-          starTypeIndices[currentIndex] = starType;
-          starIds[currentIndex] = currentIndex;
-          currentIndex++;
-        }
-      }
-
-      // Fill remaining slots if any (due to rounding)
-      const remainingStars = this.totalStars - currentIndex;
-      if (remainingStars > 0) {
-        for (let i = 0; i < remainingStars; i++) {
-          const pos = spiral(
-            gaussianRandom(ARM_X_MEAN, ARM_X_DIST),
-            gaussianRandom(ARM_Y_MEAN, ARM_Y_DIST),
-            gaussianRandom(0, GALAXY_THICKNESS),
-            Math.random() * Math.PI * 2
-          );
-          const starType = this.generateStarType();
-          const color = starTypeColors[starType];
-          const idx = currentIndex * 3;
-          positions[idx] = pos.x;
-          positions[idx + 1] = pos.y;
-          positions[idx + 2] = pos.z;
-          colors[idx] = color.r;
-          colors[idx + 1] = color.g;
-          colors[idx + 2] = color.b;
-          sizes[currentIndex] = starTypes.size[starType];
-          starTypeIndices[currentIndex] = starType;
-          starIds[currentIndex] = currentIndex;
-          currentIndex++;
-        }
-      }
-
-      // Create geometry with optimized attributes
-      const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute(
-        "position",
-        new THREE.BufferAttribute(positions, 3)
-      );
-      geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-      geometry.setAttribute("size", new THREE.BufferAttribute(sizes, 1));
-      geometry.setAttribute(
-        "starType",
-        new THREE.BufferAttribute(starTypeIndices, 1)
-      );
-      geometry.setAttribute("starId", new THREE.BufferAttribute(starIds, 1));
-
-      geometry.setAttribute("starId", new THREE.BufferAttribute(starIds, 1));
-      geometry.attributes.starId.usage = THREE.StaticDrawUsage;
-
-      // Store star data for hover detection
-      this.starData = {
-        positions: positions,
-        starTypes: starTypeIndices,
-      };
-
-      // Optimize geometry - skip vertex normals as they're not needed for points
-      geometry.computeBoundingSphere();
-      geometry.attributes.position.usage = THREE.StaticDrawUsage;
-      geometry.attributes.color.usage = THREE.StaticDrawUsage;
-      geometry.attributes.size.usage = THREE.StaticDrawUsage;
-      geometry.attributes.starType.usage = THREE.StaticDrawUsage;
-
-      const material = new THREE.ShaderMaterial({
+      const mat = new THREE.ShaderMaterial({
         uniforms: {
-          hoveredStarIndex: { value: -1 },
-          selectedStarIndex: { value: -1 },
+          uTime: { value: 0 },
+          uJetColor: { value: jetCol },
+          uDirection: { value: dir },
         },
-        vertexShader: `
-          attribute float size;
-          attribute float starId;
-          uniform float hoveredStarIndex;
-          uniform float selectedStarIndex;
-          varying vec3 vColor;
-          varying float vStarId;
-
-          void main() {
-            vColor = color;
-            vStarId = starId;
-            vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-            float basePt = size * (260.0 / max(-mvPosition.z, 1.0));
-            if (starId == selectedStarIndex || starId == hoveredStarIndex) {
-              basePt = max(basePt * 2.2, 10.0);
-            }
-            gl_PointSize = clamp(basePt, 1.15, 22.0);
-            gl_Position = projectionMatrix * mvPosition;
-          }
-        `,
-        fragmentShader: `
-          varying vec3 vColor;
-          varying float vStarId;
-          uniform float hoveredStarIndex;
-          uniform float selectedStarIndex;
-
-          void main() {
-            vec2 center = vec2(0.5, 0.5);
-            float dist = length(gl_PointCoord - center);
-
-            if (dist > 0.5) {
-              discard;
-            }
-
-            // Crisp pinpoint star core with delicate luminous halo for tasteful bloom
-            float core = exp(-dist * dist * 20.0);
-            float halo = exp(-dist * dist * 5.5) * 0.38;
-            float brightness = core + halo;
-            vec3 finalColor = vColor * (0.55 + brightness * 1.15);
-            float alpha = clamp(core + halo * 0.9, 0.0, 1.0);
-
-            // Highlight the single selected star
-            if (vStarId == selectedStarIndex) {
-              finalColor = mix(finalColor, vec3(1.0, 0.98, 0.9), 0.75) * 1.6;
-              alpha = 1.0;
-            }
-            // Highlight the single hovered star
-            else if (vStarId == hoveredStarIndex) {
-              finalColor = mix(finalColor, vec3(0.4, 0.98, 1.0), 0.65) * 1.5;
-              alpha = 1.0;
-            }
-
-            gl_FragColor = vec4(finalColor, alpha);
-          }
-        `,
-        vertexColors: true,
-        transparent: true,
-        blending: THREE.NormalBlending,
-        depthWrite: false,
-        depthTest: true,
-      });
-
-      // Create a single points object with all stars
-      this.stars = new THREE.Points(geometry, material);
-      this.stars.layers.enable(BASE_LAYER);
-      this.stars.layers.enable(BLOOM_LAYER);
-      this.stars.frustumCulled = false;
-
-      // Optimize for static rendering
-      this.stars.matrixAutoUpdate = false;
-      this.stars.matrixWorldAutoUpdate = false;
-    } catch (error) {
-      console.error("Error generating star data:", error);
-    }
-  }
-
-  generateSecondaryNebulaClouds() {
-    try {
-      const nebulaTotalCount = this.config.SECONDARY_NEBULA_COUNT;
-      let positions = new Float32Array(nebulaTotalCount * 3);
-      let colors = new Float32Array(nebulaTotalCount * 3);
-      let sizes = new Float32Array(nebulaTotalCount);
-      let opacities = new Float32Array(nebulaTotalCount);
-
-      // Convert hex colors to THREE.Color objects
-      const nebulaColors = this.config.SECONDARY_NEBULA_COLORS.map(
-        (color) => new THREE.Color(color)
-      );
-
-      let currentIndex = 0;
-
-      // Skip core particles and only generate nebula along spiral arms
-      const perArm = Math.floor(nebulaTotalCount / this.config.ARMS);
-
-      // Create a noise pattern for patchiness
-      const patchSeed = Math.random() * 1000;
-
-      for (let j = 0; j < this.config.ARMS; j++) {
-        const armOffset = (j * 2 * Math.PI) / this.config.ARMS;
-
-        for (let i = 0; i < perArm && currentIndex < nebulaTotalCount; i++) {
-          // Use non-linear distribution to place more particles in inner regions for orange colors
-          const armPosition = Math.pow(i / perArm, 0.7); // Different distribution than primary nebula
-
-          // Skip particles that would be too close to the center
-          if (armPosition < NEBULA_CENTER_HOLE) {
-            continue;
-          }
-
-          // Create patchy distribution - skip points based on noise pattern
-          const noiseVal =
-            Math.sin(armPosition * 20 + patchSeed) *
-            Math.cos(armPosition * 15 + patchSeed * 0.7) *
-            Math.sin((j + 1) * 5);
-
-          if (Math.abs(noiseVal) < this.config.SECONDARY_NEBULA_PATCHINESS) {
-            continue; // Skip this point to create patches
-          }
-
-          // Different extend factor for secondary nebula
-          const distance =
-            armPosition *
-            ARM_X_DIST *
-            this.config.SECONDARY_NEBULA_EXTEND_FACTOR;
-          const angle =
-            armOffset + (distance / ARM_X_DIST) * this.config.SPIRAL;
-
-          // More randomness in the secondary layer for spottiness
-          const angleSpread = 0.08 + 0.6 * armPosition;
-          const widthSpread = 0.15 + 0.6 * armPosition;
-
-          const pos = spiral(
-            distance * (1.0 + (Math.random() - 0.5) * widthSpread),
-            distance * 0.6 * (1.0 + (Math.random() - 0.5) * widthSpread),
-            gaussianRandom(
-              0,
-              GALAXY_THICKNESS * this.config.SECONDARY_NEBULA_THICKNESS_RATIO
-            ),
-            angle + gaussianRandom(-angleSpread, angleSpread) // More variable spread
-          );
-
-          // Color selection - orange to blue gradient
-          // Orange at the beginning of the arm, transitioning to blue at the edges
-          const colorPos = Math.min(armPosition * 1.2, 1.0);
-          const colorIndex = Math.floor(colorPos * (nebulaColors.length - 1));
-          const colorWeight = colorPos * (nebulaColors.length - 1) - colorIndex;
-
-          const color1 = nebulaColors[colorIndex];
-          const color2 =
-            nebulaColors[Math.min(colorIndex + 1, nebulaColors.length - 1)];
-          const color = new THREE.Color()
-            .copy(color1)
-            .lerp(color2, colorWeight);
-
-          const idx = currentIndex * 3;
-          positions[idx] = pos.x;
-          positions[idx + 1] = pos.y;
-          positions[idx + 2] = pos.z;
-          colors[idx] = color.r;
-          colors[idx + 1] = color.g;
-          colors[idx + 2] = color.b;
-
-          // Size calculation - smaller near the center (orange area)
-          const particleSize =
-            this.config.SECONDARY_NEBULA_MIN_SIZE +
-            armPosition *
-              (this.config.SECONDARY_NEBULA_MAX_SIZE -
-                this.config.SECONDARY_NEBULA_MIN_SIZE);
-
-          // Add more randomness to sizes
-          sizes[currentIndex] = particleSize * (0.7 + Math.random() * 0.6);
-
-          // Opacity decreases from center to edge (opposite of primary nebula)
-          const baseOpacity =
-            this.config.SECONDARY_NEBULA_MAX_OPACITY -
-            armPosition *
-              (this.config.SECONDARY_NEBULA_MAX_OPACITY -
-                this.config.SECONDARY_NEBULA_MIN_OPACITY);
-
-          opacities[currentIndex] = baseOpacity * (0.7 + Math.random() * 0.3);
-
-          currentIndex++;
-        }
-      }
-
-      if (currentIndex === 0) {
-        console.error("No secondary nebula particles were created");
-        return;
-      }
-
-      // Create new arrays with the exact size needed
-      const finalPositions = new Float32Array(currentIndex * 3);
-      const finalColors = new Float32Array(currentIndex * 3);
-      const finalSizes = new Float32Array(currentIndex);
-      const finalOpacities = new Float32Array(currentIndex);
-
-      // Copy data to the new arrays
-      finalPositions.set(positions.subarray(0, currentIndex * 3));
-      finalColors.set(colors.subarray(0, currentIndex * 3));
-      finalSizes.set(sizes.subarray(0, currentIndex));
-      finalOpacities.set(opacities.subarray(0, currentIndex));
-
-      // Create optimized geometry
-      const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute(
-        "position",
-        new THREE.BufferAttribute(finalPositions, 3)
-      );
-      geometry.setAttribute("color", new THREE.BufferAttribute(finalColors, 3));
-      geometry.setAttribute("size", new THREE.BufferAttribute(finalSizes, 1));
-      geometry.setAttribute(
-        "opacity",
-        new THREE.BufferAttribute(finalOpacities, 1)
-      );
-
-      geometry.computeBoundingSphere();
-      geometry.attributes.position.usage = THREE.StaticDrawUsage;
-      geometry.attributes.color.usage = THREE.StaticDrawUsage;
-      geometry.attributes.size.usage = THREE.StaticDrawUsage;
-      geometry.attributes.opacity.usage = THREE.StaticDrawUsage;
-
-      // Create material with same shaders but different blending
-      const material = new THREE.ShaderMaterial({
-        uniforms: {},
-        vertexShader: nebulaVertexShader,
-        fragmentShader: nebulaFragmentShader,
-        vertexColors: true,
+        vertexShader: relativisticJetVertexShader,
+        fragmentShader: relativisticJetFragmentShader,
         transparent: true,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         depthTest: true,
+        side: THREE.DoubleSide,
         toneMapped: false,
       });
 
-      // Create the secondary nebula cloud effect
-      this.secondaryNebulaClouds = new THREE.Points(geometry, material);
-      this.secondaryNebulaClouds.layers.enable(BASE_LAYER);
-      this.secondaryNebulaClouds.layers.enable(BLOOM_LAYER);
-      this.secondaryNebulaClouds.frustumCulled = false;
-      this.secondaryNebulaClouds.matrixAutoUpdate = false;
-      this.secondaryNebulaClouds.matrixWorldAutoUpdate = false;
-    } catch (error) {
-      console.error("Error generating secondary nebula clouds:", error);
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.y = dir * (jetLen * 0.5 + 36);
+      mesh.renderOrder = 4;
+      mesh.frustumCulled = false;
+      this.rootGroup.add(mesh);
+      this.jetMaterials.push(mat);
+      this.disposables.push(geo, mat);
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // H-II Starburst Knot Centers beaded along spiral arms
+  // -------------------------------------------------------------------------
+  generateH2KnotCenters() {
+    const cfg = this.config;
+    const rng = this.rng;
+    const knotCount = Math.round(92 * cfg.h2Intensity);
+    this.h2KnotCenters = [];
+
+    for (let i = 0; i < knotCount; i++) {
+      const armIdx = i % cfg.arms;
+      let rNorm;
+      if (cfg.ringFocus > 0.7) {
+        rNorm = 0.68 + seededGaussian(rng) * 0.065;
+      } else if (cfg.ringFocus > 0.3) {
+        rNorm = 0.54 + seededGaussian(rng) * 0.14;
+      } else {
+        rNorm = 0.22 + Math.pow(rng(), 0.72) * 0.72;
+      }
+      rNorm = THREE.MathUtils.clamp(rNorm, 0.18, 0.96);
+
+      const jitter = seededGaussian(rng) * cfg.armSpread * 0.22;
+      const pt = computeSpiralPoint(cfg, rNorm, armIdx, jitter, seededGaussian(rng) * 0.03);
+      const y = seededGaussian(rng) * cfg.thinDiskHeight * 0.4 + pt.warp;
+      const radius = 125 + rng() * 185;
+
+      this.h2KnotCenters.push({
+        x: pt.x,
+        y,
+        z: pt.z,
+        rNorm,
+        radius,
+        colorHex: cfg.palette.h2Colors[Math.floor(rng() * cfg.palette.h2Colors.length)],
+      });
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Layer 4: 280,000 Astrophysically Stratified 3D Stars
+  // -------------------------------------------------------------------------
+  generateStarData() {
+    const cfg = this.config;
+    const rng = this.rng;
+    const total = this.totalStars;
+
+    const positions = new Float32Array(total * 3);
+    const colors = new Float32Array(total * 3);
+    const sizes = new Float32Array(total);
+    const starTypeIndices = new Float32Array(total);
+    const starIds = new Float32Array(total);
+    const spikes = new Float32Array(total);
+    const twinkles = new Float32Array(total);
+
+    const bulgePalette = cfg.palette.bulgeStars.map((c) => new THREE.Color(c));
+    const armPalette = cfg.palette.armStars.map((c) => new THREE.Color(c));
+    const tempCol = new THREE.Color();
+    const whiteCol = new THREE.Color(0xffffff);
+
+    // Gravitational tidal evacuation radius around the central Supermassive Black Hole
+    // so flying into Core reveals the accretion disk & event horizon unobstructed!
+    const bhCavity = 380 * cfg.blackHoleScale;
+
+    let idx = 0;
+
+    const pushStar = (x, y, z, col, size, starType, spikeAmt) => {
+      if (idx >= total) return;
+      const i3 = idx * 3;
+      positions[i3] = x;
+      positions[i3 + 1] = y;
+      positions[i3 + 2] = z;
+      colors[i3] = col.r;
+      colors[i3 + 1] = col.g;
+      colors[i3 + 2] = col.b;
+      sizes[idx] = size;
+      starTypeIndices[idx] = starType;
+      starIds[idx] = idx;
+      spikes[idx] = spikeAmt;
+      twinkles[idx] = rng();
+      idx++;
+    };
+
+    // 1) 3D Triaxial Galactic Bulge + Optional Stellar Bar (~21%)
+    const bulgeCount = Math.floor(total * (cfg.archetypeId === "sombrero" ? 0.29 : 0.21));
+    const barCount = cfg.barLength > 0 ? Math.floor(bulgeCount * 0.45) : 0;
+    const sphereBulgeCount = bulgeCount - barCount;
+
+    for (let i = 0; i < sphereBulgeCount; i++) {
+      const u = rng() * 2 - 1;
+      const phi = rng() * Math.PI * 2;
+      const sinT = Math.sqrt(Math.max(0, 1 - u * u));
+      const radial = Math.pow(rng(), 1.55) * 1.48;
+
+      let x = sinT * Math.cos(phi) * cfg.bulgeRadius * radial;
+      let y = u * cfg.bulgeHeight * radial;
+      let z = sinT * Math.sin(phi) * cfg.bulgeRadius * cfg.bulgeRatioZ * radial;
+
+      // Gently push stars outside the black hole tidal evacuation cavity
+      const distCore = Math.hypot(x, y, z);
+      if (distCore < bhCavity) {
+        const pushScale = (bhCavity + rng() * 340) / Math.max(distCore, 1);
+        x *= pushScale;
+        y *= pushScale;
+        z *= pushScale;
+      }
+
+      const base = bulgePalette[Math.floor(rng() * bulgePalette.length)];
+      tempCol.copy(base).lerp(whiteCol, Math.max(0, 0.35 - radial * 0.32));
+
+      const isBright = rng() < 0.008;
+      const size = isBright ? 6.5 + rng() * 4.0 : 2.1 + Math.pow(rng(), 2.1) * 3.8;
+      pushStar(x, y, z, tempCol, size, Math.min(7, 4 + Math.floor(rng() * 3)), isBright ? 0.72 : 0);
+    }
+
+    // Central 3D Stellar Bar (for Barred Spiral archetypes)
+    for (let i = 0; i < barCount; i++) {
+      const sign = rng() < 0.5 ? 1 : -1;
+      const along = sign * (bhCavity * 0.9 + rng() * (cfg.barLength - bhCavity * 0.9));
+      const tNorm = Math.abs(along) / cfg.barLength;
+      const taper = 1.0 - tNorm * 0.52;
+      const across = seededGaussian(rng) * cfg.bulgeRadius * 0.24 * taper;
+      const y = seededGaussian(rng) * cfg.bulgeHeight * 0.36 * taper;
+
+      const base = bulgePalette[Math.floor(rng() * bulgePalette.length)];
+      tempCol.copy(base).lerp(whiteCol, (1.0 - tNorm) * 0.25);
+      const isBright = rng() < 0.008;
+      pushStar(
+        along,
+        y,
+        across,
+        tempCol,
+        isBright ? 6.2 + rng() * 3.8 : 2.2 + rng() * 3.4,
+        4 + Math.floor(rng() * 3),
+        isBright ? 0.7 : 0
+      );
+    }
+
+    // 2) Thin Disk Logarithmic Spiral Arms & Secondary Feather Spurs (~45%)
+    const armCount = Math.floor(total * (cfg.archetypeId === "sombrero" ? 0.39 : 0.45));
+    for (let i = 0; i < armCount; i++) {
+      const armIdx = i % cfg.arms;
+      let rNorm;
+      if (cfg.ringFocus > 0.7) {
+        // Hoag's Object / Cartwheel Starburst Ring: dramatic clean dark moat + blazing outer ring!
+        if (rng() < 0.84) {
+          rNorm = 0.70 + seededGaussian(rng) * 0.078;
+        } else {
+          rNorm = 0.22 + rng() * 0.48;
+        }
+      } else if (cfg.ringFocus > 0.3) {
+        rNorm = 0.34 + Math.pow(rng(), 0.65) * 0.64;
+      } else {
+        rNorm = 0.11 + Math.pow(rng(), 0.76) * 0.89;
+      }
+      rNorm = THREE.MathUtils.clamp(rNorm, 0.09, 1.08);
+
+      const isSpur = rng() < 0.30;
+      const spreadScale = cfg.armSpread * (0.58 + rNorm * 0.85);
+      const angularJitter = isSpur
+        ? cfg.spinDirection * (0.14 + rng() * 0.44) + seededGaussian(rng) * spreadScale * 0.45
+        : seededGaussian(rng) * spreadScale;
+      const radialJitter = seededGaussian(rng) * (0.042 + rNorm * 0.052);
+
+      const pt = computeSpiralPoint(cfg, rNorm, armIdx, angularJitter, radialJitter);
+
+      const scaleH =
+        cfg.thinDiskHeight * (0.68 + 0.48 * rNorm) +
+        cfg.outerFlare * rNorm * rNorm;
+      const y = seededGaussian(rng) * scaleH + pt.warp;
+
+      const ridgeCloseness = Math.exp(-Math.abs(angularJitter) * 4.2);
+      let starType;
+      if (ridgeCloseness > 0.42 && rng() < 0.75) {
+        tempCol.copy(armPalette[Math.floor(rng() * armPalette.length)]);
+        starType = Math.floor(rng() * 3);
+      } else if (rng() < 0.28) {
+        tempCol.copy(bulgePalette[Math.floor(rng() * bulgePalette.length)]);
+        starType = 4 + Math.floor(rng() * 3);
+      } else {
+        tempCol.copy(armPalette[Math.floor(rng() * armPalette.length)]).lerp(whiteCol, 0.35);
+        starType = 1 + Math.floor(rng() * 4);
+      }
+
+      const isHero = ridgeCloseness > 0.52 && rng() < 0.014;
+      const size = isHero
+        ? 7.8 + rng() * 5.2
+        : 1.9 + Math.pow(rng(), 2.2) * (4.2 + ridgeCloseness * 1.9);
+
+      pushStar(pt.x, y, pt.z, tempCol, size, starType, isHero ? 0.72 + rng() * 0.25 : 0);
+    }
+
+    // 3) 3D Thick Disk (~16%) — lush vertical stellar envelope when rotated edge-on!
+    const thickDiskCount = Math.floor(total * 0.16);
+    for (let i = 0; i < thickDiskCount; i++) {
+      const rNorm = cfg.ringFocus > 0.7
+        ? THREE.MathUtils.clamp(0.68 + seededGaussian(rng) * 0.14, 0.25, 1.05)
+        : Math.pow(rng(), 0.72) * 1.02;
+      const r = Math.max(bhCavity * 1.2, rNorm * cfg.diskRadius);
+      const theta = rng() * Math.PI * 2;
+      const x = Math.cos(theta) * r;
+      const z = Math.sin(theta) * r;
+      const warp = cfg.warpAmplitude * 0.72 * rNorm * rNorm * Math.sin(theta - cfg.warpPhase);
+      const scaleH = cfg.thickDiskHeight * (1.05 - 0.35 * rNorm) + cfg.outerFlare * 0.65 * rNorm * rNorm;
+      const y = seededGaussian(rng) * scaleH + warp;
+
+      const warmBase = bulgePalette[Math.floor(rng() * bulgePalette.length)];
+      const coolBase = armPalette[Math.floor(rng() * armPalette.length)];
+      tempCol.copy(warmBase).lerp(coolBase, rNorm * 0.55).multiplyScalar(0.8);
+
+      pushStar(x, y, z, tempCol, 1.8 + Math.pow(rng(), 2.1) * 3.1, 3 + Math.floor(rng() * 4), 0);
+    }
+
+    // 4) H-II Starburst Cluster Pearls (~8%)
+    const h2StarCount = Math.floor(total * 0.08);
+    const knots = this.h2KnotCenters;
+    if (knots.length > 0) {
+      for (let i = 0; i < h2StarCount; i++) {
+        const knot = knots[i % knots.length];
+        const rad = Math.pow(rng(), 1.45) * knot.radius;
+        const u = rng() * 2 - 1;
+        const phi = rng() * Math.PI * 2;
+        const sinT = Math.sqrt(Math.max(0, 1 - u * u));
+
+        const x = knot.x + sinT * Math.cos(phi) * rad;
+        const y = knot.y + u * rad * 0.72;
+        const z = knot.z + sinT * Math.sin(phi) * rad;
+
+        if (rng() < 0.62) {
+          tempCol.setHex(knot.colorHex).lerp(whiteCol, rng() * 0.28);
+        } else {
+          tempCol.copy(armPalette[Math.floor(rng() * armPalette.length)]).lerp(whiteCol, 0.25);
+        }
+
+        const isHero = rng() < 0.02;
+        const size = isHero ? 7.2 + rng() * 4.2 : 2.3 + Math.pow(rng(), 1.9) * 4.2;
+        pushStar(x, y, z, tempCol, size, rng() < 0.5 ? 7 : 1, isHero ? 0.78 : 0);
+      }
+    }
+
+    // 5) 3D Orbiting Globular Star Clusters (~5%) — hovering in full 3D space above/below disk!
+    const globularStarBudget = Math.floor(total * 0.05);
+    const perCluster = Math.max(120, Math.floor(globularStarBudget / cfg.globularCount));
+    for (let c = 0; c < cfg.globularCount; c++) {
+      const gcDist = cfg.bulgeRadius * 1.35 + Math.pow(rng(), 0.72) * (cfg.diskRadius * 0.92);
+      const gcPhi = rng() * Math.PI * 2;
+      const sign = c % 2 === 0 ? 1 : -1;
+      const gcElev = sign * (0.24 + rng() * 0.62);
+      const cx = Math.cos(gcElev) * Math.cos(gcPhi) * gcDist;
+      const cy = Math.sin(gcElev) * gcDist * 0.85;
+      const cz = Math.cos(gcElev) * Math.sin(gcPhi) * gcDist;
+      const clusterRadius = 115 + rng() * 140;
+
+      for (let s = 0; s < perCluster && idx < total; s++) {
+        const u = rng() * 2 - 1;
+        const phi = rng() * Math.PI * 2;
+        const sinT = Math.sqrt(Math.max(0, 1 - u * u));
+        const r = Math.pow(rng(), 2.25) * clusterRadius;
+
+        const x = cx + sinT * Math.cos(phi) * r;
+        const y = cy + u * r;
+        const z = cz + sinT * Math.sin(phi) * r;
+
+        const base = bulgePalette[Math.floor(rng() * bulgePalette.length)];
+        tempCol.copy(base).lerp(whiteCol, Math.max(0, 0.45 - (r / clusterRadius) * 0.42));
+        // Keep cluster cores silky round (no large square diffraction spikes on globulars)
+        pushStar(x, y, z, tempCol, s === 0 ? 5.2 : 1.85 + rng() * 2.4, 4, 0);
+      }
+    }
+
+    // 6) Diffuse 3D Spherical Stellar Halo (remaining ~5%)
+    while (idx < total) {
+      const u = rng() * 2 - 1;
+      const phi = rng() * Math.PI * 2;
+      const sinT = Math.sqrt(Math.max(0, 1 - u * u));
+      const r = cfg.bulgeRadius * 0.9 + Math.pow(rng(), 0.85) * cfg.diskRadius * 1.18;
+
+      const x = sinT * Math.cos(phi) * r;
+      const y = u * r * 0.68;
+      const z = sinT * Math.sin(phi) * r;
+
+      const base = rng() < 0.65
+        ? bulgePalette[Math.floor(rng() * bulgePalette.length)]
+        : armPalette[Math.floor(rng() * armPalette.length)];
+      tempCol.copy(base).multiplyScalar(0.72);
+      pushStar(x, y, z, tempCol, 1.7 + rng() * 2.5, 5, 0);
+    }
+
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    geometry.setAttribute("size", new THREE.BufferAttribute(sizes, 1));
+    geometry.setAttribute("starType", new THREE.BufferAttribute(starTypeIndices, 1));
+    geometry.setAttribute("starId", new THREE.BufferAttribute(starIds, 1));
+    geometry.setAttribute("aSpikes", new THREE.BufferAttribute(spikes, 1));
+    geometry.setAttribute("aTwinkle", new THREE.BufferAttribute(twinkles, 1));
+    geometry.computeBoundingSphere();
+
+    this.starData = {
+      positions,
+      starTypes: starTypeIndices,
+    };
+
+    const dpr = typeof window !== "undefined" ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+    const material = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uPixelRatio: { value: dpr },
+        hoveredStarIndex: { value: -1 },
+        selectedStarIndex: { value: -1 },
+      },
+      vertexShader: galaxyStarVertexShader,
+      fragmentShader: galaxyStarFragmentShader,
+      vertexColors: true,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      depthTest: true,
+      toneMapped: false,
+    });
+
+    this.stars = new THREE.Points(geometry, material);
+    // Render stars AFTER dark dust lanes (renderOrder 3) so foreground stars sparkle crisply
+    // while dust lanes sculpturally shadow the glowing volumetric bulge & nebula behind them!
+    this.stars.renderOrder = 4;
+    this.stars.frustumCulled = false;
+    this.rootGroup.add(this.stars);
+    this.disposables.push(geometry, material);
+  }
+
+  // -------------------------------------------------------------------------
+  // Layer 5: 60fps Pre-Baked FBM Volumetric Swirling Ionized Gas & H-II Nebulae
+  // -------------------------------------------------------------------------
+  generateVolumetricNebula() {
+    const cfg = this.config;
+    const rng = this.rng;
+    const armGasCount = 5400;
+    const h2GasCount = 2400;
+    const total = armGasCount + h2GasCount;
+
+    const positions = new Float32Array(total * 3);
+    const colors = new Float32Array(total * 3);
+    const sizes = new Float32Array(total);
+    const opacities = new Float32Array(total);
+    const rotations = new Float32Array(total);
+    const spins = new Float32Array(total);
+
+    const primaryCols = cfg.palette.nebulaPrimary.map((c) => new THREE.Color(c));
+    const secondaryCols = cfg.palette.nebulaSecondary.map((c) => new THREE.Color(c));
+    const coreOuterCol = new THREE.Color(cfg.palette.coreOuter);
+    const tempCol = new THREE.Color();
+
+    let idx = 0;
+
+    // 5a) Sweeping deep-colored volumetric ionized gas billowing along the spiral arms
+    for (let i = 0; i < armGasCount; i++) {
+      const armIdx = i % cfg.arms;
+      let rNorm;
+      if (cfg.ringFocus > 0.7) {
+        rNorm = 0.70 + seededGaussian(rng) * 0.085;
+      } else if (cfg.ringFocus > 0.3) {
+        rNorm = 0.38 + Math.pow(rng(), 0.68) * 0.58;
+      } else {
+        rNorm = 0.14 + Math.pow(rng(), 0.74) * 0.86;
+      }
+      rNorm = THREE.MathUtils.clamp(rNorm, 0.14, 1.04);
+
+      const angularJitter = seededGaussian(rng) * cfg.armSpread * (0.7 + rNorm * 0.55);
+      const radialJitter = seededGaussian(rng) * 0.07;
+      const pt = computeSpiralPoint(cfg, rNorm, armIdx, angularJitter, radialJitter);
+
+      const cloudH = cfg.thinDiskHeight * (1.2 + rNorm * 0.85) + cfg.outerFlare * 0.5 * rNorm * rNorm;
+      const y = seededGaussian(rng) * cloudH + pt.warp;
+
+      const c1 = primaryCols[Math.floor(rng() * primaryCols.length)];
+      const c2 = secondaryCols[Math.floor(rng() * secondaryCols.length)];
+      tempCol.copy(c1).lerp(c2, rng() * 0.35);
+      if (rNorm < 0.30) {
+        tempCol.lerp(coreOuterCol, (0.30 - rNorm) * 2.2);
+      }
+
+      const i3 = idx * 3;
+      positions[i3] = pt.x;
+      positions[i3 + 1] = y;
+      positions[i3 + 2] = pt.z;
+      colors[i3] = tempCol.r;
+      colors[i3 + 1] = tempCol.g;
+      colors[i3 + 2] = tempCol.b;
+
+      sizes[idx] = (540 + rNorm * 900) * (0.65 + rng() * 0.8);
+      // Calibrated opacity keeps deep JWST sapphire/indigo/gold richness without white clipping
+      opacities[idx] = (0.017 + (1.0 - rNorm * 0.4) * 0.018) * (0.65 + rng() * 0.7);
+      rotations[idx] = rng() * Math.PI * 2;
+      spins[idx] = (rng() - 0.5) * 0.05;
+      idx++;
+    }
+
+    // 5b) Vibrant ruby-rose / magenta H-II star-forming emission nebulae around starburst pearls
+    const knots = this.h2KnotCenters;
+    for (let i = 0; i < h2GasCount && knots.length > 0; i++) {
+      const knot = knots[i % knots.length];
+      const rad = Math.pow(rng(), 0.9) * knot.radius * 1.4;
+      const u = rng() * 2 - 1;
+      const phi = rng() * Math.PI * 2;
+      const sinT = Math.sqrt(Math.max(0, 1 - u * u));
+
+      const i3 = idx * 3;
+      positions[i3] = knot.x + sinT * Math.cos(phi) * rad;
+      positions[i3 + 1] = knot.y + u * rad * 0.78;
+      positions[i3 + 2] = knot.z + sinT * Math.sin(phi) * rad;
+
+      tempCol.setHex(knot.colorHex);
+      colors[i3] = tempCol.r;
+      colors[i3 + 1] = tempCol.g;
+      colors[i3 + 2] = tempCol.b;
+
+      sizes[idx] = (230 + rng() * 380) * (0.85 + cfg.h2Intensity * 0.22);
+      opacities[idx] = 0.032 * cfg.h2Intensity * (0.65 + rng() * 0.7);
+      rotations[idx] = rng() * Math.PI * 2;
+      spins[idx] = (rng() - 0.5) * 0.08;
+      idx++;
+    }
+
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.BufferAttribute(positions.subarray(0, idx * 3), 3));
+    geometry.setAttribute("color", new THREE.BufferAttribute(colors.subarray(0, idx * 3), 3));
+    geometry.setAttribute("size", new THREE.BufferAttribute(sizes.subarray(0, idx), 1));
+    geometry.setAttribute("opacity", new THREE.BufferAttribute(opacities.subarray(0, idx), 1));
+    geometry.setAttribute("aRotation", new THREE.BufferAttribute(rotations.subarray(0, idx), 1));
+    geometry.setAttribute("aSpin", new THREE.BufferAttribute(spins.subarray(0, idx), 1));
+    geometry.computeBoundingSphere();
+
+    const dpr = typeof window !== "undefined" ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+    const material = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uPixelRatio: { value: dpr },
+        uCloudMap: { value: this.textures.cloudMap },
+      },
+      vertexShader: volumetricNebulaVertexShader,
+      fragmentShader: volumetricNebulaFragmentShader,
+      vertexColors: true,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      depthTest: true,
+      toneMapped: false,
+    });
+
+    this.nebulaClouds = new THREE.Points(geometry, material);
+    this.nebulaClouds.renderOrder = 2;
+    this.nebulaClouds.frustumCulled = false;
+    this.rootGroup.add(this.nebulaClouds);
+    this.disposables.push(geometry, material);
+  }
+
+  // -------------------------------------------------------------------------
+  // Layer 6: 3D Front-Occluding Filamentary Dark Interstellar Dust Lanes
+  // -------------------------------------------------------------------------
+  generateDarkDustLanes() {
+    const cfg = this.config;
+    const rng = this.rng;
+    const isRing = cfg.ringFocus > 0.7;
+    const armDustCount = Math.round((isRing ? 1400 : 2600) * cfg.dustIntensity);
+    const eqDustCount = Math.round((cfg.archetypeId === "sombrero" ? 2200 : isRing ? 800 : 1200) * cfg.dustIntensity);
+    const total = armDustCount + eqDustCount;
+
+    const positions = new Float32Array(total * 3);
+    const colors = new Float32Array(total * 3);
+    const sizes = new Float32Array(total);
+    const opacities = new Float32Array(total);
+    const rotations = new Float32Array(total);
+
+    const baseDust = new THREE.Color(0x040207);
+    const tempCol = new THREE.Color();
+    let idx = 0;
+
+    // 6a) Delicate fractured dark dust veins threading inside the spiral arms
+    for (let i = 0; i < armDustCount; i++) {
+      const armIdx = i % cfg.arms;
+      const rNorm = isRing
+        ? THREE.MathUtils.clamp(0.66 + seededGaussian(rng) * 0.055, 0.52, 0.88)
+        : THREE.MathUtils.clamp(0.14 + Math.pow(rng(), 0.78) * 0.78, 0.12, 0.94);
+
+      // Split dust across 2-3 lacy sub-filaments instead of one thick opaque tube
+      const veinSlot = (i % 3) - 1; // -1, 0, +1
+      const innerEdgeShift = -cfg.spinDirection * (0.11 + veinSlot * 0.08 + rng() * 0.06);
+      const jitter = innerEdgeShift + seededGaussian(rng) * cfg.armSpread * 0.24;
+      const pt = computeSpiralPoint(cfg, rNorm, armIdx, jitter, seededGaussian(rng) * 0.035);
+
+      const dustH = cfg.thinDiskHeight * (0.52 + 0.32 * rNorm);
+      const y = seededGaussian(rng) * dustH + pt.warp;
+
+      tempCol.copy(baseDust);
+      const i3 = idx * 3;
+      positions[i3] = pt.x;
+      positions[i3 + 1] = y;
+      positions[i3 + 2] = pt.z;
+      colors[i3] = tempCol.r;
+      colors[i3 + 1] = tempCol.g;
+      colors[i3 + 2] = tempCol.b;
+
+      sizes[idx] = (380 + rNorm * 560) * (0.55 + rng() * 0.85);
+      opacities[idx] = (0.12 + (1.0 - rNorm * 0.4) * 0.14) * cfg.dustIntensity;
+      rotations[idx] = rng() * Math.PI * 2;
+      idx++;
+    }
+
+    // 6b) Sculpted 3D Equatorial Dark Dust Belt (slices boldly across the bulge when edge-on!)
+    for (let i = 0; i < eqDustCount; i++) {
+      const rNorm = cfg.archetypeId === "sombrero"
+        ? THREE.MathUtils.clamp(0.62 + seededGaussian(rng) * 0.13, 0.36, 0.96)
+        : isRing
+          ? THREE.MathUtils.clamp(0.68 + seededGaussian(rng) * 0.07, 0.52, 0.88)
+          : 0.24 + rng() * 0.70;
+      const r = rNorm * cfg.diskRadius;
+      const theta = rng() * Math.PI * 2;
+      const x = Math.cos(theta) * r;
+      const z = Math.sin(theta) * r;
+      const warp = cfg.warpAmplitude * rNorm * rNorm * Math.sin(theta - cfg.warpPhase);
+      const y = seededGaussian(rng) * (cfg.thinDiskHeight * 0.42) + warp;
+
+      tempCol.copy(baseDust);
+      const i3 = idx * 3;
+      positions[i3] = x;
+      positions[i3 + 1] = y;
+      positions[i3 + 2] = z;
+      colors[i3] = tempCol.r;
+      colors[i3 + 1] = tempCol.g;
+      colors[i3 + 2] = tempCol.b;
+
+      sizes[idx] = (440 + rNorm * 520) * (0.6 + rng() * 0.75);
+      opacities[idx] = (cfg.archetypeId === "sombrero" ? 0.28 : 0.14) * cfg.dustIntensity;
+      rotations[idx] = rng() * Math.PI * 2;
+      idx++;
+    }
+
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.BufferAttribute(positions.subarray(0, idx * 3), 3));
+    geometry.setAttribute("color", new THREE.BufferAttribute(colors.subarray(0, idx * 3), 3));
+    geometry.setAttribute("size", new THREE.BufferAttribute(sizes.subarray(0, idx), 1));
+    geometry.setAttribute("opacity", new THREE.BufferAttribute(opacities.subarray(0, idx), 1));
+    geometry.setAttribute("aRotation", new THREE.BufferAttribute(rotations.subarray(0, idx), 1));
+    geometry.computeBoundingSphere();
+
+    const dpr = typeof window !== "undefined" ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+    const material = new THREE.ShaderMaterial({
+      uniforms: {
+        uPixelRatio: { value: dpr },
+        uBulgeRadius: { value: cfg.bulgeRadius * 1.15 },
+        uDustMap: { value: this.textures.dustMap },
+      },
+      vertexShader: darkDustVertexShader,
+      fragmentShader: darkDustFragmentShader,
+      vertexColors: true,
+      transparent: true,
+      blending: THREE.NormalBlending,
+      depthWrite: false,
+      depthTest: true,
+      toneMapped: false,
+    });
+
+    this.dustLanes = new THREE.Points(geometry, material);
+    // Render AFTER bulge (1) + nebula (2) and BEFORE foreground stars (4):
+    // dark filaments dramatically slice across the glowing golden bulge & ionized nebula
+    // while foreground stars still sparkle crisply right through!
+    this.dustLanes.renderOrder = 3;
+    this.dustLanes.frustumCulled = false;
+    this.rootGroup.add(this.dustLanes);
+    this.disposables.push(geometry, material);
+  }
+
+  // -------------------------------------------------------------------------
+  // Layer 7: Hubble Ultra Deep Field Distant Background Galaxies
+  // -------------------------------------------------------------------------
+  generateDeepFieldGalaxies() {
+    const rng = createSeededRng(`deep_field_${this.config.galaxyIndex}`);
+    const count = 240;
+
+    const positions = new Float32Array(count * 3);
+    const colors = new Float32Array(count * 3);
+    const sizes = new Float32Array(count);
+    const angles = new Float32Array(count);
+    const aspects = new Float32Array(count);
+
+    const tints = [0xffe0b2, 0xb8d4ff, 0xffc6de, 0xfff0d4, 0x9ec0ff, 0xffd0a8].map(
+      (c) => new THREE.Color(c)
+    );
+    const col = new THREE.Color();
+
+    for (let i = 0; i < count; i++) {
+      const u = rng() * 2 - 1;
+      const phi = rng() * Math.PI * 2;
+      const sinT = Math.sqrt(Math.max(0, 1 - u * u));
+      const r = 80000 + rng() * 90000;
+
+      const i3 = i * 3;
+      positions[i3] = sinT * Math.cos(phi) * r;
+      positions[i3 + 1] = u * r;
+      positions[i3 + 2] = sinT * Math.sin(phi) * r;
+
+      col.copy(tints[Math.floor(rng() * tints.length)]).multiplyScalar(0.55 + rng() * 0.45);
+      colors[i3] = col.r;
+      colors[i3 + 1] = col.g;
+      colors[i3 + 2] = col.b;
+
+      sizes[i] = 6 + Math.pow(rng(), 2.2) * 18;
+      angles[i] = rng() * Math.PI;
+      aspects[i] = 1.4 + rng() * 2.6;
+    }
+
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    geometry.setAttribute("size", new THREE.BufferAttribute(sizes, 1));
+    geometry.setAttribute("aAngle", new THREE.BufferAttribute(angles, 1));
+    geometry.setAttribute("aAspect", new THREE.BufferAttribute(aspects, 1));
+    geometry.computeBoundingSphere();
+
+    const dpr = typeof window !== "undefined" ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+    const material = new THREE.ShaderMaterial({
+      uniforms: { uPixelRatio: { value: dpr } },
+      vertexShader: deepFieldGalaxiesVertexShader,
+      fragmentShader: deepFieldGalaxiesFragmentShader,
+      vertexColors: true,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      depthTest: true,
+      toneMapped: false,
+    });
+
+    this.deepField = new THREE.Points(geometry, material);
+    this.deepField.renderOrder = 0;
+    this.deepField.frustumCulled = false;
+    this.backdropGroup.add(this.deepField);
+    this.disposables.push(geometry, material);
+  }
+
+  // -------------------------------------------------------------------------
+  // Live 60fps Per-Frame Animation & Uniform Sync
+  // -------------------------------------------------------------------------
+  update(delta, camera) {
+    const dt = Math.min(delta || 0.016, 0.05);
+    this.time += dt;
+
+    // Gentle majestic galactic rotation
+    this.rootGroup.rotation.y += dt * 0.012 * this.config.spinDirection;
+
+    if (this.stars?.material?.uniforms?.uTime) {
+      this.stars.material.uniforms.uTime.value = this.time;
+    }
+    if (this.nebulaClouds?.material?.uniforms?.uTime) {
+      this.nebulaClouds.material.uniforms.uTime.value = this.time;
+    }
+    if (this.accretionDiskMat?.uniforms?.uTime) {
+      this.accretionDiskMat.uniforms.uTime.value = this.time;
+    }
+    for (let i = 0; i < this.jetMaterials.length; i++) {
+      this.jetMaterials[i].uniforms.uTime.value = this.time;
+    }
+    if (this.bulgeMesh?.material?.uniforms && camera) {
+      this.bulgeMesh.material.uniforms.uTime.value = this.time;
+      this.rootGroup.updateMatrixWorld();
+      this._invMatrix.copy(this.rootGroup.matrixWorld).invert();
+      this._localCam.copy(camera.position).applyMatrix4(this._invMatrix);
+      this.bulgeMesh.material.uniforms.uCameraLocal.value.copy(this._localCam);
     }
   }
 
   updateScale(camera) {
-    if (!this.stars) return;
-
-    // Only update matrix when camera position changes significantly
-    const distance = camera.position.distanceTo(this.stars.position);
-    if (!this.lastDistance || Math.abs(distance - this.lastDistance) > 1) {
-      this.stars.updateMatrix();
-      this.stars.updateMatrixWorld();
-      if (this.nebulaClouds) {
-        this.nebulaClouds.updateMatrix();
-        this.nebulaClouds.updateMatrixWorld();
-      }
-      if (this.secondaryNebulaClouds) {
-        this.secondaryNebulaClouds.updateMatrix();
-        this.secondaryNebulaClouds.updateMatrixWorld();
-      }
-      this.lastDistance = distance;
+    if (camera) {
+      this.update(0, camera);
     }
   }
 
+  // -------------------------------------------------------------------------
+  // Pixel-Exact 3D Star Picking (Hover & Click)
+  // -------------------------------------------------------------------------
   pickStar(event, camera, domElement, pixelTolerance = 14) {
     if (!this.stars || !this.starData || !camera) return null;
 
@@ -807,25 +1044,20 @@ export class Galaxy {
       : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
     if (!rect.width || !rect.height) return null;
 
-    // Calculate mouse position in normalized device coordinates (-1 to +1)
     this.mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     this.mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
 
-    // Scale raycaster Points threshold dynamically with camera distance so stars are
-    // pickable from both the full-galaxy overview (~20,000 units) and zoomed-in core
+    this.rootGroup.updateMatrixWorld(true);
+
     const cameraDist = Math.max(camera.position.length(), 1);
-    const vFovRad = THREE.MathUtils.degToRad((camera.fov || 60) * 0.5);
+    const vFovRad = THREE.MathUtils.degToRad((camera.fov || 48) * 0.5);
     const worldPerPixel = (2 * cameraDist * Math.tan(vFovRad)) / rect.height;
     this.raycaster.params.Points.threshold = Math.max(6, worldPerPixel * pixelTolerance);
 
-    // Update the picking ray with the camera and mouse position
     this.raycaster.setFromCamera(this.mouse, camera);
-
-    // Calculate objects intersecting the picking ray
     const intersects = this.raycaster.intersectObject(this.stars);
     if (!intersects.length) return null;
 
-    // Prefer the star closest in screen/angular space to the cursor ray (not merely nearest to camera)
     let bestHit = intersects[0];
     let bestScore = bestHit.distanceToRay / Math.max(bestHit.distance, 1);
     for (let i = 1; i < intersects.length; i++) {
@@ -838,143 +1070,95 @@ export class Galaxy {
     }
 
     const index = bestHit.index;
-    const starType = this.starData.starTypes[index];
+    const starType = Math.round(this.starData.starTypes[index] || 0) % starTypes.color.length;
     const position = new THREE.Vector3(
       this.starData.positions[index * 3],
       this.starData.positions[index * 3 + 1],
       this.starData.positions[index * 3 + 2]
-    );
+    ).applyMatrix4(this.stars.matrixWorld);
 
-    return { index, type: starType, position };
+    return {
+      index,
+      type: starType,
+      position,
+      temperature: starTypes.temperature[starType],
+      mass: starTypes.mass[starType],
+      luminosity: starTypes.luminosity[starType],
+      color: starTypes.color[starType],
+    };
   }
 
   handleMouseMove(event, camera, domElement) {
     if (!this.stars || !this.starData) return null;
 
     const star = this.pickStar(event, camera, domElement, 12);
-
     if (star) {
-      // Highlight exactly the hovered star (by id, not by type)
       if (this.hoveredStarIndex !== star.index) {
         this.hoveredStarIndex = star.index;
         this.stars.material.uniforms.hoveredStarIndex.value = star.index;
       }
-      if (domElement) {
-        domElement.style.cursor = "pointer";
-      }
-      if (this.onStarHover) {
-        this.onStarHover(star);
-      }
+      if (domElement) domElement.style.cursor = "pointer";
+      if (this.onStarHover) this.onStarHover(star);
       return star;
-    } else {
-      if (this.hoveredStarIndex !== -1) {
-        this.hoveredStarIndex = -1;
-        this.stars.material.uniforms.hoveredStarIndex.value = -1;
-      }
-      if (domElement) {
-        domElement.style.cursor = "default";
-      }
-      return null;
     }
+
+    if (this.hoveredStarIndex !== -1) {
+      this.hoveredStarIndex = -1;
+      this.stars.material.uniforms.hoveredStarIndex.value = -1;
+    }
+    if (domElement) domElement.style.cursor = "default";
+    if (this.onStarHover) this.onStarHover(null);
+    return null;
   }
 
   handleClick(event, camera, domElement) {
     if (!this.stars || !this.starData) return null;
 
     const star = this.pickStar(event, camera, domElement, 16);
-
     if (star) {
-      // Update selected star (by id, so only that star is highlighted)
       this.selectedStarIndex = star.index;
       this.stars.material.uniforms.selectedStarIndex.value = star.index;
-
-      if (this.onStarHover) {
-        this.onStarHover(star);
-      }
-
-      if (this.onStarClick) {
-        this.onStarClick(star);
-      }
+      if (this.onStarHover) this.onStarHover(star);
+      if (this.onStarClick) this.onStarClick(star);
       return star;
-    } else {
-      // Clear selection if clicking empty space
-      this.clearSelection();
-      return null;
     }
+
+    this.clearSelection();
+    return null;
   }
 
   clearSelection() {
     this.selectedStarIndex = -1;
-    this.stars.material.uniforms.selectedStarIndex.value = -1;
+    if (this.stars?.material?.uniforms?.selectedStarIndex) {
+      this.stars.material.uniforms.selectedStarIndex.value = -1;
+    }
     if (this.onStarHover) {
       this.onStarHover(null);
     }
   }
 
-  update(delta) {
-    this.time += delta;
-  }
-
   toThreeObject() {
-    // Create a group to hold all galaxy components
-    const group = new THREE.Group();
-
-    // Add stars if they exist
-    if (this.stars && this.stars instanceof THREE.Object3D) {
-      group.add(this.stars);
-    }
-
-    // Add nebula clouds if they exist
-    if (this.nebulaClouds && this.nebulaClouds instanceof THREE.Object3D) {
-      group.add(this.nebulaClouds);
-    }
-
-    // Add secondary nebula clouds if they exist
-    if (
-      this.secondaryNebulaClouds &&
-      this.secondaryNebulaClouds instanceof THREE.Object3D
-    ) {
-      group.add(this.secondaryNebulaClouds);
-    }
-
-    return group;
+    return this.sceneGroup;
   }
 
   cleanup() {
-    if (this.stars) {
-      if (this.stars.geometry) {
-        this.stars.geometry.dispose();
-        this.stars.geometry = null;
+    for (let i = 0; i < this.disposables.length; i++) {
+      const res = this.disposables[i];
+      if (res && typeof res.dispose === "function") {
+        res.dispose();
       }
-      if (this.stars.material) {
-        this.stars.material.dispose();
-        this.stars.material = null;
-      }
-      this.stars = null;
     }
-
-    if (this.nebulaClouds) {
-      if (this.nebulaClouds.geometry) {
-        this.nebulaClouds.geometry.dispose();
-        this.nebulaClouds.geometry = null;
-      }
-      if (this.nebulaClouds.material) {
-        this.nebulaClouds.material.dispose();
-        this.nebulaClouds.material = null;
-      }
-      this.nebulaClouds = null;
-    }
-
-    if (this.secondaryNebulaClouds) {
-      if (this.secondaryNebulaClouds.geometry) {
-        this.secondaryNebulaClouds.geometry.dispose();
-        this.secondaryNebulaClouds.geometry = null;
-      }
-      if (this.secondaryNebulaClouds.material) {
-        this.secondaryNebulaClouds.material.dispose();
-        this.secondaryNebulaClouds.material = null;
-      }
-      this.secondaryNebulaClouds = null;
-    }
+    this.disposables = [];
+    this.rootGroup.clear();
+    this.backdropGroup.clear();
+    this.stars = null;
+    this.nebulaClouds = null;
+    this.dustLanes = null;
+    this.bulgeMesh = null;
+    this.blackHoleGroup = null;
+    this.accretionDiskMat = null;
+    this.jetMaterials = [];
+    this.deepField = null;
+    this.starData = null;
   }
 }

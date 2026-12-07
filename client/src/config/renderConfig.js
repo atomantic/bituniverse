@@ -78,40 +78,41 @@ export const ARM_Y_DIST = 2400; // Kept smaller for elliptical shape
 export const ARM_X_MEAN = 2400; // Increased to match ARM_X_DIST
 export const ARM_Y_MEAN = 2400; // Kept smaller for elliptical shape
 
-// Camera settings
+// Camera settings — Y-up cinematic 3D oblique hero framing with breathing room for halo clusters
 export const CAMERA = {
-  position: [10400, 14000, 9500],
-  near: 0.1,
-  far: 2000000,
-  up: [0, 0, 1],
+  position: [0, 8200, 17800],
+  fov: 48,
+  near: 1,
+  far: 450000,
+  up: [0, 1, 0],
 };
 
-// Orbit controls settings
+// Orbit controls settings — fly from cosmic overview right into the Supermassive Black Hole core
 export const ORBIT_CONTROLS = {
-  minDistance: 200,
-  maxDistance: 20000,
+  minDistance: 95,
+  maxDistance: 44000,
   maxPolarAngle: Math.PI,
-  dampingFactor: 0.1,
+  dampingFactor: 0.08,
   screenSpacePanning: false,
   enableDamping: true,
-  rotateSpeed: 0.5,
-  zoomSpeed: 0.5,
-  panSpeed: 0.5,
+  rotateSpeed: 0.55,
+  zoomSpeed: 0.85,
+  panSpeed: 0.55,
   enableZoom: true,
   enableRotate: true,
   enablePan: true,
   target: [0, 0, 0],
   minZoom: 0.1,
   maxZoom: 10,
-  minPan: [-10000, -10000, -10000],
-  maxPan: [10000, 10000, 10000],
+  minPan: [-12000, -12000, -12000],
+  maxPan: [12000, 12000, 12000],
 };
 
-// Fog settings
+// Fog settings (distant subtle cosmic depth falloff)
 export const FOG = {
-  color: "#000",
-  near: 4000, // Adjusted for larger galaxy
-  far: 16000, // Increased for larger galaxy
+  color: "#010208",
+  near: 45000,
+  far: 240000,
 };
 
 // Haze effect parameters
@@ -125,10 +126,10 @@ export const BASE_LAYER = 0;
 export const BLOOM_LAYER = 1;
 export const OVERLAY_LAYER = 2;
 
-// Bloom effect parameters (balanced for HDR UnrealBloomPass: luminous glow while keeping stars crisp)
+// Bloom effect parameters (balanced for HDR UnrealBloomPass: luminous glow while keeping stars & dust crisp)
 export const BLOOM_PARAMS = {
-  exposure: 0.8,
-  bloomStrength: 0.44,
+  exposure: 0.85,
+  bloomStrength: 0.42,
   bloomThreshold: 0.68,
-  bloomRadius: 0.54,
+  bloomRadius: 0.52,
 };

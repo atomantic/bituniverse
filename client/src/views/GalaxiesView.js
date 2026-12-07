@@ -1,86 +1,70 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import { useThree, useFrame } from "@react-three/fiber";
 import { Galaxy } from "../components/3d/Galaxy";
-import * as THREE from "three";
 import { CAMERA } from "../config/renderConfig";
 import { TOTAL_KEYS, KEYS_PER_GALAXY } from "../utils/constants";
 import { useParams, useNavigate } from "../utils/router";
 
-// Helper function to wrap galaxy index
+// Helper function to wrap galaxy index across the 1 trillion galaxies
 function wrapGalaxyIndex(index) {
   const totalGalaxies = Number(TOTAL_KEYS / KEYS_PER_GALAXY);
   return ((index % totalGalaxies) + totalGalaxies) % totalGalaxies;
 }
 
-function GalaxyWrapper({ galaxyIndex = 0, onStarHover }) {
-  const galaxyRef = useRef(null);
+function GalaxyWrapper({ galaxyIndex = 0, onStarHover, onGalaxyConfig }) {
   const galaxyInstanceRef = useRef(null);
   const { camera, gl, events } = useThree();
   const navigate = useNavigate();
-  const [isInteracting, setIsInteracting] = useState(false);
-  const [isReady, setIsReady] = useState(false);
-  const [isCleaningUp, setIsCleaningUp] = useState(false);
-  const previousIndexRef = useRef(galaxyIndex);
-  const isInitialMount = useRef(true);
+  const [galaxyObject, setGalaxyObject] = useState(null);
+  const previousIndexRef = useRef(null);
 
-  const createGalaxy = useCallback(() => {
-    galaxyInstanceRef.current = new Galaxy(galaxyIndex);
+  const buildGalaxy = useCallback(
+    (idx) => {
+      if (galaxyInstanceRef.current) {
+        galaxyInstanceRef.current.cleanup();
+        galaxyInstanceRef.current = null;
+      }
 
-    if (camera) {
-      camera.position.set(...CAMERA.position);
-      camera.updateProjectionMatrix();
-      setIsReady(true);
-    }
-  }, [galaxyIndex, camera, gl]);
+      const instance = new Galaxy(idx);
+      galaxyInstanceRef.current = instance;
+      onGalaxyConfig?.(instance.config);
 
-  // Initial mount effect
+      if (camera) {
+        camera.up.set(...CAMERA.up);
+        camera.position.set(...CAMERA.position);
+        if (CAMERA.fov) camera.fov = CAMERA.fov;
+        camera.lookAt(0, 0, 0);
+        camera.updateProjectionMatrix();
+        instance.update(0, camera);
+      }
+
+      setGalaxyObject(instance.toThreeObject());
+    },
+    [camera, onGalaxyConfig]
+  );
+
+  // Build on mount and whenever galaxyIndex changes
   useEffect(() => {
-    if (isInitialMount.current) {
-      createGalaxy();
-      isInitialMount.current = false;
-    }
-  }, [createGalaxy]);
-
-  // Handle galaxy index changes
-  useEffect(() => {
-    if (galaxyIndex === previousIndexRef.current) return;
-
+    if (previousIndexRef.current === galaxyIndex) return;
     previousIndexRef.current = galaxyIndex;
+    buildGalaxy(galaxyIndex);
+  }, [galaxyIndex, buildGalaxy]);
 
-    // Only trigger cleanup if we have an existing galaxy
-    if (galaxyInstanceRef.current) {
-      setIsReady(false);
-      setIsCleaningUp(true);
-    } else {
-      // If no existing galaxy, just create a new one
-      setIsReady(false);
-      createGalaxy();
-    }
-  }, [galaxyIndex, createGalaxy]);
-
-  // Cleanup previous galaxy
+  // Clean up GPU buffers on unmount
   useEffect(() => {
-    if (!isCleaningUp) return;
+    return () => {
+      if (galaxyInstanceRef.current) {
+        galaxyInstanceRef.current.cleanup();
+        galaxyInstanceRef.current = null;
+      }
+      previousIndexRef.current = null;
+    };
+  }, []);
 
-    if (galaxyInstanceRef.current) {
-      galaxyInstanceRef.current.cleanup();
-      galaxyInstanceRef.current = null;
-    }
-    setIsCleaningUp(false);
-    createGalaxy();
-  }, [isCleaningUp, createGalaxy, galaxyIndex]);
-
-  // Handle camera updates
+  // Handle mouse move and click events on R3F's connected container
+  // (OrbitControls captures pointers on events.connected, so click fires there rather than on <canvas>)
   useEffect(() => {
-    if (galaxyInstanceRef.current && isReady && !isCleaningUp) {
-      galaxyInstanceRef.current.updateScale(camera);
-    }
-  }, [camera, isReady, isCleaningUp]);
-
-  // Handle mouse move and click events on R3F's connected container (OrbitControls
-  // captures pointers on events.connected, so click fires there rather than on <canvas>)
-  useEffect(() => {
-    if (!galaxyInstanceRef.current || !isReady || isCleaningUp) return;
+    if (!galaxyInstanceRef.current || !galaxyObject) return;
 
     const canvas = gl.domElement;
     const targetEl = events?.connected || canvas;
@@ -101,14 +85,13 @@ function GalaxyWrapper({ galaxyIndex = 0, onStarHover }) {
     const handleMouseMove = (event) => {
       if (isPointerDown || !galaxyInstanceRef.current) return;
       const now = performance.now();
-      if (now - lastMoveTime < 48) return;
+      if (now - lastMoveTime < 55) return;
       lastMoveTime = now;
       galaxyInstanceRef.current.handleMouseMove(event, camera, canvas);
     };
 
     const handleClick = (event) => {
       if (!galaxyInstanceRef.current) return;
-      // Ignore drags from OrbitControls so orbiting never accidentally opens a star
       if (pointerDownPos) {
         const dist = Math.hypot(
           event.clientX - pointerDownPos.x,
@@ -130,11 +113,11 @@ function GalaxyWrapper({ galaxyIndex = 0, onStarHover }) {
       targetEl.removeEventListener("click", handleClick);
       canvas.style.cursor = "default";
     };
-  }, [camera, isReady, isCleaningUp, gl, events]);
+  }, [camera, galaxyObject, gl, events]);
 
-  // Set up hover and click callbacks
+  // Wire up star hover and star click navigation callbacks
   useEffect(() => {
-    if (!galaxyInstanceRef.current || !isReady || isCleaningUp) return;
+    if (!galaxyInstanceRef.current || !galaxyObject) return;
 
     galaxyInstanceRef.current.onStarHover = onStarHover;
     galaxyInstanceRef.current.onStarClick = (star) => {
@@ -149,65 +132,35 @@ function GalaxyWrapper({ galaxyIndex = 0, onStarHover }) {
         galaxyInstanceRef.current.onStarClick = null;
       }
     };
-  }, [isReady, isCleaningUp, onStarHover, galaxyIndex, navigate]);
+  }, [galaxyObject, onStarHover, galaxyIndex, navigate]);
 
+  // Live 60fps animation: gentle galactic rotation, swirling accretion disk, star twinkle & raymarched bulge
   useFrame((state, delta) => {
-    if (
-      galaxyInstanceRef.current &&
-      isInteracting &&
-      isReady &&
-      !isCleaningUp
-    ) {
-      galaxyInstanceRef.current.update(delta);
+    if (galaxyInstanceRef.current) {
+      galaxyInstanceRef.current.update(delta, state.camera);
     }
   });
 
-  if (!galaxyInstanceRef.current || !isReady || isCleaningUp) {
-    return null;
-  }
-
-  const galaxyObject = galaxyInstanceRef.current.toThreeObject();
-  if (!galaxyObject) {
-    console.warn("Failed to create galaxy object");
-    return null;
-  }
-
-  return (
-    <group ref={galaxyRef}>
-      {galaxyObject.children.map((child, index) => {
-        if (child instanceof THREE.Points) {
-          return (
-            <points
-              key={index}
-              geometry={child.geometry}
-              material={child.material}
-            />
-          );
-        }
-        return null;
-      })}
-    </group>
-  );
+  if (!galaxyObject) return null;
+  return <primitive object={galaxyObject} />;
 }
 
 export default function GalaxiesView({
   galaxyIndex: propGalaxyIndex,
   onStarHover,
+  onGalaxyConfig,
 }) {
-  // Get galaxy index from URL params
   const { galaxyId } = useParams();
-
-  // Use URL param if available, otherwise use prop
   const galaxyIndex = galaxyId !== undefined ? galaxyId : propGalaxyIndex;
-
-  // Ensure galaxyIndex is a number
   const numericIndex = Number(galaxyIndex);
-
-  // Wrap the galaxy index only once at the top level
   const wrappedIndex = wrapGalaxyIndex(numericIndex);
-
-  // Ensure we have a valid initial index
   const initialIndex = isNaN(numericIndex) ? 0 : wrappedIndex;
 
-  return <GalaxyWrapper galaxyIndex={initialIndex} onStarHover={onStarHover} />;
+  return (
+    <GalaxyWrapper
+      galaxyIndex={initialIndex}
+      onStarHover={onStarHover}
+      onGalaxyConfig={onGalaxyConfig}
+    />
+  );
 }
