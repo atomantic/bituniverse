@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useCallback, useState } from "react";
 import { Box, Typography } from "./ui/Primitives";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "../utils/router";
 import { TOTAL_KEYS, KEYS_PER_GALAXY } from "../utils/constants";
 import {
   VISIBLE_REGIONS,

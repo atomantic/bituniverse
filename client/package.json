@@ -6,7 +6,6 @@
     "@react-three/fiber": "^8.15.16",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "react-router-dom": "^7.18.7",
     "three": "^0.175.0"
   },
   "scripts": {

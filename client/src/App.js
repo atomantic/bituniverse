@@ -8,7 +8,7 @@ import {
   Route,
   Navigate,
   useParams,
-} from "react-router-dom";
+} from "./utils/router";
 
 // Deep zoom path built incrementally
 const P = "/galaxy/:galaxyId/star/:starId/planet/:planetId";

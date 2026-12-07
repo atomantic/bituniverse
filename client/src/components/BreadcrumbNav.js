@@ -1,6 +1,6 @@
 import React from "react";
 import { Box, Typography, ArrowBackIcon } from "./ui/Primitives";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "../utils/router";
 
 export default function BreadcrumbNav({ items }) {
   const navigate = useNavigate();

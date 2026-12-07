@@ -1,6 +1,6 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { StaticRouter } from "react-router-dom";
+import { StaticRouter } from "../utils/router";
 import BreadcrumbNav from "./BreadcrumbNav";
 
 describe("BreadcrumbNav", () => {

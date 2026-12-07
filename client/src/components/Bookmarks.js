@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { Box, Typography } from "./ui/Primitives";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "../utils/router";
 
 const STORAGE_KEY = "bituniverse_bookmarks";
 

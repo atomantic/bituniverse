@@ -45,7 +45,7 @@ import ScaleComparison from "./components/ScaleComparison";
 import ControlsOverlay from "./components/ControlsOverlay";
 import ZoomDepthGauge from "./components/ZoomDepthGauge";
 import BreadcrumbNav from "./components/BreadcrumbNav";
-import { useParams, useNavigate, useLocation } from "react-router-dom";
+import { useParams, useNavigate, useLocation } from "./utils/router";
 import { getGalaxyPosition, getGalaxyProperties } from "./utils/helpers";
 import { KEYS_PER_GALAXY, TOTAL_KEYS } from "./utils/constants";
 import {
