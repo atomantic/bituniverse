@@ -46,23 +46,6 @@ export function cubicBezier(p0, p1, p2, t) {
   );
 }
 
-export function generateKeyPair(keyValue) {
-  try {
-    const privateKey = keyValue.toString(16).padStart(64, "0");
-    const publicKey = "placeholder_public_key";
-    const address = "bc1...";
-    return {
-      privateKey,
-      publicKey,
-      address,
-      keyValue: keyValue.toString(),
-    };
-  } catch (error) {
-    console.error("Error generating key pair:", error);
-    return null;
-  }
-}
-
 export function getGalaxyPosition(index, previousPosition = [0, 0, 0]) {
   const galaxyString = `galaxy_${index}`;
   const hash = hashString(galaxyString);

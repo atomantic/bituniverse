@@ -1,0 +1,363 @@
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import * as THREE from "three";
+import { vi } from "vitest";
+
+const r3fState = {
+  camera: null,
+  gl: null,
+  scene: null,
+  size: { width: 800, height: 600 },
+  events: { connected: null },
+  invalidate: vi.fn(),
+  frameCallbacks: [],
+};
+
+vi.mock("@react-three/fiber", () => ({
+  useThree: (selector) => (selector ? selector(r3fState) : r3fState),
+  useFrame: (cb, priority = 0) => {
+    r3fState.frameCallbacks.push({ cb, priority });
+  },
+}));
+
+const mockRoots = [];
+vi.mock("react-dom/client", () => ({
+  createRoot: (container) => {
+    const root = {
+      container,
+      rendered: null,
+      unmounted: false,
+      render(node) {
+        this.rendered = node;
+      },
+      unmount() {
+        this.unmounted = true;
+      },
+    };
+    mockRoots.push(root);
+    return root;
+  },
+}));
+
+import {
+  buildStarfieldData,
+  StarfieldMaterial,
+  calculateScreenPosition,
+  isObjectBehindCamera,
+  calculateObjectZIndex,
+  updateHtmlOverlay,
+  OrbitControls,
+  Stars,
+  Html,
+} from "./ScenePrimitives";
+import { OrbitControls as ThreeOrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+
+function createFakeDomElement() {
+  const listeners = new Map();
+  const children = [];
+  const docListeners = new Map();
+  const doc = {
+    addEventListener(type, fn) {
+      if (!docListeners.has(type)) docListeners.set(type, new Set());
+      docListeners.get(type).add(fn);
+    },
+    removeEventListener(type, fn) {
+      docListeners.get(type)?.delete(fn);
+    },
+    _listeners: docListeners,
+  };
+  const makeNode = (tag = "div") => ({
+    tagName: tag.toUpperCase(),
+    style: { cssText: "", touchAction: "" },
+    className: "",
+    children,
+    parentNode: null,
+    appendChild(child) {
+      child.parentNode = this;
+      this.children.push(child);
+      return child;
+    },
+    removeChild(child) {
+      const idx = this.children.indexOf(child);
+      if (idx >= 0) this.children.splice(idx, 1);
+      child.parentNode = null;
+      return child;
+    },
+    getRootNode() {
+      return doc;
+    },
+    addEventListener(type, fn) {
+      if (!listeners.has(type)) listeners.set(type, new Set());
+      listeners.get(type).add(fn);
+    },
+    removeEventListener(type, fn) {
+      listeners.get(type)?.delete(fn);
+    },
+    _listeners: listeners,
+    _doc: doc,
+  });
+  return makeNode("canvas");
+}
+
+function makeCamera(pos = [0, 0, 10], lookAt = [0, 0, 0]) {
+  const cam = new THREE.PerspectiveCamera(75, 800 / 600, 0.1, 1000);
+  cam.position.set(pos[0], pos[1], pos[2]);
+  cam.lookAt(lookAt[0], lookAt[1], lookAt[2]);
+  cam.updateMatrixWorld(true);
+  cam.updateProjectionMatrix();
+  return cam;
+}
+
+describe("ScenePrimitives parity tests", () => {
+  beforeEach(() => {
+    r3fState.camera = makeCamera();
+    const parent = createFakeDomElement();
+    const canvas = createFakeDomElement();
+    parent.appendChild(canvas);
+    r3fState.gl = { domElement: canvas };
+    r3fState.scene = new THREE.Scene();
+    r3fState.size = { width: 800, height: 600 };
+    r3fState.events = { connected: null };
+    r3fState.invalidate = vi.fn();
+    r3fState.frameCallbacks = [];
+    mockRoots.length = 0;
+  });
+
+  describe("buildStarfieldData & StarfieldMaterial", () => {
+    it("generates positions, HSL colors, and sizes matching drei Stars geometry", () => {
+      const data = buildStarfieldData({
+        radius: 100,
+        depth: 50,
+        count: 200,
+        factor: 4,
+        saturation: 1,
+      });
+
+      expect(data.positions).toBeInstanceOf(Float32Array);
+      expect(data.colors).toBeInstanceOf(Float32Array);
+      expect(data.sizes).toBeInstanceOf(Float32Array);
+      expect(data.positions.length).toBe(200 * 3);
+      expect(data.colors.length).toBe(200 * 3);
+      expect(data.sizes.length).toBe(200);
+
+      for (let i = 0; i < 200; i++) {
+        const x = data.positions[i * 3];
+        const y = data.positions[i * 3 + 1];
+        const z = data.positions[i * 3 + 2];
+        const dist = Math.hypot(x, y, z);
+        expect(dist).toBeGreaterThanOrEqual(100 - 1e-3);
+        expect(dist).toBeLessThanOrEqual(150 + 1e-3);
+        expect(data.sizes[i]).toBeGreaterThanOrEqual(2);
+        expect(data.sizes[i]).toBeLessThanOrEqual(4);
+      }
+
+      const expectedFirst = new THREE.Color().setHSL(0, 1, 0.9);
+      expect(data.colors[0]).toBeCloseTo(expectedFirst.r, 5);
+      expect(data.colors[1]).toBeCloseTo(expectedFirst.g, 5);
+      expect(data.colors[2]).toBeCloseTo(expectedFirst.b, 5);
+    });
+
+    it("handles count=0 cleanly", () => {
+      const data = buildStarfieldData({ radius: 100, depth: 50, count: 0, factor: 4, saturation: 0 });
+      expect(data.positions.length).toBe(0);
+      expect(data.colors.length).toBe(0);
+      expect(data.sizes.length).toBe(0);
+    });
+
+    it("configures StarfieldMaterial uniforms, blending, and modern colorspace chunk", () => {
+      const mat = new StarfieldMaterial(true);
+      expect(mat).toBeInstanceOf(THREE.ShaderMaterial);
+      expect(mat.uniforms.time.value).toBe(0);
+      expect(mat.uniforms.fade.value).toBe(1);
+      expect(mat.blending).toBe(THREE.AdditiveBlending);
+      expect(mat.depthWrite).toBe(false);
+      expect(mat.transparent).toBe(true);
+      expect(mat.vertexColors).toBe(true);
+      expect(mat.fragmentShader).toContain("#include <tonemapping_fragment>");
+      expect(mat.fragmentShader).toContain("#include <colorspace_fragment>");
+
+      const noFade = new StarfieldMaterial(false);
+      expect(noFade.uniforms.fade.value).toBe(0);
+      mat.dispose();
+      noFade.dispose();
+    });
+  });
+
+  describe("Html projection helpers", () => {
+    it("projects origin to viewport center and offsets symmetrically", () => {
+      const camera = makeCamera([0, 0, 10], [0, 0, 0]);
+      const size = { width: 800, height: 600 };
+
+      const centerGroup = new THREE.Group();
+      centerGroup.updateMatrixWorld(true);
+      const [cx, cy] = calculateScreenPosition(centerGroup, camera, size);
+      expect(cx).toBeCloseTo(400, 3);
+      expect(cy).toBeCloseTo(300, 3);
+
+      const parent = new THREE.Group();
+      parent.position.set(2, 1, 0);
+      const child = new THREE.Group();
+      child.position.set(1, 0.5, 0);
+      parent.add(child);
+      parent.updateMatrixWorld(true);
+
+      const [px, py] = calculateScreenPosition(child, camera, size);
+      expect(px).toBeGreaterThan(400);
+      expect(py).toBeLessThan(300);
+    });
+
+    it("detects whether an object is behind the camera", () => {
+      const camera = makeCamera([0, 0, 10], [0, 0, 0]);
+
+      const inFront = new THREE.Group();
+      inFront.position.set(0, 0, 0);
+      inFront.updateMatrixWorld(true);
+      expect(isObjectBehindCamera(inFront, camera)).toBe(false);
+
+      const behind = new THREE.Group();
+      behind.position.set(0, 0, 20);
+      behind.updateMatrixWorld(true);
+      expect(isObjectBehindCamera(behind, camera)).toBe(true);
+    });
+
+    it("assigns higher zIndex to closer objects within zIndexRange", () => {
+      const camera = makeCamera([0, 0, 10], [0, 0, 0]);
+      const nearObj = new THREE.Group();
+      nearObj.position.set(0, 0, 5);
+      nearObj.updateMatrixWorld(true);
+
+      const farObj = new THREE.Group();
+      farObj.position.set(0, 0, -50);
+      farObj.updateMatrixWorld(true);
+
+      const range = [16777271, 0];
+      const zNear = calculateObjectZIndex(nearObj, camera, range);
+      const zFar = calculateObjectZIndex(farObj, camera, range);
+
+      expect(zNear).toBeGreaterThan(zFar);
+      expect(zNear).toBeLessThanOrEqual(range[0]);
+      expect(zFar).toBeGreaterThanOrEqual(range[1]);
+    });
+
+    it("returns undefined zIndex for non-camera objects", () => {
+      const obj = new THREE.Group();
+      expect(calculateObjectZIndex(obj, new THREE.Object3D(), [100, 0])).toBeUndefined();
+    });
+
+    it("updates DOM transform, zIndex, display, and skips sub-epsilon updates via updateHtmlOverlay", () => {
+      const camera = makeCamera([0, 0, 10], [0, 0, 0]);
+      const size = { width: 800, height: 600 };
+      const group = new THREE.Group();
+      group.position.set(0, 0, 0);
+      const el = createFakeDomElement();
+      const tracking = { initialized: false, visible: true, zoom: 0, position: [0, 0] };
+
+      // First update paints transform, display, and zIndex
+      expect(updateHtmlOverlay(el, group, camera, size, tracking)).toBe(true);
+      expect(el.style.display).toBe("block");
+      expect(el.style.transform).toBe("translate3d(400px,300px,0)");
+      expect(Number(el.style.zIndex)).toBeGreaterThan(0);
+
+      // Unchanged frame is skipped (sub-epsilon)
+      expect(updateHtmlOverlay(el, group, camera, size, tracking)).toBe(false);
+
+      // Moving behind the camera hides the tooltip
+      group.position.set(0, 0, 20);
+      expect(updateHtmlOverlay(el, group, camera, size, tracking)).toBe(true);
+      expect(el.style.display).toBe("none");
+
+      // Moving back in front re-shows the tooltip
+      group.position.set(1, 0, 0);
+      expect(updateHtmlOverlay(el, group, camera, size, tracking)).toBe(true);
+      expect(el.style.display).toBe("block");
+      expect(el.style.transform).not.toBe("translate3d(400px,300px,0)");
+
+      // Camera zoom change triggers update even at same position
+      camera.zoom = 1.5;
+      camera.updateProjectionMatrix();
+      expect(updateHtmlOverlay(el, group, camera, size, tracking)).toBe(true);
+    });
+  });
+
+  describe("OrbitControls component", () => {
+    it("registers a priority -1 frame loop and renders a primitive wrapping Three OrbitControls", () => {
+      // react-dom/server warns on R3F camelCase props placed on <primitive>
+      const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const html = renderToStaticMarkup(
+          <OrbitControls minDistance={5} maxDistance={40} dampingFactor={0.07} />
+        );
+        expect(html).toContain("<primitive");
+        expect(r3fState.frameCallbacks.length).toBe(1);
+        expect(r3fState.frameCallbacks[0].priority).toBe(-1);
+        // Frame callback runs safely when invoked
+        expect(() => r3fState.frameCallbacks[0].cb()).not.toThrow();
+      } finally {
+        errSpy.mockRestore();
+      }
+    });
+
+    it("connects and disconnects Three OrbitControls cleanly on a DOM element", () => {
+      const dom = createFakeDomElement();
+      const ctrl = new ThreeOrbitControls(r3fState.camera);
+      ctrl.connect(dom);
+      expect(dom.style.touchAction).toBe("none");
+      expect(dom._listeners.get("pointerdown")?.size).toBe(1);
+      expect(dom._listeners.get("wheel")?.size).toBe(1);
+
+      ctrl.dispose();
+      expect(dom.style.touchAction).toBe("auto");
+      expect(dom._listeners.get("pointerdown")?.size).toBe(0);
+      expect(dom._listeners.get("wheel")?.size).toBe(0);
+    });
+  });
+
+  describe("Stars component", () => {
+    it("renders a points primitive and advances shader time uniform on frame ticks", () => {
+      let createdMaterial = null;
+      const origSetValues = THREE.ShaderMaterial.prototype.setValues;
+      const spy = vi
+        .spyOn(THREE.ShaderMaterial.prototype, "setValues")
+        .mockImplementation(function (values) {
+          if (this instanceof StarfieldMaterial) {
+            createdMaterial = this;
+          }
+          return origSetValues.call(this, values);
+        });
+      try {
+        const html = renderToStaticMarkup(
+          <Stars radius={420} depth={50} count={100} factor={3} saturation={1} fade speed={0.5} />
+        );
+        expect(html).toContain("<points");
+        expect(createdMaterial).toBeInstanceOf(StarfieldMaterial);
+        expect(createdMaterial.uniforms.time.value).toBe(0);
+        expect(r3fState.frameCallbacks.length).toBe(1);
+
+        r3fState.frameCallbacks[0].cb({ clock: { elapsedTime: 10 } });
+        expect(createdMaterial.uniforms.time.value).toBeCloseTo(5, 5);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+  });
+
+  describe("Html component", () => {
+    it("renders an R3F anchor group and registers a projection frame loop", () => {
+      const origDoc = globalThis.document;
+      globalThis.document = {
+        createElement: () => createFakeDomElement(),
+      };
+      try {
+        const html = renderToStaticMarkup(
+          <Html position={[0, 2.35, 0]} center style={{ pointerEvents: "none" }}>
+            <div>Tooltip</div>
+          </Html>
+        );
+        expect(html).toContain("<group");
+        expect(r3fState.frameCallbacks.length).toBe(1);
+      } finally {
+        globalThis.document = origDoc;
+      }
+    });
+  });
+});

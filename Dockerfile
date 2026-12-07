@@ -12,13 +12,10 @@ WORKDIR /app
 
 # Copy server files
 COPY server/ ./server/
-COPY package*.json ./
+COPY package.json ./
 
 # Copy built client files
 COPY --from=client-builder /app/build ./client/build
-
-# Install production dependencies
-RUN npm ci --omit=dev
 
 # Set ownership of the app directory to UID 1000
 RUN chown -R 1000:1000 /app
