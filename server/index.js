@@ -187,6 +187,13 @@ export function createAppServer({ buildDir = DEFAULT_BUILD_DIR, allowedOrigins }
         return;
       }
 
+      const relPath = path.relative(resolvedBuildDir, resolvedPath);
+      if (relPath && relPath.split(path.sep).some((segment) => segment.startsWith("."))) {
+        res.writeHead(403);
+        res.end("Forbidden");
+        return;
+      }
+
       const target = await resolveStaticFile(resolvedBuildDir, resolvedPath);
       if (!target) {
         res.writeHead(404);

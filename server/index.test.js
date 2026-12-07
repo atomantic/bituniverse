@@ -92,6 +92,11 @@ describe("createAppServer", () => {
       "binary-payload"
     );
 
+    // Dotfiles inside buildDir that must not be served
+    await fs.promises.writeFile(path.join(buildDir, ".env"), "SECRET_KEY=topsecret");
+    await fs.promises.mkdir(path.join(buildDir, ".git"), { recursive: true });
+    await fs.promises.writeFile(path.join(buildDir, ".git", "config"), "[core]\n\trepositoryformatversion = 0");
+
     server = createAppServer({
       buildDir,
       allowedOrigins: "https://allowed.example, https://other.example",
@@ -204,6 +209,15 @@ describe("createAppServer", () => {
       const res = await sendRequest(port, { path: badPath });
       assert.equal(res.status, 403, `expected 403 for ${badPath}`);
       assert.doesNotMatch(res.body, /must-not-be-served/);
+      assert.equal(res.headers["x-content-type-options"], "nosniff");
+    }
+  });
+
+  it("rejects dotfiles and dot-directories inside buildDir", async () => {
+    for (const dotPath of ["/.env", "/%2eenv", "/.git/config"]) {
+      const res = await sendRequest(port, { path: dotPath });
+      assert.equal(res.status, 403, `expected 403 for ${dotPath}`);
+      assert.doesNotMatch(res.body, /SECRET_KEY|repositoryformatversion/);
       assert.equal(res.headers["x-content-type-options"], "nosniff");
     }
   });
