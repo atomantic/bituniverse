@@ -3,7 +3,7 @@
   <h1>BitUniverse</h1>
   <p><strong>An interactive 3D journey through all 2<sup>256</sup> possible Bitcoin private keys — from galaxies down to individual Planck-scale keys.</strong></p>
   <p>
-    <strong><a href="https://atomantic.github.io/bituniverse/">Launch Live Demo →</a></strong> ·
+    <strong><a href="https://adameivy.com/bituniverse/">Launch Live Demo →</a></strong> ·
     <a href="#the-12-scale-layers">12 Scale Layers</a> ·
     <a href="#features">Features</a> ·
     <a href="#quick-start">Quick Start</a> ·
