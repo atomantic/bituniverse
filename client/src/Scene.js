@@ -53,6 +53,7 @@ import {
   ORBIT_CONTROLS,
   FOG,
   DEBUG_LOGGING,
+  NUM_STARS,
 } from "./config/renderConfig";
 import {
   createKeyboardListener,
@@ -66,7 +67,6 @@ import {
   DEEP_ZOOM_LEVELS,
   HIERARCHY_BY_VIEW,
   PLANETS_PER_STAR,
-  STARS_PER_GALAXY,
   TOTAL_GALAXIES,
   VISIBLE_REGIONS,
   VISIBLE_STRINGS,
@@ -201,7 +201,7 @@ function SceneContent({
           const next = wrapIndex(parseInt(planetId, 10) - 1, Number(PLANETS_PER_STAR));
           navigate(`/galaxy/${galaxyId}/star/${starId}/planet/${next}`, { replace: true });
         } else if (view === "solarSystem") {
-          const next = wrapIndex(parseInt(starId, 10) - 1, Number(STARS_PER_GALAXY));
+          const next = wrapIndex(parseInt(starId, 10) - 1, NUM_STARS);
           navigate(`/galaxy/${galaxyId}/star/${next}`, { replace: true });
         } else {
           const next = wrapIndex(baseKeyOffset - 1, TOTAL_GALAXIES);
@@ -222,7 +222,7 @@ function SceneContent({
           const next = wrapIndex(parseInt(planetId, 10) + 1, Number(PLANETS_PER_STAR));
           navigate(`/galaxy/${galaxyId}/star/${starId}/planet/${next}`, { replace: true });
         } else if (view === "solarSystem") {
-          const next = wrapIndex(parseInt(starId, 10) + 1, Number(STARS_PER_GALAXY));
+          const next = wrapIndex(parseInt(starId, 10) + 1, NUM_STARS);
           navigate(`/galaxy/${galaxyId}/star/${next}`, { replace: true });
         } else {
           const next = wrapIndex(baseKeyOffset + 1, TOTAL_GALAXIES);
