@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useThree, useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 
@@ -281,6 +281,8 @@ export function getPlanetBiomeTheme(planetTypeId) {
  * from an approach position to the target vantage on mount or key change,
  * immediately yielding as soon as the user drags or zooms OrbitControls.
  */
+export const RESET_CAMERA_EVENT = "bituniverse:reset-camera";
+
 export function CameraArrival({
   position = [0, 14, 22],
   startOffset = [0, 8, 16],
@@ -293,15 +295,30 @@ export function CameraArrival({
   const startPosRef = useRef(new THREE.Vector3());
   const endPosRef = useRef(new THREE.Vector3());
   const targetVecRef = useRef(new THREE.Vector3());
+  const [manualReset, setManualReset] = useState(0);
+  const isManualResetRef = useRef(false);
 
   useEffect(() => {
+    const handleReset = () => {
+      isManualResetRef.current = true;
+      setManualReset((c) => c + 1);
+    };
+    window.addEventListener(RESET_CAMERA_EVENT, handleReset);
+    return () => window.removeEventListener(RESET_CAMERA_EVENT, handleReset);
+  }, []);
+
+  useEffect(() => {
+    const fromCurrent = isManualResetRef.current;
+    isManualResetRef.current = false;
     camera.up.set(0, 1, 0);
     const end = new THREE.Vector3(position[0], position[1], position[2]);
-    const start = new THREE.Vector3(
-      position[0] + startOffset[0],
-      position[1] + startOffset[1],
-      position[2] + startOffset[2]
-    );
+    const start = fromCurrent
+      ? camera.position.clone()
+      : new THREE.Vector3(
+          position[0] + startOffset[0],
+          position[1] + startOffset[1],
+          position[2] + startOffset[2]
+        );
     const tgt = new THREE.Vector3(target[0], target[1], target[2]);
     startPosRef.current.copy(start);
     endPosRef.current.copy(end);
@@ -327,7 +344,7 @@ export function CameraArrival({
       controls?.removeEventListener("start", cancel);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [resetKey, camera]);
+  }, [resetKey, manualReset, camera]);
 
   useFrame((_, delta) => {
     if (!animRef.current.active) return;

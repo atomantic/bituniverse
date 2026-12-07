@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Typography } from "@mui/material";
+import { Typography } from "./ui/Primitives";
 import HudWidget, { SectionLabel } from "./HudWidget";
 
 // Educational content for each view level
@@ -198,15 +198,14 @@ export default function ScaleContextWidget({ view }) {
       )}
 
       <Typography
+        className="ui-expand-toggle"
         onClick={() => setExpanded((v) => !v)}
         sx={{
           color: "var(--theme-secondary)",
           fontSize: "0.5rem",
           mt: 0.75,
           cursor: "pointer",
-          opacity: 0.5,
           userSelect: "none",
-          "&:hover": { opacity: 0.9 },
         }}
       >
         {expanded ? "\u25B2 Less" : "\u25BC More"}

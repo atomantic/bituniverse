@@ -7,21 +7,16 @@
   "type": "module",
   "scripts": {
     "setup": "npm i -g nodemon concurrently && npm i && cd client && npm i",
-    "test": "npm test --prefix client",
+    "test": "npm run test:server && npm test --prefix client",
+    "test:server": "node --test server/index.test.js",
     "dev:server": "nodemon --config nodemon.json server/index.js",
     "dev:client": "cd client && npm start",
     "dev": "concurrently \"npm run dev:server\" \"npm run dev:client\"",
     "start": "node server/index.js",
     "portos:update": "npm ci && npm ci --prefix client"
   },
-  "overrides": {
-    "qs": "^6.14.2"
-  },
   "author": "zap-o-matic",
   "license": "ISC",
-  "dependencies": {
-    "express": "^4.22.2"
-  },
   "devDependencies": {
     "@babel/eslint-parser": "^7.24.7",
     "@babel/plugin-syntax-import-assertions": "^7.24.7"

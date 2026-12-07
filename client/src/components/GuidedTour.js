@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { Box, Typography } from "@mui/material";
+import { Box, Typography } from "./ui/Primitives";
 import { useNavigate } from "react-router-dom";
 
 // Tour stops — one per zoom level, navigating down a specific path
@@ -275,6 +275,7 @@ export default function GuidedTour({ active, onExit }) {
 function TourButton({ onClick, label, secondary }) {
   return (
     <Box
+      className={secondary ? "ui-tour-btn ui-tour-btn--secondary" : "ui-tour-btn"}
       onClick={onClick}
       sx={{
         cursor: "pointer",
@@ -283,20 +284,8 @@ function TourButton({ onClick, label, secondary }) {
         display: "flex",
         alignItems: "center",
         borderRadius: "3px",
-        border: secondary
-          ? "1px solid rgba(77, 244, 255, 0.15)"
-          : "1px solid rgba(77, 244, 255, 0.4)",
-        background: secondary
-          ? "rgba(77, 244, 255, 0.03)"
-          : "rgba(77, 244, 255, 0.1)",
         userSelect: "none",
         transition: "all 0.15s ease",
-        "&:hover": {
-          background: secondary
-            ? "rgba(77, 244, 255, 0.08)"
-            : "rgba(77, 244, 255, 0.2)",
-          borderColor: "rgba(77, 244, 255, 0.5)",
-        },
       }}
     >
       <Typography
