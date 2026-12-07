@@ -1,13 +1,12 @@
 import Scene from "./Scene";
 import { Box } from "./components/ui/Primitives";
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import "./theme.css";
 import {
   BrowserRouter as Router,
   Routes,
   Route,
   Navigate,
-  useParams,
 } from "./utils/router";
 
 // Deep zoom path built incrementally
@@ -23,14 +22,6 @@ const D8 = `${D7}/quark/:quarkId`;
 
 function AppContent() {
   const [baseKeyOffset, setBaseKeyOffset] = useState(0);
-  const { galaxyId } = useParams();
-
-  useEffect(() => {
-    if (galaxyId !== undefined) {
-      const index = parseInt(galaxyId, 10);
-      if (!isNaN(index)) setBaseKeyOffset(index);
-    }
-  }, [galaxyId]);
 
   const sceneProps = {
     baseKeyOffset,

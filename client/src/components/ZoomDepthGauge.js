@@ -1,45 +1,7 @@
 import React from "react";
 import { Box, Typography } from "./ui/Primitives";
 import { useNavigate, useParams } from "../utils/router";
-
-const ZOOM_LEVELS = [
-  { id: "galaxy",      label: "GAL", fullLabel: "Galaxy (~10⁶⁵ keys)" },
-  { id: "solarSystem", label: "STR", fullLabel: "Star System (~10⁶² keys)" },
-  { id: "planet",      label: "PLN", fullLabel: "Planet (~10⁶¹ keys)" },
-  { id: "map",         label: "RGN", fullLabel: "Region (~10⁵⁴ keys)",   urlSegment: "region",   paramName: "regionId" },
-  { id: "sector",      label: "SEC", fullLabel: "Sector (~10⁴⁷ keys)",   urlSegment: "sector",   paramName: "sectorId" },
-  { id: "region",      label: "ARE", fullLabel: "Area (~10⁴⁰ keys)",     urlSegment: "area",     paramName: "areaId" },
-  { id: "area",        label: "GND", fullLabel: "Ground (~10³³ keys)",   urlSegment: "ground",   paramName: "groundId" },
-  { id: "ground",      label: "GRN", fullLabel: "Grain (~10²⁶ keys)",    urlSegment: "grain",    paramName: "grainId" },
-  { id: "grain",       label: "MOL", fullLabel: "Molecule (~10¹⁹ keys)", urlSegment: "molecule", paramName: "moleculeId" },
-  { id: "molecule",    label: "ATM", fullLabel: "Atom (~10¹² keys)",     urlSegment: "atom",     paramName: "atomId" },
-  { id: "atom",        label: "QRK", fullLabel: "Quark (~10⁵ keys)",     urlSegment: "quark",    paramName: "quarkId" },
-  { id: "quark",       label: "KEY", fullLabel: "Bitcoin Key (1 key)",   urlSegment: "string",   paramName: "stringId" },
-];
-
-const DEEP_LEVELS = ZOOM_LEVELS.filter((l) => l.urlSegment);
-
-/**
- * Builds a navigation path to ANY zoom level (both zooming UP to ancestors
- * and stepping DOWN to any deeper level all the way to an individual Bitcoin key!).
- */
-function buildNavPath(targetView, params) {
-  const gId = params.galaxyId ?? "0";
-  const sId = params.starId ?? "0";
-  const pId = params.planetId ?? "0";
-  const segments = [`/galaxy/${gId}`];
-  if (targetView === "galaxy") return segments.join("");
-  segments.push(`/star/${sId}`);
-  if (targetView === "solarSystem") return segments.join("");
-  segments.push(`/planet/${pId}`);
-  if (targetView === "planet") return segments.join("");
-  for (const level of DEEP_LEVELS) {
-    const val = params[level.paramName] ?? "0";
-    segments.push(`/${level.urlSegment}/${val}`);
-    if (level.id === targetView) break;
-  }
-  return segments.join("");
-}
+import { HIERARCHY_LEVELS, buildHierarchyPath } from "../utils/keyspaceHierarchy";
 
 const containerSx = {
   display: "flex",
@@ -53,11 +15,11 @@ const containerSx = {
 export default function ZoomDepthGauge({ view }) {
   const navigate = useNavigate();
   const params = useParams();
-  const currentIdx = ZOOM_LEVELS.findIndex((l) => l.id === view);
+  const currentIdx = HIERARCHY_LEVELS.findIndex((l) => l.id === view);
 
   return (
     <Box component="nav" aria-label="Zoom depth" sx={containerSx}>
-      {ZOOM_LEVELS.map((level, idx) => {
+      {HIERARCHY_LEVELS.map((level, idx) => {
         const isCurrent = idx === currentIdx;
         const isVisited = idx <= currentIdx;
         const isClickable = idx !== currentIdx;
@@ -96,7 +58,7 @@ export default function ZoomDepthGauge({ view }) {
               title={`${level.fullLabel}${idx > currentIdx ? " — Click to dive" : idx < currentIdx ? " — Click to ascend" : ""}`}
               onClick={
                 isClickable
-                  ? () => navigate(buildNavPath(level.id, params))
+                  ? () => navigate(buildHierarchyPath(level.id, params))
                   : undefined
               }
               sx={{
@@ -143,7 +105,7 @@ export default function ZoomDepthGauge({ view }) {
                   transition: "all 0.2s",
                 }}
               >
-                {level.label}
+                {level.shortLabel}
               </Typography>
             </Box>
           </React.Fragment>

@@ -1,4 +1,7 @@
-import { KEYS_PER_GALAXY } from "./constants";
+import { KEYS_PER_GALAXY, TOTAL_KEYS } from "./constants";
+
+// Total galaxies in the 256-bit keyspace (10^12)
+export const TOTAL_GALAXIES = Number(TOTAL_KEYS / KEYS_PER_GALAXY);
 
 // Subdivision factors at each level
 export const STARS_PER_GALAXY = BigInt(1000);
@@ -41,19 +44,71 @@ export const VISIBLE_ATOMS = 500;        // molecular bond structure
 export const VISIBLE_QUARKS = 500;       // Bohr model quarks
 export const VISIBLE_STRINGS = 500;      // gluon strings = SHA-256 keys
 
-// Deep zoom level definitions (data-driven)
-// Each level: what child items it contains, and what param navigates into
-export const DEEP_ZOOM_LEVELS = [
-  { id: "map",      label: "Map",      param: "regionId",   visible: VISIBLE_REGIONS,   total: REGIONS_PER_PLANET,  keysPerUnit: KEYS_PER_REGION },
-  { id: "sector",   label: "Sector",   param: "sectorId",   visible: VISIBLE_SECTORS,   total: SECTORS_PER_REGION,  keysPerUnit: KEYS_PER_SECTOR },
-  { id: "region",   label: "Area",     param: "areaId",     visible: VISIBLE_AREAS,     total: AREAS_PER_SECTOR,    keysPerUnit: KEYS_PER_AREA },
-  { id: "area",     label: "Ground",   param: "groundId",   visible: VISIBLE_GROUNDS,   total: GROUNDS_PER_AREA,    keysPerUnit: KEYS_PER_GROUND },
-  { id: "ground",   label: "Grain",    param: "grainId",    visible: VISIBLE_GRAINS,    total: GRAINS_PER_GROUND,   keysPerUnit: KEYS_PER_GRAIN },
-  { id: "grain",    label: "Molecule", param: "moleculeId", visible: VISIBLE_MOLECULES, total: MOLECULES_PER_GRAIN, keysPerUnit: KEYS_PER_MOLECULE },
-  { id: "molecule", label: "Atom",     param: "atomId",     visible: VISIBLE_ATOMS,     total: ATOMS_PER_MOLECULE,  keysPerUnit: KEYS_PER_ATOM },
-  { id: "atom",     label: "Quark",    param: "quarkId",    visible: VISIBLE_QUARKS,    total: QUARKS_PER_ATOM,     keysPerUnit: KEYS_PER_QUARK },
-  { id: "quark",    label: "String",   param: null,         visible: VISIBLE_STRINGS,   total: STRINGS_PER_QUARK,   keysPerUnit: KEYS_PER_STRING },
+// Canonical 12-level hierarchy metadata (single source of truth for routing,
+// depth gauge, breadcrumbs, key lookup, and auto-explore)
+export const HIERARCHY_LEVELS = [
+  { id: "galaxy",      depth: 1,  shortLabel: "GAL", name: "Galaxy",      fullLabel: "Galaxy (~10⁶⁵ keys)",      urlSegment: "galaxy",   paramName: "galaxyId",   next: "Star System" },
+  { id: "solarSystem", depth: 2,  shortLabel: "STR", name: "Star System", fullLabel: "Star System (~10⁶² keys)", urlSegment: "star",     paramName: "starId",     next: "Planet" },
+  { id: "planet",      depth: 3,  shortLabel: "PLN", name: "Planet",      fullLabel: "Planet (~10⁶¹ keys)",      urlSegment: "planet",   paramName: "planetId",   next: "Region" },
+  { id: "map",         depth: 4,  shortLabel: "RGN", name: "Region",      fullLabel: "Region (~10⁵⁴ keys)",      urlSegment: "region",   paramName: "regionId",   next: "Sector",      label: "Map",      param: "regionId",   visible: VISIBLE_REGIONS,   total: REGIONS_PER_PLANET,  keysPerUnit: KEYS_PER_REGION },
+  { id: "sector",      depth: 5,  shortLabel: "SEC", name: "Sector",      fullLabel: "Sector (~10⁴⁷ keys)",      urlSegment: "sector",   paramName: "sectorId",   next: "Area",        label: "Sector",   param: "sectorId",   visible: VISIBLE_SECTORS,   total: SECTORS_PER_REGION,  keysPerUnit: KEYS_PER_SECTOR },
+  { id: "region",      depth: 6,  shortLabel: "ARE", name: "Area",        fullLabel: "Area (~10⁴⁰ keys)",        urlSegment: "area",     paramName: "areaId",     next: "Ground",      label: "Area",     param: "areaId",     visible: VISIBLE_AREAS,     total: AREAS_PER_SECTOR,    keysPerUnit: KEYS_PER_AREA },
+  { id: "area",        depth: 7,  shortLabel: "GND", name: "Ground",      fullLabel: "Ground (~10³³ keys)",      urlSegment: "ground",   paramName: "groundId",   next: "Grain",       label: "Ground",   param: "groundId",   visible: VISIBLE_GROUNDS,   total: GROUNDS_PER_AREA,    keysPerUnit: KEYS_PER_GROUND },
+  { id: "ground",      depth: 8,  shortLabel: "GRN", name: "Grain",       fullLabel: "Grain (~10²⁶ keys)",       urlSegment: "grain",    paramName: "grainId",    next: "Molecule",    label: "Grain",    param: "grainId",    visible: VISIBLE_GRAINS,    total: GRAINS_PER_GROUND,   keysPerUnit: KEYS_PER_GRAIN },
+  { id: "grain",       depth: 9,  shortLabel: "MOL", name: "Molecule",    fullLabel: "Molecule (~10¹⁹ keys)",    urlSegment: "molecule", paramName: "moleculeId", next: "Atom",        label: "Molecule", param: "moleculeId", visible: VISIBLE_MOLECULES, total: MOLECULES_PER_GRAIN, keysPerUnit: KEYS_PER_MOLECULE },
+  { id: "molecule",    depth: 10, shortLabel: "ATM", name: "Atom",        fullLabel: "Atom (~10¹² keys)",        urlSegment: "atom",     paramName: "atomId",     next: "Quark",       label: "Atom",     param: "atomId",     visible: VISIBLE_ATOMS,     total: ATOMS_PER_MOLECULE,  keysPerUnit: KEYS_PER_ATOM },
+  { id: "atom",        depth: 11, shortLabel: "QRK", name: "Quark",       fullLabel: "Quark (~10⁵ keys)",        urlSegment: "quark",    paramName: "quarkId",    next: "Bitcoin Key", label: "Quark",    param: "quarkId",    visible: VISIBLE_QUARKS,    total: QUARKS_PER_ATOM,     keysPerUnit: KEYS_PER_QUARK },
+  { id: "quark",       depth: 12, shortLabel: "KEY", name: "Bitcoin Key", fullLabel: "Bitcoin Key (1 key)",      urlSegment: "string",   paramName: "stringId",   next: null,          label: "String",   param: null,         visible: VISIBLE_STRINGS,   total: STRINGS_PER_QUARK,   keysPerUnit: KEYS_PER_STRING },
 ];
+
+export const HIERARCHY_BY_VIEW = Object.fromEntries(
+  HIERARCHY_LEVELS.map((level) => [level.id, level])
+);
+
+// Deep zoom level definitions (9 levels below planet)
+export const DEEP_ZOOM_LEVELS = HIERARCHY_LEVELS.slice(3);
+
+/**
+ * Build a navigation URL path up to a target view id (e.g. "solarSystem", "map", "quark")
+ * or URL segment (e.g. "star", "region", "string").
+ * When defaultId is null, stops at the first missing param; otherwise fills missing params with defaultId.
+ */
+export function buildHierarchyPath(targetViewOrSegment, params = {}, { defaultId = "0" } = {}) {
+  const targetIdx = HIERARCHY_LEVELS.findIndex(
+    (l) => l.id === targetViewOrSegment || l.urlSegment === targetViewOrSegment
+  );
+  if (targetIdx < 0) {
+    return `/galaxy/${params.galaxyId ?? defaultId ?? "0"}`;
+  }
+  const segments = [];
+  for (let i = 0; i <= targetIdx; i++) {
+    const level = HIERARCHY_LEVELS[i];
+    const raw = params[level.paramName];
+    if (raw == null) {
+      if (defaultId == null) break;
+      segments.push(`/${level.urlSegment}/${defaultId}`);
+    } else {
+      segments.push(`/${level.urlSegment}/${raw}`);
+    }
+  }
+  return segments.join("");
+}
+
+// Random galaxy id across the full keyspace via BigInt — Math.random() above
+// 2^53 produces floats whose toString() is exponential ("4.2e+64"), which
+// parseInt would later mangle back to a tiny id.
+export function randomGalaxyId() {
+  const digits = String(Math.ceil(TOTAL_GALAXIES)).length;
+  let candidate;
+  do {
+    let s = "";
+    for (let i = 0; i < digits; i++) {
+      s += Math.floor(Math.random() * 10);
+    }
+    candidate = BigInt(s);
+  } while (candidate >= BigInt(Math.ceil(TOTAL_GALAXIES)));
+  return candidate.toString();
+}
 
 // Safe BigInt coercion for URL params — junk like "abc" becomes 0 instead of
 // throwing a SyntaxError that white-screens the app. Digit strings keep full

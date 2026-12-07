@@ -47,7 +47,6 @@ import ZoomDepthGauge from "./components/ZoomDepthGauge";
 import BreadcrumbNav from "./components/BreadcrumbNav";
 import { useParams, useNavigate, useLocation } from "./utils/router";
 import { getGalaxyPosition, getGalaxyProperties } from "./utils/helpers";
-import { KEYS_PER_GALAXY, TOTAL_KEYS } from "./utils/constants";
 import {
   BLOOM_PARAMS,
   CAMERA,
@@ -65,30 +64,19 @@ import { generatePlanetName } from "./utils/planetStats";
 import {
   computeHexKey,
   DEEP_ZOOM_LEVELS,
+  HIERARCHY_BY_VIEW,
+  PLANETS_PER_STAR,
+  TOTAL_GALAXIES,
+  VISIBLE_REGIONS,
+  VISIBLE_STRINGS,
+  buildHierarchyPath,
+  randomGalaxyId,
 } from "./utils/keyspaceHierarchy";
 import { RESET_CAMERA_EVENT } from "./utils/sceneKit";
 
-// Ordered list of deep-zoom view names (after planet)
-const DEEP_VIEWS = ["map", "sector", "region", "area", "ground", "grain", "molecule", "atom", "quark"];
-
-// URL segment names for each deep level (used in path building)
-const URL_SEGMENTS = ["region", "sector", "area", "ground", "grain", "molecule", "atom", "quark", "string"];
-
-// Param names at each deep level
-const PARAM_NAMES = ["regionId", "sectorId", "areaId", "groundId", "grainId", "moleculeId", "atomId", "quarkId", "stringId"];
-
-// Build a URL path from params up to a given view level
+// Build a URL path from params up to a given view level, stopping at any missing param
 function buildPath(params, upToView) {
-  const { galaxyId, starId, planetId } = params;
-  let path = `/galaxy/${galaxyId}/star/${starId}/planet/${planetId}`;
-  const deepIdx = DEEP_VIEWS.indexOf(upToView);
-  if (deepIdx < 0) return path;
-  for (let i = 0; i <= deepIdx; i++) {
-    const paramVal = params[PARAM_NAMES[i]];
-    if (paramVal == null) break;
-    path += `/${URL_SEGMENTS[i]}/${paramVal}`;
-  }
-  return path;
+  return buildHierarchyPath(upToView, params, { defaultId: null });
 }
 
 // 3D content inside Canvas
@@ -121,7 +109,6 @@ function SceneContent({
   const location = useLocation();
 
   useEffect(() => {
-    const totalGalaxies = Number(TOTAL_KEYS / KEYS_PER_GALAXY);
     if (location.pathname === "/") {
       navigate("/galaxy/0", { replace: true });
       return;
@@ -133,10 +120,10 @@ function SceneContent({
         return;
       }
       let wrappedIndex = galaxyIndex;
-      if (galaxyIndex >= totalGalaxies) {
-        wrappedIndex = galaxyIndex % totalGalaxies;
+      if (galaxyIndex >= TOTAL_GALAXIES) {
+        wrappedIndex = galaxyIndex % TOTAL_GALAXIES;
       } else if (galaxyIndex < 0) {
-        wrappedIndex = ((galaxyIndex % totalGalaxies) + totalGalaxies) % totalGalaxies;
+        wrappedIndex = ((galaxyIndex % TOTAL_GALAXIES) + TOTAL_GALAXIES) % TOTAL_GALAXIES;
       }
       onKeyOffsetChange(wrappedIndex);
       if (wrappedIndex !== galaxyIndex) {
@@ -165,24 +152,9 @@ function SceneContent({
 
   // Keyboard navigation
   useEffect(() => {
-    const totalGalaxies = Number(TOTAL_KEYS / KEYS_PER_GALAXY);
     // Always lands in [0, max) — even for negative multiples of max
     const wrapIndex = (index, max) => ((index % max) + max) % max;
-    // Random galaxy id across the full keyspace via BigInt (avoids float
-    // precision loss / exponential notation that parseInt would mangle)
-    const randomGalaxyIndex = () => {
-      const digits = String(totalGalaxies).length;
-      let candidate;
-      do {
-        let s = "";
-        for (let i = 0; i < digits; i++) {
-          s += Math.floor(Math.random() * 10);
-        }
-        candidate = BigInt(s);
-      } while (candidate >= BigInt(Math.ceil(totalGalaxies)));
-      return candidate.toString();
-    };
-    const deepIdx = DEEP_VIEWS.indexOf(view);
+    const deepIdx = DEEP_ZOOM_LEVELS.findIndex((l) => l.id === view);
     const levelDef = deepIdx >= 0 ? DEEP_ZOOM_LEVELS[deepIdx] : null;
     const visibleCount = levelDef?.visible ?? 0;
 
@@ -217,50 +189,48 @@ function SceneContent({
       [KEYBOARD_ACTIONS.TOGGLE_SCALE_COMPARISON]: () => setIsScaleComparisonActive((prev) => !prev),
       [KEYBOARD_ACTIONS.NAVIGATE_LEFT]: () => {
         if (deepIdx > 0) {
-          const paramName = PARAM_NAMES[deepIdx];
-          const curVal = parseInt(params[paramName], 10);
-          const parentPath = buildPath(params, DEEP_VIEWS[deepIdx - 1]);
-          navigate(`${parentPath}/${URL_SEGMENTS[deepIdx]}/${wrapIndex(curVal - 1, visibleCount)}`, { replace: true });
+          const curVal = parseInt(params[levelDef.paramName], 10);
+          const parentPath = buildPath(params, DEEP_ZOOM_LEVELS[deepIdx - 1].id);
+          navigate(`${parentPath}/${levelDef.urlSegment}/${wrapIndex(curVal - 1, visibleCount)}`, { replace: true });
         } else if (view === "map") {
           const curVal = parseInt(params.regionId, 10);
           const basePath = `/galaxy/${galaxyId}/star/${starId}/planet/${planetId}`;
-          navigate(`${basePath}/region/${wrapIndex(curVal - 1, 49)}`, { replace: true });
+          navigate(`${basePath}/region/${wrapIndex(curVal - 1, VISIBLE_REGIONS)}`, { replace: true });
         } else if (view === "planet") {
-          const next = wrapIndex(parseInt(planetId, 10) - 1, 10);
+          const next = wrapIndex(parseInt(planetId, 10) - 1, Number(PLANETS_PER_STAR));
           navigate(`/galaxy/${galaxyId}/star/${starId}/planet/${next}`, { replace: true });
         } else if (view === "solarSystem") {
           const next = wrapIndex(parseInt(starId, 10) - 1, 100000000000);
           navigate(`/galaxy/${galaxyId}/star/${next}`, { replace: true });
         } else {
-          const next = wrapIndex(baseKeyOffset - 1, totalGalaxies);
+          const next = wrapIndex(baseKeyOffset - 1, TOTAL_GALAXIES);
           onKeyOffsetChange(next);
           navigate(`/galaxy/${next}`, { replace: true });
         }
       },
       [KEYBOARD_ACTIONS.NAVIGATE_RIGHT]: () => {
         if (deepIdx > 0) {
-          const paramName = PARAM_NAMES[deepIdx];
-          const curVal = parseInt(params[paramName], 10);
-          const parentPath = buildPath(params, DEEP_VIEWS[deepIdx - 1]);
-          navigate(`${parentPath}/${URL_SEGMENTS[deepIdx]}/${wrapIndex(curVal + 1, visibleCount)}`, { replace: true });
+          const curVal = parseInt(params[levelDef.paramName], 10);
+          const parentPath = buildPath(params, DEEP_ZOOM_LEVELS[deepIdx - 1].id);
+          navigate(`${parentPath}/${levelDef.urlSegment}/${wrapIndex(curVal + 1, visibleCount)}`, { replace: true });
         } else if (view === "map") {
           const curVal = parseInt(params.regionId, 10);
           const basePath = `/galaxy/${galaxyId}/star/${starId}/planet/${planetId}`;
-          navigate(`${basePath}/region/${wrapIndex(curVal + 1, 49)}`, { replace: true });
+          navigate(`${basePath}/region/${wrapIndex(curVal + 1, VISIBLE_REGIONS)}`, { replace: true });
         } else if (view === "planet") {
-          const next = wrapIndex(parseInt(planetId, 10) + 1, 10);
+          const next = wrapIndex(parseInt(planetId, 10) + 1, Number(PLANETS_PER_STAR));
           navigate(`/galaxy/${galaxyId}/star/${starId}/planet/${next}`, { replace: true });
         } else if (view === "solarSystem") {
           const next = wrapIndex(parseInt(starId, 10) + 1, 100000000000);
           navigate(`/galaxy/${galaxyId}/star/${next}`, { replace: true });
         } else {
-          const next = wrapIndex(baseKeyOffset + 1, totalGalaxies);
+          const next = wrapIndex(baseKeyOffset + 1, TOTAL_GALAXIES);
           onKeyOffsetChange(next);
           navigate(`/galaxy/${next}`, { replace: true });
         }
       },
       [KEYBOARD_ACTIONS.RANDOM_JUMP]: () => {
-        const randomIndex = randomGalaxyIndex();
+        const randomIndex = randomGalaxyId();
         onKeyOffsetChange(parseInt(randomIndex, 10));
         navigate(`/galaxy/${randomIndex}`, { replace: true });
       },
@@ -283,9 +253,9 @@ function SceneContent({
         animateCamera(controls, new THREE.Vector3(CAMERA.position[0], CAMERA.position[1], CAMERA.position[2]));
       },
       [KEYBOARD_ACTIONS.ZOOM_IN]: () => {
-        if (deepIdx >= 0 && deepIdx < DEEP_VIEWS.length - 1) {
+        if (deepIdx >= 0 && deepIdx < DEEP_ZOOM_LEVELS.length - 1) {
           const currentPath = buildPath(params, view);
-          const nextSeg = URL_SEGMENTS[deepIdx + 1];
+          const nextSeg = DEEP_ZOOM_LEVELS[deepIdx + 1].urlSegment;
           const targetChild = hoveredChild !== null ? hoveredChild : 0;
           navigate(`${currentPath}/${nextSeg}/${targetChild}`);
         } else if (view === "planet" && galaxyId && starId && planetId) {
@@ -299,7 +269,7 @@ function SceneContent({
       },
       [KEYBOARD_ACTIONS.ZOOM_OUT]: () => {
         if (deepIdx > 0) {
-          navigate(buildPath(params, DEEP_VIEWS[deepIdx - 1]));
+          navigate(buildPath(params, DEEP_ZOOM_LEVELS[deepIdx - 1].id));
         } else if (view === "map") {
           navigate(`/galaxy/${galaxyId}/star/${starId}/planet/${planetId}`);
         } else if (view === "planet" && galaxyId && starId) {
@@ -538,36 +508,25 @@ function Scene({ baseKeyOffset, onKeyOffsetChange, view = "galaxy" }) {
     }
 
     // Deep zoom breadcrumbs
-    const deepLevels = [
-      { view: "map",      id: regionId,   label: `Region ${regionId}` },
-      { view: "sector",   id: sectorId,   label: `Sector ${sectorId}` },
-      { view: "region",   id: areaId,     label: `Area ${areaId}` },
-      { view: "area",     id: groundId,   label: `Ground ${groundId}` },
-      { view: "ground",   id: grainId,    label: `Grain ${grainId}` },
-      { view: "grain",    id: moleculeId, label: `Molecule ${moleculeId}` },
-      { view: "molecule", id: atomId,     label: `Atom ${atomId}` },
-      { view: "atom",     id: quarkId,    label: `Quark ${quarkId}` },
-      { view: "quark",    id: stringId,   label: `String ${stringId}` },
-    ];
-
-    const deepIdx = DEEP_VIEWS.indexOf(view);
+    const deepIdx = DEEP_ZOOM_LEVELS.findIndex((l) => l.id === view);
     if (deepIdx >= 0) {
       for (let i = 0; i <= deepIdx; i++) {
-        const lvl = deepLevels[i];
-        if (lvl.id == null) break;
+        const lvl = DEEP_ZOOM_LEVELS[i];
+        const id = params[lvl.paramName];
+        if (id == null) break;
+        const crumbLabel = `${lvl.urlSegment[0].toUpperCase()}${lvl.urlSegment.slice(1)} ${id}`;
         if (i === deepIdx) {
-          items.push({ label: lvl.label });
+          items.push({ label: crumbLabel });
         } else {
-          items.push({ label: lvl.label, path: buildPath(params, lvl.view) });
+          items.push({ label: crumbLabel, path: buildPath(params, lvl.id) });
         }
       }
     }
 
     return items;
-  }, [view, params, galaxyId, starId, planetId, regionId, sectorId, areaId, groundId, grainId, moleculeId, atomId, quarkId, stringId]);
+  }, [view, params, galaxyId, starId, planetId]);
 
-  const totalGalaxies = Number(TOTAL_KEYS / KEYS_PER_GALAXY);
-  const keyspacePosition = (parseInt(baseKeyOffset, 10) / totalGalaxies) * 100;
+  const keyspacePosition = (parseInt(baseKeyOffset, 10) / TOTAL_GALAXIES) * 100;
 
   const navigate = useNavigate();
   const [warpPulse, setWarpPulse] = useState(false);
@@ -595,24 +554,24 @@ function Scene({ baseKeyOffset, onKeyOffsetChange, view = "galaxy" }) {
   }, [view, activeStringId, galaxyId, starId, planetId, regionId, sectorId, areaId, groundId, grainId, moleculeId, atomId, quarkId]);
 
   const stepDeeper = useCallback(() => {
-    const deepIdx = DEEP_VIEWS.indexOf(view);
+    const deepIdx = DEEP_ZOOM_LEVELS.findIndex((l) => l.id === view);
     if (view === "galaxy") {
       navigate(`/galaxy/${galaxyId ?? 0}/star/0`);
     } else if (view === "solarSystem") {
       navigate(`/galaxy/${galaxyId}/star/${starId}/planet/0`);
     } else if (view === "planet") {
       navigate(`/galaxy/${galaxyId}/star/${starId}/planet/${planetId}/region/${hoveredChild ?? 0}`);
-    } else if (deepIdx >= 0 && deepIdx < DEEP_VIEWS.length - 1) {
+    } else if (deepIdx >= 0 && deepIdx < DEEP_ZOOM_LEVELS.length - 1) {
       const currentPath = buildPath(params, view);
-      const nextSeg = URL_SEGMENTS[deepIdx + 1];
+      const nextSeg = DEEP_ZOOM_LEVELS[deepIdx + 1].urlSegment;
       navigate(`${currentPath}/${nextSeg}/${hoveredChild ?? 0}`);
     }
   }, [view, galaxyId, starId, planetId, hoveredChild, params, navigate]);
 
   const stepUp = useCallback(() => {
-    const deepIdx = DEEP_VIEWS.indexOf(view);
+    const deepIdx = DEEP_ZOOM_LEVELS.findIndex((l) => l.id === view);
     if (deepIdx > 0) {
-      navigate(buildPath(params, DEEP_VIEWS[deepIdx - 1]));
+      navigate(buildPath(params, DEEP_ZOOM_LEVELS[deepIdx - 1].id));
     } else if (view === "map") {
       navigate(`/galaxy/${galaxyId}/star/${starId}/planet/${planetId}`);
     } else if (view === "planet") {
@@ -625,26 +584,12 @@ function Scene({ baseKeyOffset, onKeyOffsetChange, view = "galaxy" }) {
   const stepSiblingKey = useCallback((delta) => {
     if (view !== "quark") return;
     const cur = parseInt(stringId ?? "0", 10) || 0;
-    const next = ((cur + delta) % 500 + 500) % 500;
+    const next = ((cur + delta) % VISIBLE_STRINGS + VISIBLE_STRINGS) % VISIBLE_STRINGS;
     const parentPath = buildPath(params, "atom");
     navigate(`${parentPath}/string/${next}`, { replace: true });
   }, [view, stringId, params, navigate]);
 
-  const ALL_VIEW_META = {
-    galaxy:      { depth: 1,  name: "Galaxy",          next: "Star System" },
-    solarSystem: { depth: 2,  name: "Star System",     next: "Planet" },
-    planet:      { depth: 3,  name: "Planet",          next: "Region" },
-    map:         { depth: 4,  name: "Region",          next: "Sector" },
-    sector:      { depth: 5,  name: "Sector",          next: "Area" },
-    region:      { depth: 6,  name: "Area",            next: "Ground" },
-    area:        { depth: 7,  name: "Ground",          next: "Grain" },
-    ground:      { depth: 8,  name: "Grain",           next: "Molecule" },
-    grain:       { depth: 9,  name: "Molecule",        next: "Atom" },
-    molecule:    { depth: 10, name: "Atom",            next: "Quark" },
-    atom:        { depth: 11, name: "Quark",           next: "Bitcoin Key" },
-    quark:       { depth: 12, name: "Bitcoin Key",     next: null },
-  };
-  const currentMeta = ALL_VIEW_META[view] || ALL_VIEW_META.galaxy;
+  const currentMeta = HIERARCHY_BY_VIEW[view] || HIERARCHY_BY_VIEW.galaxy;
 
   const handleStarSelect = useCallback((star) => {
     if (star) { setSelectedStar(star); setSelectedPlanet(null); }
