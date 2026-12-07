@@ -190,9 +190,17 @@ export const OrbitControls = forwardRef(function OrbitControls(
     if (!explDomElement) return undefined;
     controls.connect(explDomElement);
     return () => {
-      controls.dispose();
+      controls.disconnect();
     };
   }, [controls, explDomElement]);
+
+  useEffect(() => {
+    return () => {
+      if (controls.domElement) {
+        controls.dispose();
+      }
+    };
+  }, [controls]);
 
   useEffect(() => {
     const handleChange = (e) => {
@@ -337,27 +345,31 @@ export const Html = forwardRef(function Html(
 
   const target = events.connected || gl.domElement?.parentNode;
 
+  const hasDocument = typeof document !== "undefined";
+
   useIsomorphicLayoutEffect(() => {
-    if (typeof document === "undefined" || !groupRef.current) return undefined;
+    if (!hasDocument) return undefined;
     const el = document.createElement("div");
     el.style.cssText =
-      "position:absolute;top:0;left:0;transform-origin:0 0;";
+      "position:absolute;top:0;left:0;transform-origin:0 0;display:none;";
     elRef.current = el;
 
     const currentRoot = createRoot(el);
     rootRef.current = currentRoot;
     trackingRef.current = {
       initialized: false,
-      visible: true,
+      visible: false,
       zoom: 0,
       position: [0, 0],
     };
 
-    scene.updateMatrixWorld();
-    updateHtmlOverlay(el, groupRef.current, camera, size, trackingRef.current, {
-      eps,
-      zIndexRange,
-    });
+    if (groupRef.current) {
+      scene.updateMatrixWorld();
+      updateHtmlOverlay(el, groupRef.current, camera, size, trackingRef.current, {
+        eps,
+        zIndexRange,
+      });
+    }
 
     if (target) {
       target.appendChild(el);
@@ -372,7 +384,7 @@ export const Html = forwardRef(function Html(
       // Defer unmount on detached element to avoid React 18 sync-unmount warnings
       queueMicrotask(() => currentRoot.unmount());
     };
-  }, [target]);
+  }, [target, hasDocument]);
 
   const innerStyle = useMemo(
     () => ({

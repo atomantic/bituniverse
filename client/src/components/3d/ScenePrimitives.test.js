@@ -314,14 +314,30 @@ describe("ScenePrimitives parity tests", () => {
 
   describe("Stars component", () => {
     it("renders a points primitive and advances shader time uniform on frame ticks", () => {
-      const html = renderToStaticMarkup(
-        <Stars radius={420} depth={50} count={100} factor={3} saturation={1} fade speed={0.5} />
-      );
-      expect(html).toContain("<points");
-      expect(r3fState.frameCallbacks.length).toBe(1);
-      expect(() =>
-        r3fState.frameCallbacks[0].cb({ clock: { elapsedTime: 10 } })
-      ).not.toThrow();
+      let createdMaterial = null;
+      const origSetValues = THREE.ShaderMaterial.prototype.setValues;
+      const spy = vi
+        .spyOn(THREE.ShaderMaterial.prototype, "setValues")
+        .mockImplementation(function (values) {
+          if (this instanceof StarfieldMaterial) {
+            createdMaterial = this;
+          }
+          return origSetValues.call(this, values);
+        });
+      try {
+        const html = renderToStaticMarkup(
+          <Stars radius={420} depth={50} count={100} factor={3} saturation={1} fade speed={0.5} />
+        );
+        expect(html).toContain("<points");
+        expect(createdMaterial).toBeInstanceOf(StarfieldMaterial);
+        expect(createdMaterial.uniforms.time.value).toBe(0);
+        expect(r3fState.frameCallbacks.length).toBe(1);
+
+        r3fState.frameCallbacks[0].cb({ clock: { elapsedTime: 10 } });
+        expect(createdMaterial.uniforms.time.value).toBeCloseTo(5, 5);
+      } finally {
+        spy.mockRestore();
+      }
     });
   });
 
