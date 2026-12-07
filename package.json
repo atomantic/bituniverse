@@ -16,9 +16,5 @@
     "portos:update": "npm ci && npm ci --prefix client"
   },
   "author": "zap-o-matic",
-  "license": "ISC",
-  "devDependencies": {
-    "@babel/eslint-parser": "^7.24.7",
-    "@babel/plugin-syntax-import-assertions": "^7.24.7"
-  }
+  "license": "ISC"
 }
