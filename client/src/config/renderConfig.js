@@ -125,10 +125,10 @@ export const BASE_LAYER = 0;
 export const BLOOM_LAYER = 1;
 export const OVERLAY_LAYER = 2;
 
-// Bloom effect parameters (tuned for HDR UnrealBloomPass so stars stay crisp through nebulae)
+// Bloom effect parameters (balanced for HDR UnrealBloomPass: luminous glow while keeping stars crisp)
 export const BLOOM_PARAMS = {
   exposure: 0.8,
-  bloomStrength: 0.38,
-  bloomThreshold: 0.85,
-  bloomRadius: 0.5,
+  bloomStrength: 0.44,
+  bloomThreshold: 0.68,
+  bloomRadius: 0.54,
 };

@@ -372,29 +372,33 @@ function SceneContent({
         radius={
           view === "galaxy"
             ? BLOOM_PARAMS.bloomRadius
-            : ["planet", "map", "sector", "region", "area", "ground"].includes(view)
-              ? 0.35
-              : 0.45
+            : view === "solarSystem"
+              ? 0.58
+              : ["planet", "map", "sector", "region", "area", "ground"].includes(view)
+                ? 0.46
+                : 0.55
         }
         threshold={
           view === "galaxy"
             ? BLOOM_PARAMS.bloomThreshold
-            : view === "planet"
-              ? 0.95
-              : ["map", "sector", "region", "area", "ground", "solarSystem"].includes(view)
-                ? 0.92
-                : 0.82
+            : view === "solarSystem"
+              ? 0.64
+              : view === "planet"
+                ? 0.72
+                : ["map", "sector", "region", "area", "ground"].includes(view)
+                  ? 0.76
+                  : 0.58
         }
         strength={
           view === "galaxy"
             ? BLOOM_PARAMS.bloomStrength
-            : view === "planet"
-              ? 0.22
-              : ["map", "sector", "region", "area", "ground"].includes(view)
-                ? 0.24
-                : view === "solarSystem"
-                  ? 0.38
-                  : 0.48
+            : view === "solarSystem"
+              ? 0.62
+              : view === "planet"
+                ? 0.42
+                : ["map", "sector", "region", "area", "ground"].includes(view)
+                  ? 0.34
+                  : 0.68
         }
       />
     </>
@@ -582,6 +586,19 @@ function Scene({ baseKeyOffset, onKeyOffsetChange, view = "galaxy" }) {
     }
   }, [view, galaxyId, starId, planetId, params, navigate]);
 
+  const stepGalaxy = useCallback((delta) => {
+    const cur = parseInt(galaxyId ?? baseKeyOffset ?? "0", 10) || 0;
+    const next = ((cur + delta) % TOTAL_GALAXIES + TOTAL_GALAXIES) % TOTAL_GALAXIES;
+    onKeyOffsetChange(next);
+    navigate(`/galaxy/${next}`, { replace: true });
+  }, [galaxyId, baseKeyOffset, onKeyOffsetChange, navigate]);
+
+  const jumpRandomGalaxy = useCallback(() => {
+    const randId = randomGalaxyId();
+    onKeyOffsetChange(parseInt(randId, 10));
+    navigate(`/galaxy/${randId}`, { replace: true });
+  }, [onKeyOffsetChange, navigate]);
+
   const stepSiblingKey = useCallback((delta) => {
     if (view !== "quark") return;
     const cur = parseInt(stringId ?? "0", 10) || 0;
@@ -662,7 +679,14 @@ function Scene({ baseKeyOffset, onKeyOffsetChange, view = "galaxy" }) {
         <Box sx={{ flex: 1, display: "flex", overflow: "hidden" }}>
           {isInfoVisible && (
             <Box sx={{ width: 220, display: "flex", flexDirection: "column", gap: 0.75, p: 0.75, pointerEvents: "auto" }}>
-              {view === "galaxy" && <GalaxyLocationWidget selectedBody={selectedBody} />}
+              {view === "galaxy" && (
+                <GalaxyLocationWidget
+                  selectedBody={selectedBody}
+                  onPrevGalaxy={() => stepGalaxy(-1)}
+                  onNextGalaxy={() => stepGalaxy(1)}
+                  onRandomGalaxy={jumpRandomGalaxy}
+                />
+              )}
               {view === "solarSystem" && selectedStar && <StarInfoWidget selectedStar={selectedStar} />}
               {view === "planet" && selectedPlanet && <PlanetOverviewWidget selectedPlanet={selectedPlanet} />}
               {view === "map" && <MapWidget regionId={regionId} hoveredChild={hoveredChild} />}
@@ -704,28 +728,77 @@ function Scene({ baseKeyOffset, onKeyOffsetChange, view = "galaxy" }) {
                   : "0 0 18px rgba(77, 244, 255, 0.1)",
               }}
             >
-              {view !== "galaxy" && (
-                <Typography
-                  component="button"
-                  type="button"
-                  className="ui-scene-ascend"
-                  onClick={stepUp}
-                  sx={{
-                    border: "none", padding: "2px 6px", font: "inherit",
-                    fontSize: "0.54rem", cursor: "pointer",
-                    borderRadius: "4px",
-                  }}
-                >
-                  ↑ Ascend
-                </Typography>
+              {view === "galaxy" ? (
+                <>
+                  <Typography
+                    component="button"
+                    type="button"
+                    className="ui-scene-ascend"
+                    onClick={() => stepGalaxy(-1)}
+                    title="Previous Galaxy (←)"
+                    sx={{
+                      border: "1px solid rgba(77, 244, 255, 0.24)", padding: "2px 7px", font: "inherit",
+                      fontSize: "0.52rem", cursor: "pointer", borderRadius: "999px",
+                      color: "var(--theme-accent)", background: "rgba(77, 244, 255, 0.06)",
+                    }}
+                  >
+                    ← Prev
+                  </Typography>
+                  <Typography sx={{ color: "#4df4ff", fontSize: "0.58rem", fontWeight: 700, letterSpacing: "0.04em" }}>
+                    Galaxy #{(parseInt(galaxyId ?? baseKeyOffset ?? "0", 10) || 0).toLocaleString()}
+                  </Typography>
+                  <Typography
+                    component="button"
+                    type="button"
+                    className="ui-scene-ascend"
+                    onClick={() => stepGalaxy(1)}
+                    title="Next Galaxy (→)"
+                    sx={{
+                      border: "1px solid rgba(77, 244, 255, 0.24)", padding: "2px 7px", font: "inherit",
+                      fontSize: "0.52rem", cursor: "pointer", borderRadius: "999px",
+                      color: "var(--theme-accent)", background: "rgba(77, 244, 255, 0.06)",
+                    }}
+                  >
+                    Next →
+                  </Typography>
+                  <Typography
+                    component="button"
+                    type="button"
+                    className="ui-scene-ascend"
+                    onClick={jumpRandomGalaxy}
+                    title="Jump to Random Galaxy (J)"
+                    sx={{
+                      border: "1px solid rgba(255, 97, 216, 0.28)", padding: "2px 7px", font: "inherit",
+                      fontSize: "0.5rem", cursor: "pointer", borderRadius: "999px",
+                      color: "#ff8ae2", background: "rgba(255, 97, 216, 0.08)",
+                    }}
+                  >
+                    [J] Random
+                  </Typography>
+                </>
+              ) : (
+                <>
+                  <Typography
+                    component="button"
+                    type="button"
+                    className="ui-scene-ascend"
+                    onClick={stepUp}
+                    sx={{
+                      border: "none", padding: "2px 6px", font: "inherit",
+                      fontSize: "0.54rem", cursor: "pointer",
+                      borderRadius: "4px",
+                    }}
+                  >
+                    ↑ Ascend
+                  </Typography>
+                  <Typography sx={{ color: "var(--theme-text)", fontSize: "0.54rem", opacity: 0.5 }}>
+                    {currentMeta.depth}/12
+                  </Typography>
+                  <Typography sx={{ color: view === "quark" ? "#ff61d8" : "#4df4ff", fontSize: "0.58rem", fontWeight: 700, letterSpacing: "0.06em" }}>
+                    {currentMeta.name}
+                  </Typography>
+                </>
               )}
-
-              <Typography sx={{ color: "var(--theme-text)", fontSize: "0.54rem", opacity: 0.5 }}>
-                {currentMeta.depth}/12
-              </Typography>
-              <Typography sx={{ color: view === "quark" ? "#ff61d8" : "#4df4ff", fontSize: "0.58rem", fontWeight: 700, letterSpacing: "0.06em" }}>
-                {currentMeta.name}
-              </Typography>
 
               {currentMeta.next ? (
                 <Typography
@@ -785,6 +858,23 @@ function Scene({ baseKeyOffset, onKeyOffsetChange, view = "galaxy" }) {
                 </Box>
               )}
             </Box>
+            {view === "galaxy" && (
+              <Typography
+                sx={{
+                  color: "var(--theme-accent)",
+                  fontSize: "0.48rem",
+                  opacity: 0.9,
+                  mt: 0.5,
+                  px: 1.25,
+                  py: 0.25,
+                  borderRadius: "999px",
+                  background: "rgba(8, 6, 26, 0.72)",
+                  letterSpacing: "0.05em",
+                }}
+              >
+                Use ← / → keys to browse 1 trillion galaxies · [J] random · Click any star or press Enter to dive in
+              </Typography>
+            )}
           </Box>
           {isInfoVisible && (
             <Box sx={{ width: 220, display: "flex", flexDirection: "column", gap: 0.75, p: 0.75, pointerEvents: "auto" }}>

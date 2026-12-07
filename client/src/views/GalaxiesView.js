@@ -15,7 +15,7 @@ function wrapGalaxyIndex(index) {
 function GalaxyWrapper({ galaxyIndex = 0, onStarHover }) {
   const galaxyRef = useRef(null);
   const galaxyInstanceRef = useRef(null);
-  const { camera, gl } = useThree();
+  const { camera, gl, events } = useThree();
   const navigate = useNavigate();
   const [isInteracting, setIsInteracting] = useState(false);
   const [isReady, setIsReady] = useState(false);
@@ -77,27 +77,60 @@ function GalaxyWrapper({ galaxyIndex = 0, onStarHover }) {
     }
   }, [camera, isReady, isCleaningUp]);
 
-  // Handle mouse move events (on the canvas only, so HUD clicks don't navigate)
+  // Handle mouse move and click events on R3F's connected container (OrbitControls
+  // captures pointers on events.connected, so click fires there rather than on <canvas>)
   useEffect(() => {
     if (!galaxyInstanceRef.current || !isReady || isCleaningUp) return;
 
     const canvas = gl.domElement;
+    const targetEl = events?.connected || canvas;
+    let pointerDownPos = null;
+    let isPointerDown = false;
+    let lastMoveTime = 0;
+
+    const handlePointerDown = (event) => {
+      if (event.button !== 0) return;
+      isPointerDown = true;
+      pointerDownPos = { x: event.clientX, y: event.clientY };
+    };
+
+    const handlePointerUp = () => {
+      isPointerDown = false;
+    };
 
     const handleMouseMove = (event) => {
-      galaxyInstanceRef.current.handleMouseMove(event, camera);
+      if (isPointerDown || !galaxyInstanceRef.current) return;
+      const now = performance.now();
+      if (now - lastMoveTime < 48) return;
+      lastMoveTime = now;
+      galaxyInstanceRef.current.handleMouseMove(event, camera, canvas);
     };
 
     const handleClick = (event) => {
-      galaxyInstanceRef.current.handleClick(event, camera);
+      if (!galaxyInstanceRef.current) return;
+      // Ignore drags from OrbitControls so orbiting never accidentally opens a star
+      if (pointerDownPos) {
+        const dist = Math.hypot(
+          event.clientX - pointerDownPos.x,
+          event.clientY - pointerDownPos.y
+        );
+        if (dist > 6) return;
+      }
+      galaxyInstanceRef.current.handleClick(event, camera, canvas);
     };
 
-    canvas.addEventListener("mousemove", handleMouseMove);
-    canvas.addEventListener("click", handleClick);
+    targetEl.addEventListener("pointerdown", handlePointerDown);
+    window.addEventListener("pointerup", handlePointerUp);
+    targetEl.addEventListener("mousemove", handleMouseMove);
+    targetEl.addEventListener("click", handleClick);
     return () => {
-      canvas.removeEventListener("mousemove", handleMouseMove);
-      canvas.removeEventListener("click", handleClick);
+      targetEl.removeEventListener("pointerdown", handlePointerDown);
+      window.removeEventListener("pointerup", handlePointerUp);
+      targetEl.removeEventListener("mousemove", handleMouseMove);
+      targetEl.removeEventListener("click", handleClick);
+      canvas.style.cursor = "default";
     };
-  }, [camera, isReady, isCleaningUp, gl]);
+  }, [camera, isReady, isCleaningUp, gl, events]);
 
   // Set up hover and click callbacks
   useEffect(() => {

@@ -106,8 +106,8 @@ const nebulaFragmentShader = `
     // Soft translucent Gaussian-like cloud falloff so overlapping additive gas never clips to solid white
     float alpha = exp(-dist * dist * 10.5) * smoothstep(0.5, 0.2, dist);
     
-    // Subtle translucent luminance so individual stars shine cleanly through every spiral arm
-    gl_FragColor = vec4(vColor * 0.72, min(alpha * vOpacity * 0.016, 0.035));
+    // Soft translucent luminance so nebula glows atmospherically while individual stars shine right through
+    gl_FragColor = vec4(vColor * 0.85, min(alpha * vOpacity * 0.024, 0.055));
   }
 `;
 
@@ -567,12 +567,12 @@ export class Galaxy {
               discard;
             }
 
-            // Crisp pinpoint star core with delicate radial halo (prevents dense core whiteout)
-            float core = exp(-dist * dist * 22.0);
-            float halo = exp(-dist * dist * 6.0) * 0.35;
+            // Crisp pinpoint star core with delicate luminous halo for tasteful bloom
+            float core = exp(-dist * dist * 20.0);
+            float halo = exp(-dist * dist * 5.5) * 0.38;
             float brightness = core + halo;
-            vec3 finalColor = vColor * (0.45 + brightness * 0.85);
-            float alpha = clamp(core + halo * 0.85, 0.0, 1.0);
+            vec3 finalColor = vColor * (0.55 + brightness * 1.15);
+            float alpha = clamp(core + halo * 0.9, 0.0, 1.0);
 
             // Highlight the single selected star
             if (vStarId == selectedStarIndex) {
@@ -799,80 +799,107 @@ export class Galaxy {
     }
   }
 
-  handleMouseMove(event, camera) {
-    if (!this.stars || !this.starData) return;
+  pickStar(event, camera, domElement, pixelTolerance = 14) {
+    if (!this.stars || !this.starData || !camera) return null;
+
+    const rect = domElement
+      ? domElement.getBoundingClientRect()
+      : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+    if (!rect.width || !rect.height) return null;
 
     // Calculate mouse position in normalized device coordinates (-1 to +1)
-    this.mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
-    this.mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+    this.mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+    this.mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+    // Scale raycaster Points threshold dynamically with camera distance so stars are
+    // pickable from both the full-galaxy overview (~20,000 units) and zoomed-in core
+    const cameraDist = Math.max(camera.position.length(), 1);
+    const vFovRad = THREE.MathUtils.degToRad((camera.fov || 60) * 0.5);
+    const worldPerPixel = (2 * cameraDist * Math.tan(vFovRad)) / rect.height;
+    this.raycaster.params.Points.threshold = Math.max(6, worldPerPixel * pixelTolerance);
 
     // Update the picking ray with the camera and mouse position
     this.raycaster.setFromCamera(this.mouse, camera);
 
     // Calculate objects intersecting the picking ray
     const intersects = this.raycaster.intersectObject(this.stars);
+    if (!intersects.length) return null;
 
-    if (intersects.length > 0) {
-      const index = intersects[0].index;
-      const starType = this.starData.starTypes[index];
-
-      // Highlight exactly the hovered star (by id, not by type)
-      if (this.hoveredStarIndex !== index) {
-        this.hoveredStarIndex = index;
-        this.stars.material.uniforms.hoveredStarIndex.value = index;
+    // Prefer the star closest in screen/angular space to the cursor ray (not merely nearest to camera)
+    let bestHit = intersects[0];
+    let bestScore = bestHit.distanceToRay / Math.max(bestHit.distance, 1);
+    for (let i = 1; i < intersects.length; i++) {
+      const hit = intersects[i];
+      const score = hit.distanceToRay / Math.max(hit.distance, 1);
+      if (score < bestScore) {
+        bestScore = score;
+        bestHit = hit;
       }
+    }
+
+    const index = bestHit.index;
+    const starType = this.starData.starTypes[index];
+    const position = new THREE.Vector3(
+      this.starData.positions[index * 3],
+      this.starData.positions[index * 3 + 1],
+      this.starData.positions[index * 3 + 2]
+    );
+
+    return { index, type: starType, position };
+  }
+
+  handleMouseMove(event, camera, domElement) {
+    if (!this.stars || !this.starData) return null;
+
+    const star = this.pickStar(event, camera, domElement, 12);
+
+    if (star) {
+      // Highlight exactly the hovered star (by id, not by type)
+      if (this.hoveredStarIndex !== star.index) {
+        this.hoveredStarIndex = star.index;
+        this.stars.material.uniforms.hoveredStarIndex.value = star.index;
+      }
+      if (domElement) {
+        domElement.style.cursor = "pointer";
+      }
+      if (this.onStarHover) {
+        this.onStarHover(star);
+      }
+      return star;
     } else {
       if (this.hoveredStarIndex !== -1) {
         this.hoveredStarIndex = -1;
         this.stars.material.uniforms.hoveredStarIndex.value = -1;
       }
+      if (domElement) {
+        domElement.style.cursor = "default";
+      }
+      return null;
     }
   }
 
-  handleClick(event, camera) {
-    if (!this.stars || !this.starData) return;
+  handleClick(event, camera, domElement) {
+    if (!this.stars || !this.starData) return null;
 
-    // Calculate mouse position in normalized device coordinates (-1 to +1)
-    this.mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
-    this.mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+    const star = this.pickStar(event, camera, domElement, 16);
 
-    // Update the picking ray with the camera and mouse position
-    this.raycaster.setFromCamera(this.mouse, camera);
-
-    // Calculate objects intersecting the picking ray
-    const intersects = this.raycaster.intersectObject(this.stars);
-
-    if (intersects.length > 0) {
-      const index = intersects[0].index;
-      const starType = this.starData.starTypes[index];
-      const position = new THREE.Vector3(
-        this.starData.positions[index * 3],
-        this.starData.positions[index * 3 + 1],
-        this.starData.positions[index * 3 + 2]
-      );
-
+    if (star) {
       // Update selected star (by id, so only that star is highlighted)
-      this.selectedStarIndex = index;
-      this.stars.material.uniforms.selectedStarIndex.value = index;
+      this.selectedStarIndex = star.index;
+      this.stars.material.uniforms.selectedStarIndex.value = star.index;
 
       if (this.onStarHover) {
-        this.onStarHover({
-          type: starType,
-          position: position,
-          index: index,
-        });
+        this.onStarHover(star);
       }
 
       if (this.onStarClick) {
-        this.onStarClick({
-          type: starType,
-          position: position,
-          index: index,
-        });
+        this.onStarClick(star);
       }
+      return star;
     } else {
       // Clear selection if clicking empty space
       this.clearSelection();
+      return null;
     }
   }
 

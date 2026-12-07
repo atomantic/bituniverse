@@ -305,7 +305,7 @@ function LivingStar({ starColor, seed, isHovered, onHover, onUnhover, onClick })
         uniforms: {
           starColor: { value: colorObj },
           time: { value: 0 },
-          intensity: { value: 0.52 },
+          intensity: { value: 0.68 },
         },
         transparent: true,
         side: THREE.BackSide,
@@ -324,7 +324,7 @@ function LivingStar({ starColor, seed, isHovered, onHover, onUnhover, onClick })
         uniforms: {
           starColor: { value: colorObj.clone().lerp(new THREE.Color("#ffffff"), 0.25) },
           time: { value: 0 },
-          intensity: { value: 0.22 },
+          intensity: { value: 0.3 },
         },
         transparent: true,
         side: THREE.BackSide,
@@ -380,7 +380,7 @@ function LivingStar({ starColor, seed, isHovered, onHover, onUnhover, onClick })
 
   return (
     <group>
-      {/* Boiling convective photosphere */}
+      {/* Boiling convective photosphere (informational only — select an orbiting planet to descend) */}
       <mesh
         ref={starRef}
         material={photosphereMat}
@@ -392,13 +392,32 @@ function LivingStar({ starColor, seed, isHovered, onHover, onUnhover, onClick })
           e.stopPropagation();
           onUnhover?.();
         }}
-        onClick={(e) => {
-          e.stopPropagation();
-          onClick?.();
-        }}
       >
         <sphereGeometry args={[5.5, 64, 64]} />
       </mesh>
+
+      {isHovered && (
+        <Html position={[0, 8.2, 0]} center style={{ pointerEvents: "none" }}>
+          <div
+            style={{
+              background: "rgba(6, 8, 22, 0.9)",
+              border: `1px solid ${starColor}`,
+              borderRadius: "6px",
+              padding: "5px 10px",
+              color: "#e6f4ff",
+              fontFamily: '"Roboto Mono", monospace',
+              fontSize: "11px",
+              whiteSpace: "nowrap",
+              boxShadow: `0 0 18px ${starColor}44`,
+            }}
+          >
+            <div style={{ fontWeight: 700, color: "#fff" }}>Host Star</div>
+            <div style={{ fontSize: "9px", opacity: 0.78, color: "#9ee6ff" }}>
+              Select an orbiting planet to descend
+            </div>
+          </div>
+        </Html>
+      )}
 
       {/* Inner turbulent corona */}
       <mesh material={innerCoronaMat}>
@@ -500,15 +519,8 @@ function SolarSystem({ galaxyId, starId, onPlanetHover, onStarHover }) {
         starColor={starColor}
         seed={starSeed}
         isHovered={hoveredStar}
-        onHover={() => {
-          setHoveredStar(true);
-          document.body.style.cursor = "pointer";
-        }}
-        onUnhover={() => {
-          setHoveredStar(false);
-          document.body.style.cursor = "default";
-        }}
-        onClick={() => navigate(`/galaxy/${galaxyId}/star/${starId}/planet/0`)}
+        onHover={() => setHoveredStar(true)}
+        onUnhover={() => setHoveredStar(false)}
       />
 
       <AsteroidBelt seed={starSeed} starColor={starColor} />
