@@ -1030,11 +1030,33 @@ body {
   border-color: rgba(77, 244, 255, 0.5);
 }
 
-.ui-expand-toggle {
-  opacity: 0.5;
+.ui-scale-perspective {
+  margin-top: 4px;
+  color: var(--theme-secondary);
+  font-size: 0.65rem;
+  line-height: 24px;
+  cursor: pointer;
 }
-.ui-expand-toggle:hover {
-  opacity: 0.9;
+
+.ui-scale-perspective:focus-visible {
+  outline: 2px solid var(--theme-secondary);
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+  .ui-scene-hud-middle {
+    position: relative;
+  }
+
+  .ui-scene-stepper {
+    position: absolute;
+    inset: auto 6px 0;
+    text-align: center;
+  }
+
+  .ui-scene-hud-context {
+    margin-left: auto;
+  }
 }
 
 /* Respect user reduced-motion preference */
