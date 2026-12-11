@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React from "react";
 import { Typography } from "./ui/Primitives";
 import HudWidget, { SectionLabel } from "./HudWidget";
 
@@ -130,7 +130,6 @@ const SCALE_CONTENT = {
 
 export default function ScaleContextWidget({ view }) {
   const content = SCALE_CONTENT[view];
-  const [expanded, setExpanded] = useState(false);
 
   if (!content) return null;
 
@@ -181,35 +180,27 @@ export default function ScaleContextWidget({ view }) {
         {content.probability}
       </Typography>
 
-      {expanded && (
-        <>
-          <SectionLabel>Perspective</SectionLabel>
-          <Typography
-            sx={{
-              color: "var(--theme-text)",
-              fontSize: "0.55rem",
-              lineHeight: 1.5,
-              opacity: 0.85,
-            }}
-          >
-            {content.perspective}
-          </Typography>
-        </>
-      )}
-
-      <Typography
-        className="ui-expand-toggle"
-        onClick={() => setExpanded((v) => !v)}
-        sx={{
-          color: "var(--theme-secondary)",
-          fontSize: "0.5rem",
-          mt: 0.75,
-          cursor: "pointer",
-          userSelect: "none",
-        }}
-      >
-        {expanded ? "\u25B2 Less" : "\u25BC More"}
-      </Typography>
+      <details>
+        <summary
+          className="ui-scale-perspective"
+          onKeyDown={(event) => {
+            // Enter and Space also trigger scene zoom at the window level.
+            if (event.key === "Enter" || event.key === " ") event.stopPropagation();
+          }}
+        >
+          Perspective
+        </summary>
+        <Typography
+          sx={{
+            color: "var(--theme-text)",
+            fontSize: "0.55rem",
+            lineHeight: 1.5,
+            opacity: 0.85,
+          }}
+        >
+          {content.perspective}
+        </Typography>
+      </details>
     </HudWidget>
   );
 }

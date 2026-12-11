@@ -692,7 +692,7 @@ function Scene({ baseKeyOffset, onKeyOffsetChange, view = "galaxy" }) {
         </Box>
 
         {/* Middle: Widget Columns */}
-        <Box sx={{ flex: 1, display: "flex", overflow: "hidden" }}>
+        <Box className="ui-scene-hud-middle" sx={{ flex: 1, display: "flex", overflow: "hidden" }}>
           {isInfoVisible && (
             <Box sx={{ width: 220, display: "flex", flexDirection: "column", gap: 0.75, p: 0.75, pointerEvents: "auto" }}>
               {view === "galaxy" && (
@@ -726,7 +726,7 @@ function Scene({ baseKeyOffset, onKeyOffsetChange, view = "galaxy" }) {
             </Box>
           )}
           <ZoomDepthGauge view={view} />
-          <Box sx={{ flex: 1, position: "relative", display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center", pb: 1.25 }}>
+          <Box className="ui-scene-stepper" sx={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center", pb: 1.25 }}>
             {/* Scale Stepper Pill — effortless 1-click ascent/descent all the way to Bitcoin Key */}
             <Box
               sx={{
@@ -896,7 +896,7 @@ function Scene({ baseKeyOffset, onKeyOffsetChange, view = "galaxy" }) {
             )}
           </Box>
           {isInfoVisible && (
-            <Box sx={{ width: 220, display: "flex", flexDirection: "column", gap: 0.75, p: 0.75, pointerEvents: "auto" }}>
+            <Box className="ui-scene-hud-context" sx={{ width: 220, display: "flex", flexDirection: "column", gap: 0.75, p: 0.75, pointerEvents: "auto" }}>
               {view === "galaxy" && <GalaxyKeyspaceWidget selectedBody={selectedBody} />}
               {view === "solarSystem" && selectedPlanet && <PlanetHoverWidget selectedPlanet={selectedPlanet} />}
               {view === "planet" && selectedPlanet && <PlanetDetailWidget selectedPlanet={selectedPlanet} />}
