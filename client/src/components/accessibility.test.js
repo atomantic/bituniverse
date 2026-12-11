@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { StaticRouter } from "../utils/router";
 import BreadcrumbNav from "./BreadcrumbNav";
 import ZoomDepthGauge from "./ZoomDepthGauge";
+import { Rail } from "./Explorer";
+import { HIERARCHY_LEVELS } from "../utils/keyspaceHierarchy";
 import KeyLookup from "./KeyLookup";
 import Bookmarks from "./Bookmarks";
 import ShareOverlay from "./ShareOverlay";
@@ -53,6 +55,17 @@ describe("Accessibility semantics", () => {
     expect(html).toContain('aria-label="Zoom depth"');
     expect(html).toContain('aria-current="step"');
     expect(html).toMatch(/<button[^>]*type="button"/);
+  });
+
+  it.each([0, 4, HIERARCHY_LEVELS.length - 1])("makes depth %i the zoom rail's only tab stop", (index) => {
+    const html = renderToStaticMarkup(<Rail index={index} move={() => {}} />);
+    expect(html).toContain('role="toolbar"');
+    const buttons = html.match(/<button[^>]*>/g);
+    expect(buttons).toHaveLength(HIERARCHY_LEVELS.length);
+    buttons.forEach((button, i) => {
+      expect(button).toContain(`tabindex="${i === index ? 0 : -1}"`);
+      expect(button.includes('aria-current="step"')).toBe(i === index);
+    });
   });
 
   it("Modal dialogs expose role=dialog, aria-modal=true, labelled headings, and native buttons", () => {
