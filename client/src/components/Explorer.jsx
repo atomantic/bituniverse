@@ -25,32 +25,54 @@ function Button({ name, label, children, ...props }) {
   );
 }
 
-function Rail({ index, move }) {
+export function Rail({ index, move }) {
   const track = useRef(null);
+  const [focused, setFocused] = useState(null);
   useEffect(() => {
     const bar = track.current;
     const active = bar.children[index];
+    if (bar.contains(document.activeElement)) active.focus({ preventScroll: true });
     bar.scrollTo({
       left: active.offsetLeft + (active.offsetWidth - bar.clientWidth) / 2,
       behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
     });
   }, [index]);
+  function browse(event, i) {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const last = levels.length - 1;
+    const target = {
+      ArrowLeft: Math.max(0, i - 1),
+      ArrowRight: Math.min(last, i + 1),
+      Home: 0,
+      End: last,
+    }[event.key];
+    if (target == null) return;
+    // Consume even boundary presses so the scene doesn't step to a sibling.
+    event.preventDefault();
+    track.current.children[target].focus();
+  }
   return (
-    <nav aria-label="Zoom depth" className="track" ref={track}>
-      {levels.map((l, i) => (
-        <button
-          key={l.id}
-          aria-current={i === index ? "step" : undefined}
-          className={i < index ? "past" : ""}
-          title={l.fullLabel}
-          onClick={() => move(i)}
-        >
-          <span>
-            <Icon name={l.id} size={23} />
-          </span>
-          {l.name}
-        </button>
-      ))}
+    <nav aria-label="Zoom depth">
+      <div className="track" ref={track} role="toolbar" aria-label="Choose a level">
+        {levels.map((l, i) => (
+          <button
+            key={l.id}
+            tabIndex={i === (focused ?? index) ? 0 : -1}
+            onFocus={() => setFocused(i)}
+            onBlur={() => setFocused(null)}
+            onKeyDown={(event) => browse(event, i)}
+            aria-current={i === index ? "step" : undefined}
+            className={i < index ? "past" : ""}
+            title={l.fullLabel}
+            onClick={() => move(i)}
+          >
+            <span>
+              <Icon name={l.id} size={23} />
+            </span>
+            {l.name}
+          </button>
+        ))}
+      </div>
     </nav>
   );
 }

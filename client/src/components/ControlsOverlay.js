@@ -6,6 +6,7 @@ const controls = [
   ["Enter selection", "Click / Enter"],
   ["Go up", "Esc / Backspace"],
   ["Previous / next", "←  →"],
+  ["Zoom rail (focused)", "← → / Home / End"],
   ["Random galaxy", "J"],
   ["Focus core / reset", "M / O"],
   ["Guided tour", "T"],

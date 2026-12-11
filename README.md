@@ -105,6 +105,7 @@ npm run build --prefix client
 
 | Key | Action |
 |-----|--------|
+| `Tab` to the zoom rail | Focus the current level. Browse with `←` `→`, jump to either end with `Home` / `End`, then press `Enter` or `Space` to visit the focused level. |
 | `←` `→` | Step between siblings at the current zoom level (including consecutive Bitcoin keys at depth 12) |
 | `Enter` / `Space` / `Click` | Zoom into hovered selection (or step down one level) |
 | `Esc` / `Backspace` | Ascend one level |
