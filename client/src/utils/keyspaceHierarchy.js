@@ -1,7 +1,7 @@
 import { KEYS_PER_GALAXY, TOTAL_KEYS } from "./constants";
 
-// Total galaxies in the 256-bit keyspace (floor(2^256 / KEYS_PER_GALAXY))
-export const TOTAL_GALAXIES = Number(TOTAL_KEYS / KEYS_PER_GALAXY);
+// Include the partial bucket at the end so every 256-bit value is addressable.
+export const TOTAL_GALAXIES = Number((TOTAL_KEYS - 1n) / KEYS_PER_GALAXY + 1n);
 
 // Subdivision factors at each level
 export const STARS_PER_GALAXY = BigInt(1000);
@@ -16,7 +16,6 @@ export const GRAINS_PER_GROUND = BigInt(10000000);       // 10^7
 export const MOLECULES_PER_GRAIN = BigInt(10000000);     // 10^7
 export const ATOMS_PER_MOLECULE = BigInt(10000000);      // 10^7
 export const QUARKS_PER_ATOM = BigInt(10000000);         // 10^7
-export const STRINGS_PER_QUARK = BigInt(100000);         // 10^5
 
 // Derived keys-per-unit
 export const KEYS_PER_STAR = KEYS_PER_GALAXY / STARS_PER_GALAXY;
@@ -29,11 +28,11 @@ export const KEYS_PER_GRAIN = KEYS_PER_GROUND / GRAINS_PER_GROUND;
 export const KEYS_PER_MOLECULE = KEYS_PER_GRAIN / MOLECULES_PER_GRAIN;
 export const KEYS_PER_ATOM = KEYS_PER_MOLECULE / ATOMS_PER_MOLECULE;
 export const KEYS_PER_QUARK = KEYS_PER_ATOM / QUARKS_PER_ATOM;
-export const KEYS_PER_STRING = KEYS_PER_QUARK / STRINGS_PER_QUARK;
+export const STRINGS_PER_QUARK = KEYS_PER_QUARK;
+export const KEYS_PER_STRING = 1n;
 
 // Visible items at each deep zoom level
-// (must match what each view actually renders, so arrow-key wrap and
-// auto-explore never land on an id with no visual representation)
+// Used for sampling and pointer targets. Navigation spans the full range.
 export const VISIBLE_REGIONS = 49;       // 7x7 lat/lon zones on planet
 export const VISIBLE_SECTORS = 308;      // 22x14 hex grid on globe
 export const VISIBLE_AREAS = 200;        // 20x10 hex grid tiles
@@ -47,9 +46,9 @@ export const VISIBLE_STRINGS = 500;      // gluon strings = SHA-256 keys
 // Canonical 12-level hierarchy metadata (single source of truth for routing,
 // depth gauge, breadcrumbs, key lookup, and auto-explore)
 export const HIERARCHY_LEVELS = [
-  { id: "galaxy",      depth: 1,  shortLabel: "GAL", name: "Galaxy",      fullLabel: "Galaxy (~10⁶⁵ keys)",      urlSegment: "galaxy",   paramName: "galaxyId",   next: "Star System" },
-  { id: "solarSystem", depth: 2,  shortLabel: "STR", name: "Star System", fullLabel: "Star System (~10⁶² keys)", urlSegment: "star",     paramName: "starId",     next: "Planet" },
-  { id: "planet",      depth: 3,  shortLabel: "PLN", name: "Planet",      fullLabel: "Planet (~10⁶¹ keys)",      urlSegment: "planet",   paramName: "planetId",   next: "Region" },
+  { id: "galaxy",      depth: 1,  shortLabel: "GAL", name: "Galaxy",      fullLabel: "Galaxy (~10⁶⁵ keys)",      urlSegment: "galaxy",   paramName: "galaxyId",   next: "Star System", keysPerUnit: KEYS_PER_GALAXY },
+  { id: "solarSystem", depth: 2,  shortLabel: "STR", name: "Star System", fullLabel: "Star System (~10⁶² keys)", urlSegment: "star",     paramName: "starId",     next: "Planet", keysPerUnit: KEYS_PER_STAR },
+  { id: "planet",      depth: 3,  shortLabel: "PLN", name: "Planet",      fullLabel: "Planet (~10⁶¹ keys)",      urlSegment: "planet",   paramName: "planetId",   next: "Region", keysPerUnit: KEYS_PER_PLANET },
   { id: "map",         depth: 4,  shortLabel: "RGN", name: "Region",      fullLabel: "Region (~10⁵⁴ keys)",      urlSegment: "region",   paramName: "regionId",   next: "Sector",      visible: VISIBLE_REGIONS,   total: REGIONS_PER_PLANET,  keysPerUnit: KEYS_PER_REGION },
   { id: "sector",      depth: 5,  shortLabel: "SEC", name: "Sector",      fullLabel: "Sector (~10⁴⁷ keys)",      urlSegment: "sector",   paramName: "sectorId",   next: "Area",        visible: VISIBLE_SECTORS,   total: SECTORS_PER_REGION,  keysPerUnit: KEYS_PER_SECTOR },
   { id: "region",      depth: 6,  shortLabel: "ARE", name: "Area",        fullLabel: "Area (~10⁴⁰ keys)",        urlSegment: "area",     paramName: "areaId",     next: "Ground",      visible: VISIBLE_AREAS,     total: AREAS_PER_SECTOR,    keysPerUnit: KEYS_PER_AREA },
@@ -200,4 +199,36 @@ export function keyToLocation(hexKey) {
     stringId: Number(stringId),
     path: `/galaxy/${galaxyId}/star/${starId}/planet/${planetId}/region/${regionId}/sector/${sectorId}/area/${areaId}/ground/${groundId}/grain/${grainId}/molecule/${moleculeId}/atom/${atomId}/quark/${quarkId}/string/${stringId}`,
   };
+}
+
+// Follow the same quotient/remainder boundaries as keyToLocation. A parent
+// may have a partial last child. Rendered particles are only samples.
+export function resolveLocation(view, params) {
+  let start = 0n;
+  let count = TOTAL_KEYS;
+  let siblings;
+  const ids = {};
+  for (const { id, paramName, keysPerUnit } of HIERARCHY_LEVELS) {
+    siblings = (count - 1n) / keysPerUnit + 1n;
+    const raw = String(params[paramName] ?? 0);
+    const n = /^-?\d+$/.test(raw) ? BigInt(raw) : 0n;
+    const index = ((n % siblings) + siblings) % siblings;
+    ids[paramName] = String(index);
+    const offset = index * keysPerUnit;
+    start += offset;
+    count = count - offset < keysPerUnit ? count - offset : keysPerUnit;
+    if (id === view) break;
+  }
+  return { start, count, siblings, ids, path: buildHierarchyPath(view, ids) };
+}
+
+export function stepLocation(view, params, delta) {
+  const { start, ids } = resolveLocation(view, params);
+  if (view === "quark") {
+    const next = (start + BigInt(delta) + TOTAL_KEYS) % TOTAL_KEYS;
+    return keyToLocation(next.toString(16)).path;
+  }
+  const { paramName } = HIERARCHY_BY_VIEW[view];
+  ids[paramName] = BigInt(ids[paramName]) + BigInt(delta);
+  return resolveLocation(view, ids).path;
 }

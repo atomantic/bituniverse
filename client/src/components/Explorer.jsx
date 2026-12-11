@@ -1,0 +1,266 @@
+import React, { useEffect, useRef, useState } from "react";
+import { HIERARCHY_LEVELS as levels } from "../utils/keyspaceHierarchy";
+import { Icon, Mark } from "./Icons";
+import GuidedTour from "./GuidedTour";
+import useSoundscape from "../utils/useSoundscape";
+
+export const shortcuts = {
+  f: ["lookup", "Find a location"],
+  k: ["bookmarks", "Bookmarks"],
+  h: ["history", "History"],
+  x: ["compare", "Compare scales"],
+  b: ["calculator", "Time calculator"],
+  a: ["auto", "Auto-explore"],
+  c: ["controls", "Controls"],
+  i: ["info", "Location details"],
+  s: ["share", "Share location"],
+};
+
+function Button({ name, label, children, ...props }) {
+  return (
+    <button title={label} aria-label={label} className="circle" {...props}>
+      <Icon name={name} />
+      {children}
+    </button>
+  );
+}
+
+function Rail({ index, move }) {
+  const track = useRef(null);
+  useEffect(() => {
+    const bar = track.current;
+    const active = bar.children[index];
+    bar.scrollTo({
+      left: active.offsetLeft + (active.offsetWidth - bar.clientWidth) / 2,
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    });
+  }, [index]);
+  return (
+    <nav aria-label="Zoom depth" className="track" ref={track}>
+      {levels.map((l, i) => (
+        <button
+          key={l.id}
+          aria-current={i === index ? "step" : undefined}
+          className={i < index ? "past" : ""}
+          title={l.fullLabel}
+          onClick={() => move(i)}
+        >
+          <span>
+            <Icon name={l.id} size={23} />
+          </span>
+          {l.name}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+export function Tools({ show }) {
+  return (
+    <div className="shade" onClick={() => show(null)}>
+      <section className="panel tools" role="dialog" aria-label="Tools" onClick={(e) => e.stopPropagation()}>
+        <Button className="circle dismiss" name="close" label="Close" onClick={() => show(null)} />
+        <h2>Tools</h2>
+        {Object.entries(shortcuts).map(([key, [id, label]]) => (
+          <button className="line" onClick={() => show(id)} key={id}>
+            {label}
+            <kbd>{key.toUpperCase()}</kbd>
+          </button>
+        ))}
+      </section>
+    </div>
+  );
+}
+
+function Quantity({ count }) {
+  if (count === 1n)
+    return (
+      <>
+        1 of 2<sup>256</sup> possible values
+      </>
+    );
+  const exp = count.toString().length - 1;
+  return (
+    <>
+      {exp < 8 ? (
+        count.toLocaleString("en-US")
+      ) : (
+        <>
+          ~10<sup>{exp}</sup>
+        </>
+      )}{" "}
+      possible keys
+    </>
+  );
+}
+
+export default function Explorer({
+  index,
+  title,
+  range,
+  move,
+  step,
+  random,
+  show,
+  startTour,
+  tour,
+  onCamera,
+  detail,
+  hovered,
+  auto,
+}) {
+  const level = levels[index];
+  const sound = useSoundscape(level.depth);
+  const [angles, setAngles] = useState(false);
+  const [angle, setAngle] = useState("Oblique");
+  useEffect(() => {
+    setAngles(false);
+    setAngle("Oblique");
+  }, [range.path]);
+  const next = levels[index + 1];
+  const action = next ? "Enter " + (next.id === "quark" ? next.name : next.name.toLowerCase()) : "Inspect bits";
+  return (
+    <div className="explorer">
+      <header>
+        <button className="brand" aria-label="BitUniverse home" onClick={() => move(0)}>
+          <Mark />
+          BitUniverse
+        </button>
+        <span className="tag">Bitcoin keyspace explorer</span>
+        <div className="actions">
+          {!tour && !auto && (
+            <>
+              <button className="glass guide" onClick={startTour}>
+                <Icon name="play" size={13} />
+                Guided tour
+              </button>
+              <Button name="search" label="Find a location" onClick={() => show("lookup")} />
+              <Button name="share" label="Share location" onClick={() => show("share")} />
+            </>
+          )}
+          {typeof AudioContext !== "undefined" && (
+            <Button
+              name={sound.enabled ? "sound" : "muted"}
+              label={sound.enabled ? "Mute sound" : "Enable sound"}
+              aria-pressed={sound.enabled}
+              onClick={sound.toggle}
+            />
+          )}
+          {!tour && !auto && <Button name="grid" label="Tools" onClick={() => show("tools")} />}
+        </div>
+      </header>
+      {!tour && !auto && (
+        <>
+          <div className="camera">
+            <Button name="plus" label="Zoom in" onClick={() => onCamera("in")} />
+            <Button name="minus" label="Zoom out" onClick={() => onCamera("out")} />
+            <Button
+              name="reset"
+              label="Reset camera"
+              onClick={() => {
+                setAngle("Oblique");
+                onCamera("reset");
+              }}
+            />
+            {document.fullscreenEnabled && (
+              <Button
+                name="expand"
+                label="Toggle fullscreen"
+                onClick={() =>
+                  (document.fullscreenElement
+                    ? document.exitFullscreen()
+                    : document.documentElement.requestFullscreen()
+                  ).catch(() => {})
+                }
+              />
+            )}
+          </div>
+          {index === 0 && (
+            <div
+              className="angles"
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget)) setAngles(false);
+              }}
+            >
+              <button className="glass" onClick={() => setAngles(!angles)} aria-expanded={angles}>
+                <Icon name="planet" size={17} />
+                {angle} view
+                <Icon name="down" size={14} />
+              </button>
+              {angles && (
+                <div>
+                  {["Oblique", "Edge-on", "Top", "Core"].map((a, i) => (
+                    <button
+                      key={a}
+                      onClick={() => {
+                        setAngle(a);
+                        setAngles(false);
+                        onCamera(["reset", "edge", "top", "core"][i]);
+                      }}
+                    >
+                      {a}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+          {index === 0 && hovered != null && <div className="target">Star {hovered} · Click to enter</div>}
+        </>
+      )}
+      <footer>
+        <div className="readout">
+          <div className="identity">
+            <div className="kicker">
+              <i /> {level.name} <span>/</span> {String(level.depth).padStart(2, "0")} of 12
+            </div>
+            <div className="name">
+              <h1 key={title} aria-live="polite">
+                {title}
+              </h1>
+              {!tour && !auto && (
+                <div className="siblings">
+                  <Button name="left" label={"Previous " + level.name} onClick={() => step(-1)} />
+                  <Button name="right" label={"Next " + level.name} onClick={() => step(1)} />
+                  {index === 0 && <Button name="shuffle" label="Random galaxy" onClick={random} />}
+                </div>
+              )}
+            </div>
+            <button className="details" onClick={() => show("info")} disabled={!!tour || auto}>
+              {detail && (
+                <span>
+                  {detail}
+                  <b>·</b>
+                </span>
+              )}
+              <span>
+                <Quantity count={range.count} />
+              </span>
+              {!tour && !auto && <Icon name="info" size={16} />}
+            </button>
+          </div>
+          {tour ? (
+            <GuidedTour index={index} move={move} {...tour} />
+          ) : (
+            !auto && (
+              <div className="actions descent">
+                {index > 0 && (
+                  <Button
+                    name="up"
+                    label={"Back to " + levels[index - 1].name}
+                    onClick={() => move(index - 1)}
+                  />
+                )}
+                <button className="primary" onClick={() => (next ? move(index + 1) : show("info"))}>
+                  {action}
+                  <Icon name={next ? "down" : "grid"} />
+                </button>
+              </div>
+            )
+          )}
+        </div>
+        <Rail index={index} move={move} />
+      </footer>
+    </div>
+  );
+}

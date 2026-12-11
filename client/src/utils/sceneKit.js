@@ -312,7 +312,7 @@ export function CameraArrival({
     isManualResetRef.current = false;
     camera.up.set(0, 1, 0);
     const end = new THREE.Vector3(position[0], position[1], position[2]);
-    const start = fromCurrent
+    const start = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? end : fromCurrent
       ? camera.position.clone()
       : new THREE.Vector3(
           position[0] + startOffset[0],

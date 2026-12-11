@@ -32,14 +32,18 @@ function loadBookmarks() {
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
   } catch {
-    // Corrupt storage should never brick the app — reset it
-    localStorage.removeItem(STORAGE_KEY);
+    // Storage may be unavailable in a restricted browser.
     return [];
   }
 }
 
 function saveBookmarks(bookmarks) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(bookmarks));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(bookmarks));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function formatDate(ts) {
@@ -210,9 +214,10 @@ export default function Bookmarks({ active, onClose, currentPath, currentView, c
   const navigate = useNavigate();
   const [bookmarks, setBookmarks] = useState(() => loadBookmarks());
 
+  const [saved, setSaved] = useState(true);
   // Sync to localStorage on change
   useEffect(() => {
-    saveBookmarks(bookmarks);
+    setSaved(saveBookmarks(bookmarks));
   }, [bookmarks]);
 
   // Close on Escape
@@ -301,7 +306,7 @@ export default function Bookmarks({ active, onClose, currentPath, currentView, c
               Bookmarks
             </Typography>
             <Typography sx={{ color: "var(--theme-accent)", fontSize: "0.5rem", opacity: 0.4 }}>
-              {bookmarks.length} saved
+              {saved ? bookmarks.length + " saved" : "Storage unavailable"}
             </Typography>
           </Box>
           <Box

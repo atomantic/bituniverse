@@ -80,7 +80,7 @@ export const ARM_Y_MEAN = 2400; // Kept smaller for elliptical shape
 
 // Camera settings — Y-up cinematic 3D oblique hero framing with breathing room for halo clusters
 export const CAMERA = {
-  position: [0, 8200, 17800],
+  position: [0, 10500, 18500],
   fov: 48,
   near: 1,
   far: 450000,
@@ -110,7 +110,7 @@ export const ORBIT_CONTROLS = {
 
 // Fog settings (distant subtle cosmic depth falloff)
 export const FOG = {
-  color: "#010208",
+  color: "#030619",
   near: 45000,
   far: 240000,
 };

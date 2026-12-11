@@ -382,7 +382,7 @@ export default function PlanetView({ onPlanetHover, onRegionHover }) {
         rotateSpeed={0.85}
       />
       <CameraArrival
-        position={[0, 7, 30]}
+        position={[0, 10, 41]}
         startOffset={[0, 12, 26]}
         target={[0, 0, 0]}
         controlsRef={controlsRef}

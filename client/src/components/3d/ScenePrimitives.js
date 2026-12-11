@@ -5,6 +5,7 @@ import React, {
   useMemo,
   useRef,
 } from "react";
+import { createSeededRandom } from "../../utils/sceneKit";
 import { createRoot } from "react-dom/client";
 import * as THREE from "three";
 import { OrbitControls as ThreeOrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -35,6 +36,7 @@ export function buildStarfieldData({
     return { positions, colors, sizes };
   }
 
+  const random = createSeededRandom("stars:" + safeCount);
   const color = new THREE.Color();
   const vec = new THREE.Vector3();
   const spherical = new THREE.Spherical();
@@ -42,11 +44,11 @@ export function buildStarfieldData({
   const increment = depth / safeCount;
 
   for (let i = 0; i < safeCount; i++) {
-    r -= increment * Math.random();
+    r -= increment * random();
     spherical.set(
       r,
-      Math.acos(1 - Math.random() * 2),
-      Math.random() * 2 * Math.PI
+      Math.acos(1 - random() * 2),
+      random() * 2 * Math.PI
     );
     vec.setFromSpherical(spherical);
     positions[i * 3] = vec.x;
@@ -58,7 +60,7 @@ export function buildStarfieldData({
     colors[i * 3 + 1] = color.g;
     colors[i * 3 + 2] = color.b;
 
-    sizes[i] = (0.5 + 0.5 * Math.random()) * factor;
+    sizes[i] = (0.5 + 0.5 * random()) * factor;
   }
 
   return { positions, colors, sizes };

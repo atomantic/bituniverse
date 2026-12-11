@@ -112,6 +112,7 @@ export const galaxyStarVertexShader = /* glsl */ `
 `;
 
 export const galaxyStarFragmentShader = /* glsl */ `
+  uniform float uPixelRatio;
   uniform float hoveredStarIndex;
   uniform float selectedStarIndex;
 
@@ -148,7 +149,7 @@ export const galaxyStarFragmentShader = /* glsl */ `
 
     float intensity = (core * 1.25 + halo + spikes) * vTwinkle * vNearAtten;
     // White-hot pinpoint core transitioning smoothly into rich spectral star hue
-    vec3 col = mix(vColor, vec3(1.0), clamp(core * 0.68, 0.0, 0.78)) * (0.42 + intensity * 0.85);
+    vec3 col = mix(vColor, vec3(1.0), clamp(core * 0.32, 0.0, 0.78)) * (0.42 + intensity * 0.85);
     float alpha = clamp((core + halo * 0.78 + spikes * 0.85) * vNearAtten, 0.0, 1.0);
 
     // Interactive cyan/gold target reticle ring on hovered / selected star
@@ -160,7 +161,7 @@ export const galaxyStarFragmentShader = /* glsl */ `
       alpha = max(alpha, ring * 0.95);
     }
 
-    gl_FragColor = vec4(col, alpha);
+    gl_FragColor = vec4(col, alpha * min(0.62, 0.7 * uPixelRatio));
   }
 `;
 
@@ -229,7 +230,7 @@ export const volumetricBulgeFragmentShader = /* glsl */ `
     // Part the golden core veil smoothly as camera flies in to inspect the Supermassive Black Hole!
     float camDistCore = length(uCameraLocal);
     float closeFade = smoothstep(620.0, 3200.0, camDistCore);
-    vec3 finalCol = accum * uIntensity * 0.72 * closeFade;
+    vec3 finalCol = accum * uIntensity * 1.36 * closeFade;
     float alpha = clamp(densitySum * uIntensity * 0.65 * closeFade, 0.0, 0.85);
 
     if (alpha < 0.002) discard;
@@ -563,5 +564,42 @@ export const deepFieldGalaxiesFragmentShader = /* glsl */ `
     vec3 col = mix(vColor, vec3(1.0, 0.97, 0.92), core * 0.65);
 
     gl_FragColor = vec4(col, alpha);
+  }
+`;
+
+// Gas between the discrete stars. Sample noise in the rotating frame of
+// the spiral so the fine filaments follow its pitch, even when seen edge-on.
+export const gasDiskVertex = /* glsl */ `
+  varying vec2 vDisk;
+  void main() {
+    vDisk = (uv - .5) * 2.6;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+  }
+`;
+export const gasDiskFragment = /* glsl */ `
+  ${NOISE_GLSL}
+  varying vec2 vDisk;
+  uniform float pitch;
+  uniform float arms;
+  uniform vec3 gas;
+  uniform vec3 glow;
+  void main() {
+    float r = length(vDisk);
+    if (r > 1.3) discard;
+    float turn = pitch * log(1. + 5. * r);
+    vec2 spiral = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * vDisk;
+    float warp = fbm2(spiral * 9.);
+    float lane = atan(spiral.y, spiral.x) + .27 * (warp - .5);
+    float density = .5 + .5 * cos(arms * lane);
+    float fog = fbm2(vDisk * 22. + warp * 2.);
+    float lace = fbm2(spiral * 95. + fog * 5.);
+    float strands = smoothstep(.31, .78, .45 * warp + .35 * fog + .38 * lace);
+    float trail = pow(density, 6.) + .19 * pow(1. - density, 5.) + .07;
+    vec3 dust = mix(glow, gas, smoothstep(.17,.56,r));
+    vec3 col = dust * strands * strands * trail * .88;
+    col += glow * exp(-7. * r) * (1.2 + fog * 2.);
+    col += vec3(.4, .12, .23) * pow(strands, 4.) * density * .56;
+    float fade = (1. - smoothstep(.58, 1.26, r)) * smoothstep(1500., 6800., length(cameraPosition));
+    gl_FragColor = vec4(col, fade);
   }
 `;

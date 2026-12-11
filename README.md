@@ -1,55 +1,42 @@
 <div align="center">
   <img src="./client/public/bituniverse-1024.png" alt="BitUniverse logo" width="88" />
   <h1>BitUniverse</h1>
-  <p><strong>An interactive 3D journey through all 2<sup>256</sup> possible Bitcoin private keys — from galaxies down to individual Planck-scale keys.</strong></p>
+  <p><strong>Fly from a spiral galaxy to a single 256-bit value, then flip a bit and see where you land.</strong></p>
   <p>
     <strong><a href="https://adameivy.com/bituniverse/">Launch Live Demo →</a></strong> ·
     <a href="#the-12-scale-layers">12 Scale Layers</a> ·
     <a href="#features">Features</a> ·
     <a href="#quick-start">Quick Start</a> ·
     <a href="#keyboard-controls">Controls</a> ·
-    <a href="./docs/bituniverse-demo.webm">Watch HD WebM</a>
+    <a href="./docs/bituniverse-demo.webm">Original WebM demo</a>
   </p>
 </div>
 
-<p align="center">
-  <img src="./docs/bituniverse-demo.gif" alt="BitUniverse 12-layer descent from Galaxy to individual 256-bit Bitcoin private key" width="100%" />
-</p>
-<p align="center">
-  <sub>Stepping through all 12 cosmic-to-quantum scales — from a 500,000-star spiral galaxy down to a live 256-bit Bitcoin private key superstring (<a href="./docs/bituniverse-demo.webm">HD WebM video</a>).</sub>
-</p>
+![BitUniverse explorer open on the spiral galaxy Xaremias](./docs/screenshots/explorer.jpg)
 
----
+## Take a trip
 
-## The Scale of 2<sup>256</sup>
+1. Start **Guided tour** or press **T**. Use the bottom row to jump between scales. On a phone, swipe the row to reveal more stops. Drag to orbit, pinch to zoom, and tap an object to enter it.
+2. At the last stop, choose **Inspect bits**. Flip the top left square. The number changes by 2²⁵⁵, moving you about 500 billion galaxies. **Undo all** returns to the original point.
+3. Open **Find a location** with **F** or from **Tools**. Type a public phrase and choose **Trace route**. The browser hashes your text locally using SHA-256, available over HTTPS or localhost. Try changing a single letter.
+4. **Share location** offers a link to a single stop or a complete playable tour. The destination is public. The original phrase stays out of the link.
 
-> Every Universe holds **1 trillion galaxies**. Every galaxy holds **100 billion stars**. Every star averages **10 planets**. Every planet averages **10<sup>19</sup> grains of sand**.
->
-> It takes **1.16 × 10<sup>34</sup> universes** — roughly *11.6 decillion* universes packed with sandy planets — to map every possible 256-bit key to a single grain. BitUniverse compresses that incomprehensible vastness into **12 continuous, deterministic 3D zoom layers** you can actually fly through.
+**Use public examples only.** Locations can appear in URLs, browser history, bookmarks and server logs. Never enter wallet keys or seed phrases, or use a displayed value to hold funds.
+
+![A guided tour paused at Zopu, a ringed planet](./docs/screenshots/tour.jpg)
 
 ## The 12 Scale Layers
 
-| Galaxy (`~10⁶⁵` keys) | Star System (`~10⁶²` keys) | Planet (`~10⁶¹` keys) |
-| :---: | :---: | :---: |
-| ![Galaxy](./docs/screenshots/01-galaxy.png) | ![Star System](./docs/screenshots/02-solar-system.png) | ![Planet](./docs/screenshots/03-planet.png) |
-| <sub>500k-star spiral galaxies with dual-layer procedural nebulae</sub> | <sub>Boiling photosphere star, volumetric corona, 2,400-asteroid belt & lit planets</sub> | <sub>10 GPU-shaded planet biomes, clouds, Rayleigh atmosphere, Cassini rings & 7×7 region scanner</sub> |
+BitUniverse maps all 2²⁵⁶ binary patterns, including zero and the values outside the valid Bitcoin private key range. The inspector identifies whether a value is in range. Each visual scale subdivides a contiguous interval of integers. A scene renders samples, while the arrow keys and hex lookup can navigate beyond the samples.
 
-| Orbital Region (`~10⁵⁴` keys) | Sand Grain Field (`~10²⁶` keys) | Crystal Lattice (`~10¹⁹` keys) |
-| :---: | :---: | :---: |
-| ![Orbital Region](./docs/screenshots/04-region.png) | ![Sand Grain Field](./docs/screenshots/05-sand-grains.png) | ![Crystal Lattice](./docs/screenshots/06-crystal-lattice.png) |
-| <sub>Biome-matched sculpted terrain, animated ocean/magma shader & LIDAR survey grid</sub> | <sub>2,000 faceted macro mineral & quartz grains on a sunlit sediment bed</sub> | <sub>729-node tetrahedral silicate lattice oscillating inside a translucent quartz grain</sub> |
-
-| Molecular Cloud (`~10¹²` keys) | Hadron Nucleus & Quarks (`~10⁵` keys) | 256-Bit Bitcoin Key (`1` key) |
-| :---: | :---: | :---: |
-| ![Molecular Cloud](./docs/screenshots/07-molecule.png) | ![Hadron Nucleus & Quarks](./docs/screenshots/08-atom-quarks.png) | ![256-Bit Bitcoin Key](./docs/screenshots/09-bitcoin-key.png) |
-| <sub>500-atom helical macromolecule with covalent bonds & volumetric electron cloud</sub> | <sub>500 QCD quarks in nucleon triplets, gluon arcs & orbiting electron wavepackets</sub> | <sub>Live 256-bit Calabi-Yau superstring resonator, 16×16 bit matrix, hex key & educational WIF</sub> |
+There are one trillion full galaxy intervals and one small remainder. Whole-number division can also leave a smaller final interval at deeper levels. Open **Location details** to see exact counts and hexadecimal endpoints.
 
 <details>
 <summary><strong>Full 12-level hierarchy breakdown (all 12 levels)</strong></summary>
 
 | # | Layer | Keys / Unit | Visual Scale |
 |---:|---|---|---|
-| 1 | **Galaxy** | `~10⁶⁵` | 500k-star procedural spiral galaxy & dual-layer nebulae |
+| 1 | **Galaxy** | `~10⁶⁵` | 280k-star procedural spiral galaxy & dual-layer nebulae |
 | 2 | **Star System** | `~10⁶²` | Boiling convective star, volumetric corona, asteroid belt & 10 orbiting worlds |
 | 3 | **Planet** | `~10⁶¹` | Procedural planet (10 biomes), cloud deck, atmosphere, rings, moons & 49 regions |
 | 4 | **Region** | `~10⁵⁴` | Orbital topographic slab with animated shader liquid & 308 survey sectors |
@@ -68,10 +55,12 @@
 
 ## Features
 
-- **12-Layer Continuous 3D Descent** — Fly seamlessly from galaxies to stars, planets, terrain, sand grains, crystal lattices, molecules, quarks, and individual 256-bit Bitcoin keys.
+- **Soundscape** — Enable sound in the top bar for an ambient chord and a different chime at each depth. The browser synthesizes audio locally.
+
+- **12-Layer 3D Descent** — Fly from galaxies to stars, planets, terrain, sand grains, crystal lattices, molecules, quarks, and individual 256-bit values.
 - **Procedural Determinism** — Zero stored universe data: every coordinate deterministically generates the exact same cosmic, geological, and quantum structure.
 - **Custom GLSL Shaders & Adaptive Bloom** — GPU simplex/fBm photospheres, multi-biome planets with Rayleigh atmospheric scattering, Cassini ring shadows, animated liquid/magma shaders, and quantum probability clouds.
-- **Live 256-Bit Bitcoin Key Inspector** — At the deepest layer, inspect all 256 bits materialized in 3D and as a 16×16 binary matrix, check secp256k1 validity and bit entropy, copy the 64-character hex key, or step through sequential keys (`←` / `→`) and watch the bits flip live.
+- **Live 256-Bit Bitcoin Key Inspector** — At the deepest layer, inspect all 256 bits materialized in 3D and as a 16×16 binary matrix, check scalar validity and the count of ones and zeros, copy the 64-character hex key, or step through sequential keys (`←` / `→`) and watch the bits flip live.
 - **Deep-Linkable URLs & Built-in Tools** — Every location down to a single key is shareable by URL, alongside Guided Tour (`t`), Key Lookup (`f`), Brute-Force Calculator (`b`), Scale Comparison (`x`), Bookmarks (`k`), History (`h`), and Auto-Explore (`a`).
 
 ---
@@ -120,14 +109,14 @@ npm run build --prefix client
 | `Enter` / `Space` / `Click` | Zoom into hovered selection (or step down one level) |
 | `Esc` / `Backspace` | Ascend one level |
 | `j` | Jump to a random galaxy across the full 256-bit keyspace |
-| `m` / `o` | Focus galaxy center / reset camera |
-| `t` | Guided tour across all 12 scales |
-| `f` | Key lookup — jump directly to any 256-bit hex key |
+| `m` / `o` | Focus galaxy core / reset camera |
+| `t` | Start or end a guided tour. Space pauses playback, and the arrows step between stops |
+| `f` | Hash a public phrase or look up a hexadecimal value |
 | `b` | Brute-force calculator |
 | `x` | Scale comparison |
 | `a` | Auto-explore |
 | `s` / `k` / `h` | Share link / Bookmarks / Navigation history |
-| `i` / `c` | Toggle info HUD / Controls overlay |
+| `i` / `c` | Location details or bit inspector / Controls |
 
 ### Deep-Linkable URL Routes
 

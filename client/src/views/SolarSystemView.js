@@ -502,7 +502,7 @@ function SolarSystem({ galaxyId, starId, onPlanetHover, onStarHover }) {
         zoomSpeed={1.2}
       />
       <CameraArrival
-        position={[62, 54, 96]}
+        position={[42, 36, 64]}
         startOffset={[28, 36, 52]}
         target={[0, 0, 0]}
         controlsRef={controlsRef}

@@ -5,6 +5,7 @@ import {
 } from "../../utils/galaxyConfigGenerator";
 import { starTypes } from "../../config/starDistributions";
 import {
+  gasDiskVertex, gasDiskFragment,
   galaxyStarVertexShader,
   galaxyStarFragmentShader,
   volumetricBulgeVertexShader,
@@ -172,6 +173,7 @@ export class Galaxy {
     this.sceneGroup = new THREE.Group();
     this.sceneGroup.add(this.backdropGroup);
     this.sceneGroup.add(this.rootGroup);
+    this.sceneGroup.rotation.z = 0.29;
 
     this.raycaster = new THREE.Raycaster();
     this.mouse = new THREE.Vector2();
@@ -198,6 +200,7 @@ export class Galaxy {
     // Shared procedural FBM sprite maps (cached, not disposed per galaxy)
     this.textures = getSharedProceduralTextures();
 
+    this.buildGasDisk();
     this.buildVolumetricBulge();
     this.buildBlackHoleCore();
     if (this.config.hasJets) {
@@ -213,6 +216,26 @@ export class Galaxy {
   // -------------------------------------------------------------------------
   // Layer 1: Single-Pass Raymarched 3D Triaxial Galactic Bulge
   // -------------------------------------------------------------------------
+  buildGasDisk() {
+    const cfg = this.config;
+    const diameter = cfg.diskRadius * 2.6;
+    const geometry = new THREE.PlaneGeometry(diameter, diameter);
+    geometry.rotateX(Math.PI / 2);
+    const material = new THREE.ShaderMaterial({
+      uniforms: {
+        pitch: { value: cfg.armTwist * cfg.spinDirection },
+        arms: { value: cfg.arms },
+        gas: { value: new THREE.Color(cfg.palette.nebulaPrimary[0]) },
+        glow: { value: new THREE.Color(0xff974c) },
+      },
+      vertexShader: gasDiskVertex, fragmentShader: gasDiskFragment,
+      transparent: true, side: THREE.DoubleSide, depthWrite: false,
+      blending: THREE.AdditiveBlending, forceSinglePass: true,
+    });
+    this.rootGroup.add(new THREE.Mesh(geometry, material));
+    this.disposables.push(geometry, material);
+  }
+
   buildVolumetricBulge() {
     const cfg = this.config;
     const rx = cfg.bulgeRadius * 1.5;
@@ -660,7 +683,7 @@ export class Galaxy {
       starTypes: starTypeIndices,
     };
 
-    const dpr = typeof window !== "undefined" ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+    const dpr = typeof window !== "undefined" ? Math.min(window.devicePixelRatio || 1, 1.6) : 1;
     const material = new THREE.ShaderMaterial({
       uniforms: {
         uTime: { value: 0 },
@@ -789,7 +812,7 @@ export class Galaxy {
     geometry.setAttribute("aSpin", new THREE.BufferAttribute(spins.subarray(0, idx), 1));
     geometry.computeBoundingSphere();
 
-    const dpr = typeof window !== "undefined" ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+    const dpr = typeof window !== "undefined" ? Math.min(window.devicePixelRatio || 1, 1.6) : 1;
     const material = new THREE.ShaderMaterial({
       uniforms: {
         uTime: { value: 0 },
@@ -902,7 +925,7 @@ export class Galaxy {
     geometry.setAttribute("aRotation", new THREE.BufferAttribute(rotations.subarray(0, idx), 1));
     geometry.computeBoundingSphere();
 
-    const dpr = typeof window !== "undefined" ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+    const dpr = typeof window !== "undefined" ? Math.min(window.devicePixelRatio || 1, 1.6) : 1;
     const material = new THREE.ShaderMaterial({
       uniforms: {
         uPixelRatio: { value: dpr },
@@ -976,7 +999,7 @@ export class Galaxy {
     geometry.setAttribute("aAspect", new THREE.BufferAttribute(aspects, 1));
     geometry.computeBoundingSphere();
 
-    const dpr = typeof window !== "undefined" ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+    const dpr = typeof window !== "undefined" ? Math.min(window.devicePixelRatio || 1, 1.6) : 1;
     const material = new THREE.ShaderMaterial({
       uniforms: { uPixelRatio: { value: dpr } },
       vertexShader: deepFieldGalaxiesVertexShader,
@@ -1002,6 +1025,13 @@ export class Galaxy {
   update(delta, camera) {
     const dt = Math.min(delta || 0.016, 0.05);
     this.time += dt;
+    // Point sprites are sized in pixels, so match the projected disk as
+    // the camera zooms out on a narrow screen.
+    const scale = Math.min(camera?.zoom ?? 1, 1);
+    const ratio = Math.min(globalThis.devicePixelRatio || 1, 1.6) * scale;
+    for (const cloud of [this.stars, this.dustLanes, this.nebulaClouds]) {
+      if (cloud) cloud.material.uniforms.uPixelRatio.value = ratio;
+    }
 
     // Gentle majestic galactic rotation
     this.rootGroup.rotation.y += dt * 0.012 * this.config.spinDirection;
@@ -1051,7 +1081,7 @@ export class Galaxy {
 
     const cameraDist = Math.max(camera.position.length(), 1);
     const vFovRad = THREE.MathUtils.degToRad((camera.fov || 48) * 0.5);
-    const worldPerPixel = (2 * cameraDist * Math.tan(vFovRad)) / rect.height;
+    const worldPerPixel = (2 * cameraDist * Math.tan(vFovRad)) / (rect.height * camera.zoom);
     this.raycaster.params.Points.threshold = Math.max(6, worldPerPixel * pixelTolerance);
 
     this.raycaster.setFromCamera(this.mouse, camera);

@@ -2,12 +2,12 @@ import React, { useEffect, useRef, useState, useCallback } from "react";
 import { useThree, useFrame } from "@react-three/fiber";
 import { Galaxy } from "../components/3d/Galaxy";
 import { CAMERA } from "../config/renderConfig";
-import { TOTAL_KEYS, KEYS_PER_GALAXY } from "../utils/constants";
+import { TOTAL_GALAXIES, STARS_PER_GALAXY } from "../utils/keyspaceHierarchy";
 import { useParams, useNavigate } from "../utils/router";
 
 // Helper function to wrap galaxy index across the 1 trillion galaxies
 function wrapGalaxyIndex(index) {
-  const totalGalaxies = Number(TOTAL_KEYS / KEYS_PER_GALAXY);
+  const totalGalaxies = TOTAL_GALAXIES;
   return ((index % totalGalaxies) + totalGalaxies) % totalGalaxies;
 }
 
@@ -122,7 +122,7 @@ function GalaxyWrapper({ galaxyIndex = 0, onStarHover, onGalaxyConfig }) {
     galaxyInstanceRef.current.onStarHover = onStarHover;
     galaxyInstanceRef.current.onStarClick = (star) => {
       if (star) {
-        navigate(`/galaxy/${galaxyIndex}/star/${star.index}`);
+        navigate(`/galaxy/${galaxyIndex}/star/${star.index % Number(STARS_PER_GALAXY)}`);
       }
     };
 

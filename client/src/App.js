@@ -1,52 +1,29 @@
 import Scene from "./Scene";
 import { Box } from "./components/ui/Primitives";
-import React, { useState } from "react";
+import React from "react";
 import "./theme.css";
-import {
-  BrowserRouter as Router,
-  Routes,
-  Route,
-  Navigate,
-} from "./utils/router";
+import { BrowserRouter as Router, Routes, Route, Navigate } from "./utils/router";
 
-// Deep zoom path built incrementally
-const P = "/galaxy/:galaxyId/star/:starId/planet/:planetId";
-const D1 = `${P}/region/:regionId`;
-const D2 = `${D1}/sector/:sectorId`;
-const D3 = `${D2}/area/:areaId`;
-const D4 = `${D3}/ground/:groundId`;
-const D5 = `${D4}/grain/:grainId`;
-const D6 = `${D5}/molecule/:moleculeId`;
-const D7 = `${D6}/atom/:atomId`;
-const D8 = `${D7}/quark/:quarkId`;
+import { HIERARCHY_LEVELS } from "./utils/keyspaceHierarchy";
+
+const routes = HIERARCHY_LEVELS.map(({ id }, i) => ({
+  id,
+  path: HIERARCHY_LEVELS.slice(0, i + 1)
+    .map((l) => `/${l.urlSegment}/:${l.paramName}`)
+    .join(""),
+}));
 
 function AppContent() {
-  const [baseKeyOffset, setBaseKeyOffset] = useState(0);
-
-  const sceneProps = {
-    baseKeyOffset,
-    onKeyOffsetChange: setBaseKeyOffset,
-  };
-
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", height: "100vh", background: "#000" }}>
+    <Box sx={{ display: "flex", flexDirection: "column", height: "100dvh", background: "#000" }}>
       <Box component="main" sx={{ flexGrow: 1, position: "relative", overflow: "hidden" }}>
         <Routes>
-            <Route path="/" element={<Scene {...sceneProps} />} />
-            <Route path="/galaxy/:galaxyId" element={<Scene {...sceneProps} />} />
-            <Route path="/galaxy/:galaxyId/star/:starId" element={<Scene {...sceneProps} view="solarSystem" />} />
-            <Route path={P} element={<Scene {...sceneProps} view="planet" />} />
-            <Route path={D1} element={<Scene {...sceneProps} view="map" />} />
-            <Route path={D2} element={<Scene {...sceneProps} view="sector" />} />
-            <Route path={D3} element={<Scene {...sceneProps} view="region" />} />
-            <Route path={D4} element={<Scene {...sceneProps} view="area" />} />
-            <Route path={D5} element={<Scene {...sceneProps} view="ground" />} />
-            <Route path={D6} element={<Scene {...sceneProps} view="grain" />} />
-            <Route path={D7} element={<Scene {...sceneProps} view="molecule" />} />
-            <Route path={D8} element={<Scene {...sceneProps} view="atom" />} />
-            <Route path={`${D8}/string/:stringId`} element={<Scene {...sceneProps} view="quark" />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+          <Route path="/" element={<Navigate to="/galaxy/0" replace />} />
+          {routes.map(({ id, path }) => (
+            <Route key={id} path={path} element={<Scene view={id} />} />
+          ))}
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
       </Box>
     </Box>
   );

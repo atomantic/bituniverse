@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useCallback, useState } from "react";
-import { Box, Typography } from "./ui/Primitives";
+import { Icon } from "./Icons";
 import { useNavigate } from "../utils/router";
 import {
   HIERARCHY_LEVELS,
@@ -124,114 +124,10 @@ export default function AutoExplore({ active, onClose }) {
 
   if (!active) return null;
 
-  const step = EXPLORE_STEPS[currentStep];
-  const progress = ((currentStep + 1) / EXPLORE_STEPS.length) * 100;
-
   return (
-    <Box
-      sx={{
-        position: "absolute",
-        top: 44,
-        left: "50%",
-        transform: "translateX(-50%)",
-        zIndex: 50,
-        pointerEvents: "auto",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        gap: 0.5,
-      }}
-    >
-      {/* Main indicator */}
-      <Box
-        onClick={onClose}
-        className="ui-auto-explore-pill"
-        sx={{
-          display: "flex",
-          alignItems: "center",
-          gap: 1.5,
-          padding: "6px 16px",
-          background: "rgba(10, 6, 30, 0.9)",
-          borderRadius: "20px",
-          cursor: "pointer",
-          backdropFilter: "blur(8px)",
-          transition: "border-color 0.3s",
-        }}
-      >
-        {/* Pulsing dot */}
-        <Box
-          sx={{
-            width: 6,
-            height: 6,
-            borderRadius: "50%",
-            background: "var(--theme-secondary)",
-            boxShadow: "0 0 8px var(--theme-glow-secondary)",
-            animation: "autoExplorePulse 2s ease-in-out infinite",
-          }}
-        />
-        <Typography
-          sx={{
-            color: "var(--theme-secondary)",
-            fontSize: "0.55rem",
-            textTransform: "uppercase",
-            letterSpacing: "0.15em",
-            fontWeight: 500,
-          }}
-        >
-          Auto-Explore
-        </Typography>
-        <Typography
-          sx={{
-            color: "var(--theme-accent)",
-            fontSize: "0.5rem",
-            opacity: 0.6,
-          }}
-        >
-          {step.label}
-        </Typography>
-        {cycleCount > 0 && (
-          <Typography
-            sx={{
-              color: "var(--theme-accent)",
-              fontSize: "0.45rem",
-              opacity: 0.4,
-            }}
-          >
-            #{cycleCount + 1}
-          </Typography>
-        )}
-        <Typography
-          sx={{
-            color: "var(--theme-accent)",
-            fontSize: "0.45rem",
-            opacity: 0.4,
-          }}
-        >
-          [A] stop
-        </Typography>
-      </Box>
-
-      {/* Progress bar */}
-      <Box
-        sx={{
-          width: 160,
-          height: 2,
-          background: "rgba(77, 244, 255, 0.1)",
-          borderRadius: 1,
-          overflow: "hidden",
-        }}
-      >
-        <Box
-          sx={{
-            width: `${progress}%`,
-            height: "100%",
-            background: "var(--theme-secondary)",
-            borderRadius: 1,
-            transition: "width 0.5s ease",
-            boxShadow: "0 0 4px var(--theme-glow-secondary)",
-          }}
-        />
-      </Box>
-    </Box>
+    <button className="glass auto-stop" onClick={onClose}>
+      <Icon name="pause" size={15}/> Stop auto-explore
+      <span>{cycleCount + 1} · {currentStep + 1}/{EXPLORE_STEPS.length}</span>
+    </button>
   );
 }
