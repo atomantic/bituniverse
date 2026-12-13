@@ -2,6 +2,7 @@ import React, { useEffect, useMemo } from "react";
 import { Box, Typography } from "./ui/Primitives";
 import { DEEP_ZOOM_LEVELS, HIERARCHY_BY_VIEW, KEYS_PER_PLANET, KEYS_PER_STAR } from "../utils/keyspaceHierarchy";
 import { TOTAL_KEYS, KEYS_PER_GALAXY } from "../utils/constants";
+import { AGE_OF_UNIVERSE_SECONDS, formatCount, formatPow10, searchStats, superscript } from "../utils/bruteForce";
 
 function bigIntLog10(bn) {
   const s = bn.toString();
@@ -45,6 +46,13 @@ const FLAVOR_COLOR = {
   btc: "rgba(247, 147, 26, 0.85)",
   keyspace: "rgba(77, 244, 255, 0.95)",
 };
+
+// Footnote thought experiment: everyone alive, a billion keys a second each,
+// for the whole age of the universe. Uses the population bar above.
+const EVERYONE = searchStats(
+  10 ** QUANTITIES.find((q) => q.id === "earth-pop").log10 * 1e9,
+  AGE_OF_UNIVERSE_SECONDS,
+);
 
 const AXIS_MIN = 0;
 const AXIS_MAX = 130;
@@ -160,7 +168,7 @@ export default function ScaleComparison({ active, onClose, view }) {
           {currentLog10 != null && (
             <ComparisonRow
               label={`Your current view (${labelForView(view)})`}
-              note={`~10^${currentLog10.toFixed(1)} keys`}
+              note={currentLog10 === 0 ? "1 key" : `~${formatCount(10 ** currentLog10)} keys`}
               log10={currentLog10}
               color="rgba(255, 224, 102, 0.9)"
               isCurrent
@@ -195,8 +203,8 @@ export default function ScaleComparison({ active, onClose, view }) {
         {/* Footnote */}
         <Box sx={{ mt: 2, pt: 1.5, borderTop: "1px solid rgba(77, 244, 255, 0.1)" }}>
           <Typography sx={{ color: "var(--theme-accent)", fontSize: "0.55rem", opacity: 0.55, lineHeight: 1.6 }}>
-            Even if every atom in the observable universe checked a billion keys per second
-            since the Big Bang, the search would still be only a billionth of one percent done.
+            Even if every person on Earth had checked a billion keys per second since the Big
+            Bang, together they would have tried just 1 key in every {formatPow10(EVERYONE.logShort)}.
             Bitcoin's security rests entirely on this absurd emptiness.
           </Typography>
         </Box>
@@ -268,14 +276,6 @@ function ComparisonRow({ label, note, log10, color, isKeyspace, isCurrent, curre
       </Box>
     </Box>
   );
-}
-
-function superscript(n) {
-  const map = { "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹" };
-  return String(n)
-    .split("")
-    .map((c) => map[c] ?? c)
-    .join("");
 }
 
 function labelForView(view) {
