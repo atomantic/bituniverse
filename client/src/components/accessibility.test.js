@@ -11,6 +11,7 @@ import ShareOverlay from "./ShareOverlay";
 import BruteForceCalculator from "./BruteForceCalculator";
 import NavigationHistory from "./NavigationHistory";
 import ScaleComparison from "./ScaleComparison";
+import Inspector, { BitEditor } from "./Inspector";
 
 describe("Accessibility semantics", () => {
   const origWindow = globalThis.window;
@@ -134,5 +135,39 @@ describe("Accessibility semantics", () => {
     expect(historyHtml).toContain('aria-current="location"');
     expect(historyHtml).toContain("Xaremias");
     expect(historyHtml).toContain("Valen");
+  });
+
+  it("Inspector and BitEditor expose modal semantics, a single matrix tab stop, and bit scale labels", () => {
+    const keyRange = {
+      start: 42n,
+      count: 1n,
+      ids: { galaxyId: "0", stringId: "42" },
+    };
+    const inspectorHtml = renderToStaticMarkup(
+      <StaticRouter location="/galaxy/0">
+        <Inspector range={keyRange} index={11} title="0000002A" move={() => {}} close={() => {}} />
+      </StaticRouter>
+    );
+    expect(inspectorHtml).toContain('role="dialog"');
+    expect(inspectorHtml).toContain('aria-modal="true"');
+    expect(inspectorHtml).toContain('aria-labelledby="inspector-title"');
+    expect(inspectorHtml).toContain('id="inspector-title"');
+    expect(inspectorHtml).toContain('aria-label="256-bit binary matrix"');
+    expect(inspectorHtml).toContain("View galaxy");
+    expect(inspectorHtml).toContain("~500 billion galaxies");
+
+    const editorHtml = renderToStaticMarkup(
+      <StaticRouter location="/galaxy/0">
+        <BitEditor value={42n} move={() => {}} close={() => {}} />
+      </StaticRouter>
+    );
+    const matrixChunk = editorHtml.split('aria-label="256-bit binary matrix"')[1].split("</div>")[0];
+    const bitButtons = matrixChunk.match(/<button[^>]*>/g) ?? [];
+    expect(bitButtons).toHaveLength(256);
+    expect(bitButtons.filter((b) => b.includes('tabindex="0"'))).toHaveLength(1);
+    expect(bitButtons.filter((b) => b.includes('tabindex="-1"'))).toHaveLength(255);
+    expect(bitButtons[0]).toContain('tabindex="0"');
+    expect(bitButtons[0]).toContain("Bit 255, value 0, flips by ~500 billion galaxies");
+    expect(bitButtons[255]).toContain("Bit 0, value 0, flips by 1 Bitcoin key");
   });
 });

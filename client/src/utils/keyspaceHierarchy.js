@@ -232,3 +232,76 @@ export function stepLocation(view, params, delta) {
   ids[paramName] = BigInt(ids[paramName]) + BigInt(delta);
   return resolveLocation(view, ids).path;
 }
+
+const LEVEL_UNIT_LABELS = {
+  galaxy: ["galaxy", "galaxies"],
+  solarSystem: ["star system", "star systems"],
+  planet: ["planet", "planets"],
+  map: ["region", "regions"],
+  sector: ["sector", "sectors"],
+  region: ["area", "areas"],
+  area: ["ground", "grounds"],
+  ground: ["grain", "grains"],
+  grain: ["molecule", "molecules"],
+  molecule: ["atom", "atoms"],
+  atom: ["quark", "quarks"],
+  quark: ["Bitcoin key", "Bitcoin keys"],
+};
+
+function formatBitJumpCount(units, exact) {
+  const prefix = exact ? "" : "~";
+  if (units >= 1e9) {
+    const billions = units / 1e9;
+    const text =
+      billions >= 100
+        ? Math.round(billions).toLocaleString("en-US")
+        : billions.toFixed(1).replace(/\.0$/, "");
+    return `${prefix}${text} billion`;
+  }
+  if (units >= 1e6) {
+    const millions = units / 1e6;
+    const text =
+      millions >= 100
+        ? Math.round(millions).toLocaleString("en-US")
+        : millions.toFixed(1).replace(/\.0$/, "");
+    return `${prefix}${text} million`;
+  }
+  if (units >= 10) {
+    return `${prefix}${Math.round(units).toLocaleString("en-US")}`;
+  }
+  const text = exact ? String(Math.round(units)) : units.toFixed(1).replace(/\.0$/, "");
+  return `${prefix}${text}`;
+}
+
+/**
+ * Describe the cosmic scale crossed when flipping a specific bit (0 = LSB, 255 = MSB).
+ * Uses exact BigInt ratios against HIERARCHY_LEVELS[k].keysPerUnit.
+ */
+export function describeBitScale(bitNumber) {
+  const bit = Math.max(0, Math.min(255, Math.floor(Number(bitNumber) || 0)));
+  const delta = 1n << BigInt(bit);
+  let level = HIERARCHY_LEVELS[HIERARCHY_LEVELS.length - 1];
+  for (const candidate of HIERARCHY_LEVELS) {
+    if (delta >= candidate.keysPerUnit) {
+      level = candidate;
+      break;
+    }
+  }
+  const exact = delta % level.keysPerUnit === 0n;
+  const tenths = (delta * 10n + level.keysPerUnit / 2n) / level.keysPerUnit;
+  const units = Number(tenths) / 10;
+  const [singular, plural] = LEVEL_UNIT_LABELS[level.id] || [
+    level.name.toLowerCase(),
+    level.name.toLowerCase() + "s",
+  ];
+  const amount = formatBitJumpCount(units, exact);
+  const unitLabel = units >= 0.95 && units < 1.05 ? singular : plural;
+  return {
+    bit,
+    delta,
+    level,
+    units,
+    exact,
+    jumpText: `${amount} ${unitLabel}`,
+  };
+}

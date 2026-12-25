@@ -515,6 +515,8 @@ header .actions {
   display: grid;
   grid-template-columns: repeat(16, 1fr);
   gap: 2px;
+  width: min(100%, 332px);
+  margin: 0 auto;
 }
 .matrix button {
   aspect-ratio: 1;
@@ -522,14 +524,148 @@ header .actions {
   color: #a9aaca;
   border-radius: 3px;
   font-size: 10px;
+  position: relative;
 }
 .matrix button[aria-pressed="true"] {
   background: #b79aff;
   color: #241739;
 }
+.matrix button.changed {
+  box-shadow: inset 0 0 0 1.5px #4df4ff;
+}
 .matrix button:hover {
   background: white;
   color: black;
+}
+.matrix button:focus-visible {
+  z-index: 2;
+}
+.panel.bit-inspector {
+  padding: 20px 24px;
+}
+.panel.bit-inspector h2 {
+  font-size: 26px;
+  margin: 4px 0 8px;
+}
+.panel .bit-lead {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.bit-readout {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  margin: 10px 0 8px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  background: #070917;
+  border: var(--border);
+  font-size: 12px;
+  color: #e4e6fa;
+}
+.bit-readout.idle {
+  color: #a9add0;
+}
+.bit-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: #ab87ff26;
+  border: 1px solid #c2adff66;
+  color: var(--lilac);
+  font-size: 11px;
+  font-weight: 560;
+  white-space: nowrap;
+  flex: none;
+}
+.bit-detail {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+  padding: 2px 0;
+}
+.bit-detail strong {
+  color: #fff;
+  font-weight: 600;
+}
+.bit-detail sup {
+  line-height: 0;
+}
+.panel .bit-metrics {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  color: #b7bad4;
+}
+.bit-destination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+.bit-galaxy {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.bit-galaxy strong {
+  font-size: 14px;
+  color: #fff;
+}
+.bit-galaxy span {
+  font-size: 12px;
+  color: #9ea3c2;
+  font-variant-numeric: tabular-nums;
+}
+.stage .bit-visit {
+  height: 28px;
+  padding: 0 10px;
+  gap: 4px;
+  border: var(--border);
+  border-radius: 99px;
+  background: #070917;
+  color: var(--lilac);
+  font-size: 12px;
+  font-weight: 540;
+  white-space: nowrap;
+  flex: none;
+}
+.stage .bit-visit:hover {
+  background: #aba2ed2c;
+  border-color: #c2adff78;
+  color: #fff;
+}
+.panel .bit-hex {
+  margin: 4px 0 10px;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.panel.bit-inspector .actions .glass {
+  height: 38px;
+  padding: 0 15px;
+  font-size: 13px;
+}
+.panel .bit-wif summary {
+  margin: 10px 0 6px;
+  font-size: 13px;
+}
+.panel .bit-wif code {
+  margin: 4px 0 8px;
+  font-size: 12.5px;
+}
+.panel .bit-disclaimer {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: #9ea3c2;
 }
 .tabs {
   display: flex;
@@ -1077,6 +1213,18 @@ header .actions {
   }
   .panel {
     padding: 20px;
+  }
+  .panel.bit-inspector {
+    padding: 16px;
+  }
+  .bit-readout {
+    flex-wrap: wrap;
+    padding: 6px 9px;
+    row-gap: 6px;
+  }
+  .bit-detail {
+    white-space: normal;
+    font-size: 11.5px;
   }
   .panel.compare {
     padding: 20px 16px;

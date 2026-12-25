@@ -8,6 +8,7 @@ import {
   buildHierarchyPath,
   buildHierarchyPathBySegment,
   computeHexKey,
+  describeBitScale,
   formatKeysCount,
   keyToLocation,
   randomGalaxyId,
@@ -187,6 +188,49 @@ describe("keyspaceHierarchy", () => {
       expect(/^\d+$/.test(id)).toBe(true);
       expect(BigInt(id)).toBeGreaterThanOrEqual(0n);
       expect(BigInt(id)).toBeLessThan(BigInt(TOTAL_GALAXIES));
+    });
+  });
+
+  describe("describeBitScale", () => {
+    it("maps bit 255 to ~500 billion galaxies and bit 0 to 1 Bitcoin key", () => {
+      const msb = describeBitScale(255);
+      expect(msb.bit).toBe(255);
+      expect(msb.delta).toBe(1n << 255n);
+      expect(msb.level.id).toBe("galaxy");
+      expect(msb.jumpText).toBe("~500 billion galaxies");
+
+      const lsb = describeBitScale(0);
+      expect(lsb.bit).toBe(0);
+      expect(lsb.delta).toBe(1n);
+      expect(lsb.level.id).toBe("quark");
+      expect(lsb.exact).toBe(true);
+      expect(lsb.jumpText).toBe("1 Bitcoin key");
+    });
+
+    it("spans every single hierarchy level monotonically across bits 0..255", () => {
+      const seen = new Set();
+      let prevDepth = 12;
+      for (let bit = 0; bit <= 255; bit++) {
+        const info = describeBitScale(bit);
+        expect(info.level.depth).toBeLessThanOrEqual(prevDepth);
+        expect(info.delta).toBeGreaterThanOrEqual(info.level.keysPerUnit);
+        if (info.level.depth > 1) {
+          const coarser = HIERARCHY_LEVELS[info.level.depth - 2];
+          expect(info.delta).toBeLessThan(coarser.keysPerUnit);
+        }
+        seen.add(info.level.id);
+        prevDepth = info.level.depth;
+      }
+      expect(seen.size).toBe(HIERARCHY_LEVELS.length);
+    });
+
+    it("formats exact Bitcoin key bits and quark boundary accurately", () => {
+      expect(describeBitScale(16).jumpText).toBe("65,536 Bitcoin keys");
+      expect(describeBitScale(16).exact).toBe(true);
+      expect(describeBitScale(17).level.id).toBe("atom");
+      expect(describeBitScale(17).jumpText).toBe("~1.1 quarks");
+      expect(describeBitScale(216).level.id).toBe("solarSystem");
+      expect(describeBitScale(217).level.id).toBe("galaxy");
     });
   });
 });

@@ -7,6 +7,7 @@ const controls = [
   ["Go up", "Esc / Backspace"],
   ["Previous / next", "←  →"],
   ["Zoom rail (focused)", "← → / Home / End"],
+  ["Bit grid (focused)", "← ↑ ↓ → / Space"],
   ["Random galaxy", "J"],
   ["Focus core / reset", "M / O"],
   ["Guided tour", "T"],

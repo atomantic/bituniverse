@@ -47,7 +47,15 @@ function onCamera(command) {
   window.dispatchEvent(new CustomEvent(cameraEvent, { detail: command }));
 }
 
-function SceneContent({ view, playing, onGalaxyConfig, onStarHover, onPlanetHover, onDeepHover }) {
+function SceneContent({
+  view,
+  playing,
+  onGalaxyConfig,
+  onStarHover,
+  onPlanetHover,
+  onDeepHover,
+  inspectedBit,
+}) {
   const { camera, size, pointer, gl } = useThree();
   const controlsRef = useRef();
   const { galaxyId } = useParams();
@@ -188,7 +196,7 @@ function SceneContent({ view, playing, onGalaxyConfig, onStarHover, onPlanetHove
       ) : view === "atom" ? (
         <AtomView onQuarkHover={onDeepHover} />
       ) : view === "quark" ? (
-        <QuarkView onStringHover={onDeepHover} />
+        <QuarkView onStringHover={onDeepHover} inspectedBit={inspectedBit} />
       ) : null}
 
       <BloomComposer
@@ -255,6 +263,7 @@ export default function Scene({ view = "galaxy" }) {
   const [star, setStar] = useState(null);
   const [planet, setPlanet] = useState(null);
   const [child, setChild] = useState(null);
+  const [inspectedBit, setInspectedBit] = useState(null);
   const [history, setHistory] = useState([]);
   const historyId = useRef(0);
   const trail = useRef(TOUR_TARGET);
@@ -325,7 +334,10 @@ export default function Scene({ view = "galaxy" }) {
   );
   const step = (delta) => navigate(stepLocation(view, params, delta), { replace: true });
   const random = () => navigate("/galaxy/" + randomGalaxyId());
-  const close = () => show(null);
+  const close = () => {
+    setInspectedBit(null);
+    show(null);
+  };
   const trace = (destination) => {
     trail.current = destination;
     close();
@@ -400,6 +412,7 @@ export default function Scene({ view = "galaxy" }) {
           onStarHover={setStar}
           onPlanetHover={setPlanet}
           onDeepHover={setChild}
+          inspectedBit={view === "quark" && panel === "info" ? inspectedBit : null}
         />
       </Canvas>
       <div key={view} className="arrival" />
@@ -428,6 +441,7 @@ export default function Scene({ view = "galaxy" }) {
               config={config}
               star={star}
               planet={planet}
+              onBitInspect={setInspectedBit}
             />
           )}
           {panel === "controls" && <ControlsOverlay isVisible onClose={close} />}

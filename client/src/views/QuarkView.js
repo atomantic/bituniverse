@@ -27,12 +27,18 @@ function torusKnotPoint(t, R = 3.4, r = 1.15, p = 3, q = 8) {
 }
 
 // Centerpiece hero: The 256-Bit Harmonic Superstring Singularity representing THIS EXACT Bitcoin Key!
-function BitcoinKeySingularity({ hexKey }) {
+function BitcoinKeySingularity({ hexKey, inspectedBit = null }) {
   const groupRef = useRef();
   const bitMeshRef = useRef();
   const coreRingRef = useRef();
+  const inspectRingRef = useRef();
+  const inspectedRef = useRef(inspectedBit);
+  inspectedRef.current = inspectedBit;
 
   const bits = useMemo(() => hexToBits(hexKey), [hexKey]);
+  const prevBitsRef = useRef(bits);
+  const clockTimeRef = useRef(0);
+  const flashRef = useRef({ indices: new Set(), at: -10 });
 
   // Continuous vibrating superstring ribbon along the (3, 8) torus knot
   const { ribbonGeo, bitPositions } = useMemo(() => {
@@ -77,26 +83,46 @@ function BitcoinKeySingularity({ hexKey }) {
   const dummy = useMemo(() => new THREE.Object3D(), []);
 
   useEffect(() => {
+    const prev = prevBitsRef.current;
+    if (prev !== bits) {
+      const changed = new Set();
+      for (let i = 0; i < 256; i++) {
+        if (prev[i] !== bits[i]) changed.add(i);
+      }
+      if (changed.size > 0 && changed.size <= 32) {
+        flashRef.current = { indices: changed, at: clockTimeRef.current };
+      }
+      prevBitsRef.current = bits;
+    }
+  }, [bits]);
+
+  useEffect(() => {
     if (!bitMeshRef.current) return;
     const colOneA = new THREE.Color("#ff61d8");
     const colOneB = new THREE.Color("#ffd166");
     const colZero = new THREE.Color("#1f9de0");
+    const colInspect = new THREE.Color("#ffffff");
 
     for (let i = 0; i < 256; i++) {
       const bit = bits[i];
+      const isInspected = i === inspectedBit;
       const p = bitPositions[i];
-      const radialBoost = bit === 1 ? 1.07 : 0.96;
+      const radialBoost = (bit === 1 ? 1.07 : 0.96) + (isInspected ? 0.04 : 0);
       dummy.position.set(p.x * radialBoost, p.y * radialBoost, p.z * radialBoost);
-      dummy.scale.setScalar(bit === 1 ? 1.25 : 0.68);
+      dummy.scale.setScalar(isInspected ? 2.05 : bit === 1 ? 1.25 : 0.68);
       dummy.updateMatrix();
       bitMeshRef.current.setMatrixAt(i, dummy.matrix);
 
-      const c = bit === 1 ? colOneA.clone().lerp(colOneB, (i % 32) / 31) : colZero;
+      const c = isInspected
+        ? colInspect
+        : bit === 1
+          ? colOneA.clone().lerp(colOneB, (i % 32) / 31)
+          : colZero;
       bitMeshRef.current.setColorAt(i, c);
     }
     bitMeshRef.current.instanceMatrix.needsUpdate = true;
     if (bitMeshRef.current.instanceColor) bitMeshRef.current.instanceColor.needsUpdate = true;
-  }, [bits, bitPositions, dummy]);
+  }, [bits, bitPositions, dummy, inspectedBit]);
 
   useEffect(
     () => () => {
@@ -109,31 +135,70 @@ function BitcoinKeySingularity({ hexKey }) {
   );
 
   useFrame(({ clock }, delta) => {
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     const t = clock.getElapsedTime();
-    coreFieldMat.uniforms.time.value = t;
-    if (groupRef.current) {
+    clockTimeRef.current = t;
+    coreFieldMat.uniforms.time.value = reduced ? 0 : t;
+    if (!reduced && groupRef.current) {
       groupRef.current.rotation.y += delta * 0.22;
       groupRef.current.rotation.z = Math.sin(t * 0.45) * 0.12;
     }
-    if (coreRingRef.current) {
+    if (!reduced && coreRingRef.current) {
       coreRingRef.current.rotation.x = t * 0.6;
       coreRingRef.current.rotation.y = -t * 0.45;
     }
     if (bitMeshRef.current) {
+      const inspected = inspectedRef.current;
+      const flashAge = t - flashRef.current.at;
+      const flashStrength =
+        !reduced && flashAge >= 0 && flashAge < 0.55
+          ? Math.sin((1 - flashAge / 0.55) * Math.PI)
+          : 0;
+      let inspectedPos = null;
       // Harmonic standing-wave shimmer across the 256 bit nodes
       for (let i = 0; i < 256; i++) {
         const bit = bits[i];
+        const isInspected = i === inspected;
+        const isFlashing = flashStrength > 0 && flashRef.current.indices.has(i);
         const p = bitPositions[i];
-        const wave = Math.sin(t * 3.2 - i * 0.25) * 0.05;
-        const radialBoost = (bit === 1 ? 1.07 : 0.96) + wave;
-        dummy.position.set(p.x * radialBoost, p.y * radialBoost, p.z * radialBoost);
-        const pulse = bit === 1 ? 1.18 + Math.sin(t * 4.0 + i * 0.3) * 0.22 : 0.65;
+        const wave = reduced ? 0 : Math.sin(t * 3.2 - i * 0.25) * 0.05;
+        const radialBoost = (bit === 1 ? 1.07 : 0.96) + wave + (isInspected ? 0.04 : 0);
+        const px = p.x * radialBoost;
+        const py = p.y * radialBoost;
+        const pz = p.z * radialBoost;
+        dummy.position.set(px, py, pz);
+        let pulse =
+          bit === 1
+            ? reduced
+              ? 1.25
+              : 1.18 + Math.sin(t * 4.0 + i * 0.3) * 0.22
+            : 0.65;
+        if (isFlashing) pulse += flashStrength * 0.75;
+        if (isInspected) {
+          pulse = Math.max(pulse, 2.05);
+          inspectedPos = [px, py, pz];
+        }
         dummy.scale.setScalar(pulse);
-        dummy.rotation.set(t + i * 0.1, t * 0.8, 0);
+        dummy.rotation.set(reduced ? i * 0.1 : t + i * 0.1, reduced ? 0 : t * 0.8, 0);
         dummy.updateMatrix();
         bitMeshRef.current.setMatrixAt(i, dummy.matrix);
       }
       bitMeshRef.current.instanceMatrix.needsUpdate = true;
+
+      if (inspectRingRef.current) {
+        if (inspectedPos) {
+          inspectRingRef.current.visible = true;
+          inspectRingRef.current.position.set(inspectedPos[0], inspectedPos[1], inspectedPos[2]);
+          if (!reduced) {
+            inspectRingRef.current.rotation.x = t * 1.9;
+            inspectRingRef.current.rotation.y = t * 1.3;
+          }
+        } else {
+          inspectRingRef.current.visible = false;
+        }
+      }
     }
   });
 
@@ -153,6 +218,32 @@ function BitcoinKeySingularity({ hexKey }) {
 
       {/* 256 individual bit crystals encoding this exact SHA-256 / Bitcoin private key */}
       <instancedMesh ref={bitMeshRef} args={[bitGeo, bitMat, 256]} />
+
+      {/* Luminous dual-ring targeting reticle locked to whichever bit is hovered or focused in the Bit Inspector */}
+      <group ref={inspectRingRef} visible={false}>
+        <mesh>
+          <torusGeometry args={[0.56, 0.04, 10, 32]} />
+          <meshBasicMaterial
+            color="#e7dfff"
+            transparent
+            opacity={0.95}
+            blending={THREE.AdditiveBlending}
+            depthWrite={false}
+            toneMapped={false}
+          />
+        </mesh>
+        <mesh rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.56, 0.032, 10, 32]} />
+          <meshBasicMaterial
+            color="#4df4ff"
+            transparent
+            opacity={0.8}
+            blending={THREE.AdditiveBlending}
+            depthWrite={false}
+            toneMapped={false}
+          />
+        </mesh>
+      </group>
 
       {/* Central Planck Singularity energy core */}
       <mesh material={coreFieldMat}>
@@ -280,7 +371,10 @@ function SiblingKeyField({ seedVal, activeStringId, onStringHover, onStringSelec
   }, [hoveredIdx, nodes, activeStringId]);
 
   useFrame((_, delta) => {
-    if (groupRef.current) {
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (!reduced && groupRef.current) {
       groupRef.current.rotation.y -= delta * 0.04;
     }
     if (!meshRef.current) return;
@@ -342,7 +436,7 @@ function SiblingKeyField({ seedVal, activeStringId, onStringHover, onStringSelec
   );
 }
 
-export default function QuarkView({ onStringHover }) {
+export default function QuarkView({ onStringHover, inspectedBit = null }) {
   const params = useParams();
   const navigate = useNavigate();
   const controlsRef = useRef();
@@ -436,7 +530,7 @@ export default function QuarkView({ onStringHover }) {
         startOffset={[0, 8, 15]}
         target={[0, 0, 0]}
         controlsRef={controlsRef}
-        resetKey={seedStr}
+        resetKey="quark"
       />
 
       <color attach="background" args={["#03010a"]} />
@@ -447,7 +541,7 @@ export default function QuarkView({ onStringHover }) {
       <pointLight position={[12, 8, 12]} intensity={1.4} color="#4df4ff" distance={45} />
       <pointLight position={[-10, -8, -10]} intensity={1.0} color="#ffd166" distance={40} />
 
-      <BitcoinKeySingularity hexKey={activeHexKey} />
+      <BitcoinKeySingularity hexKey={activeHexKey} inspectedBit={inspectedBit} />
       <SiblingKeyField
         seedVal={seedVal}
         activeStringId={activeStringNum}
