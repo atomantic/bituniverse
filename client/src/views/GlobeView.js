@@ -61,7 +61,7 @@ function colorForHeight(y, palette) {
 
 // Sculpted continuous planetary region relief + cutaway geological crust base
 function RegionRelief({ seedVal, theme }) {
-  const { terrainGeo, crustGeo } = useMemo(() => {
+  const { terrainGeo, crustGeo, rimEdgesGeo } = useMemo(() => {
     const segX = 140;
     const segZ = 96;
     const geo = new THREE.PlaneGeometry(SLAB_W, SLAB_D, segX, segZ);
@@ -91,15 +91,20 @@ function RegionRelief({ seedVal, theme }) {
     const base = new THREE.BoxGeometry(SLAB_W + 0.4, 1.4, SLAB_D + 0.4);
     base.translate(0, -2.55, 0);
 
-    return { terrainGeo: geo, crustGeo: base };
+    const rimBox = new THREE.BoxGeometry(SLAB_W + 0.6, 1.45, SLAB_D + 0.6);
+    const rimEdges = new THREE.EdgesGeometry(rimBox);
+    rimBox.dispose();
+
+    return { terrainGeo: geo, crustGeo: base, rimEdgesGeo: rimEdges };
   }, [seedVal, theme]);
 
   useEffect(
     () => () => {
       terrainGeo.dispose();
       crustGeo.dispose();
+      rimEdgesGeo.dispose();
     },
-    [terrainGeo, crustGeo]
+    [terrainGeo, crustGeo, rimEdgesGeo]
   );
 
   return (
@@ -111,8 +116,7 @@ function RegionRelief({ seedVal, theme }) {
         <meshStandardMaterial color="#0b0c18" roughness={0.95} metalness={0.2} />
       </mesh>
       {/* Glowing holographic surveyor rim frame around the region slab */}
-      <lineSegments position={[0, -1.85, 0]}>
-        <edgesGeometry args={[new THREE.BoxGeometry(SLAB_W + 0.6, 1.45, SLAB_D + 0.6)]} />
+      <lineSegments position={[0, -1.85, 0]} geometry={rimEdgesGeo}>
         <lineBasicMaterial color={theme.accent} transparent opacity={0.35} />
       </lineSegments>
     </group>

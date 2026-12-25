@@ -191,23 +191,43 @@ function EnvironmentalProps({ seedVal, cfg, theme }) {
     const aList = [];
 
     if (cfg.propMode === "valley") {
-      pGeo =
-        theme.featureType === "iceCrystals"
-          ? new THREE.OctahedronGeometry(0.24, 0)
-          : theme.featureType === "forest" || theme.featureType === "coralTrees"
-            ? new THREE.ConeGeometry(0.26, 0.95, 6)
+      const isIce = theme.featureType === "iceCrystals";
+      const isVent = theme.featureType === "ventSpires" || theme.featureType === "stormSpires";
+      pGeo = isIce
+        ? new THREE.OctahedronGeometry(0.24, 0)
+        : theme.featureType === "forest" || theme.featureType === "coralTrees"
+          ? new THREE.ConeGeometry(0.26, 0.95, 6)
+          : isVent
+            ? new THREE.ConeGeometry(0.24, 0.95, 6)
             : new THREE.CylinderGeometry(0.12, 0.28, 1.05, 6);
-      pMat = new THREE.MeshStandardMaterial({
-        color: theme.palette[2],
-        roughness: theme.featureType === "iceCrystals" ? 0.2 : 0.85,
-        metalness: theme.featureType === "iceCrystals" ? 0.35 : 0.08,
-        flatShading: true,
-      });
+      pMat = isIce
+        ? new THREE.MeshStandardMaterial({
+            color: "#ffffff",
+            emissive: "#1a6899",
+            emissiveIntensity: 0.38,
+            roughness: 0.22,
+            metalness: 0.12,
+            flatShading: true,
+          })
+        : isVent
+          ? new THREE.MeshStandardMaterial({
+              color: "#ffffff",
+              emissive: theme.accent,
+              emissiveIntensity: 0.24,
+              roughness: 0.65,
+              flatShading: true,
+            })
+          : new THREE.MeshStandardMaterial({
+              color: "#ffffff",
+              roughness: 0.85,
+              metalness: 0.08,
+              flatShading: true,
+            });
 
       aGeo = new THREE.DodecahedronGeometry(0.24, 0);
       aMat = new THREE.MeshStandardMaterial({
-        color: theme.palette[3],
-        roughness: 0.92,
+        color: "#ffffff",
+        roughness: isIce ? 0.38 : 0.92,
         flatShading: true,
       });
 
@@ -218,17 +238,20 @@ function EnvironmentalProps({ seedVal, cfg, theme }) {
         if (y < cfg.streamY + 0.35) continue;
         const s = 0.5 + rand() * 1.15;
         if (i < 250) {
+          const instanceColor = isIce
+            ? new THREE.Color(theme.palette[3 + Math.floor(rand() * 2)])
+            : new THREE.Color(theme.palette[1 + Math.floor(rand() * 2)]);
           pList.push({
             x,
             y: y + s * 0.32,
             z,
             sx: s,
-            sy: s * (theme.featureType === "iceCrystals" ? 2.1 : 1.15),
+            sy: s * (isIce ? 2.1 : 1.15),
             sz: s,
             rx: 0,
             ry: rand() * Math.PI * 2,
             rz: (rand() - 0.5) * 0.15,
-            color: new THREE.Color(theme.palette[1 + Math.floor(rand() * 2)]),
+            color: instanceColor,
           });
         } else {
           aList.push({
