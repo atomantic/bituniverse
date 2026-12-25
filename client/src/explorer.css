@@ -1284,44 +1284,169 @@ header .actions {
 
 /* Scale comparison */
 .panel.compare {
-  width: min(740px, 100%);
-  padding: 24px 28px;
+  width: min(760px, 100%);
+  padding: 20px 26px;
 }
 .panel.compare h2 {
-  font-size: 28px;
-  margin: 6px 0 10px;
+  font-size: 26px;
+  margin: 4px 0 8px;
 }
 .panel.compare .panel-lead {
   font-size: 13px;
-  line-height: 1.48;
-  margin-bottom: 14px;
+  line-height: 1.45;
+  margin-bottom: 12px;
+}
+.compare-levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+.panel .compare-level-btn {
+  height: 28px;
+  padding: 0 9px;
+  gap: 5px;
+  border: var(--border);
+  border-radius: 99px;
+  background: #070917;
+  color: #b7bad4;
+  font-size: 11.5px;
+  font-weight: 520;
+  white-space: nowrap;
+}
+.panel .compare-level-btn:hover {
+  background: #aba2ed24;
+  border-color: #c2adff55;
+  color: #ffffff;
+}
+.panel .compare-level-btn[aria-pressed="true"] {
+  background: rgba(255, 224, 102, 0.14);
+  border-color: rgba(255, 224, 102, 0.68);
+  color: #ffe885;
+  box-shadow: 0 0 12px rgba(255, 224, 102, 0.16);
+}
+.compare-here-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--lilac);
+  box-shadow: 0 0 6px rgba(194, 173, 255, 0.85);
+  flex: none;
+}
+.compare-spotlight {
+  padding: 10px 13px;
+  margin-bottom: 10px;
+  border-radius: 14px;
+  background: rgba(255, 224, 102, 0.06);
+  border: 1px solid rgba(255, 224, 102, 0.28);
+}
+.compare-spotlight-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+.compare-spotlight-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.compare-spotlight-icon {
+  display: inline-flex;
+  align-items: center;
+  color: #ffe066;
+}
+.compare-spotlight-title strong {
+  font: 600 14px/1.2 var(--display);
+  color: #fff6cc;
+}
+.compare-spotlight-meta {
+  font-size: 12px;
+  color: #cfd2ea;
+  font-variant-numeric: tabular-nums;
+}
+.compare-here-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 99px;
+  background: rgba(194, 173, 255, 0.14);
+  border: 1px solid rgba(194, 173, 255, 0.36);
+  color: var(--lilac);
+  font-size: 11px;
+  font-weight: 560;
+  white-space: nowrap;
+}
+.stage .compare-jump {
+  height: 26px;
+  padding: 0 10px;
+  gap: 4px;
+  border-radius: 99px;
+  border: 1px solid rgba(255, 224, 102, 0.48);
+  background: rgba(255, 224, 102, 0.14);
+  color: #ffe885;
+  font-size: 11.5px;
+  font-weight: 580;
+  white-space: nowrap;
+}
+.stage .compare-jump:hover {
+  background: rgba(255, 224, 102, 0.26);
+  border-color: rgba(255, 224, 102, 0.8);
+  color: #ffffff;
+}
+.panel .compare-spotlight-summary {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #e9ebfc;
+  text-wrap: pretty;
 }
 .compare-chart {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
 }
 .compare-row {
   display: grid;
   grid-template-columns: minmax(0, 224px) 114px minmax(0, 1fr);
   align-items: center;
   gap: 10px;
-  padding: 3px 8px;
+  padding: 2.5px 8px;
   border-radius: 8px;
 }
 .compare-row.keyspace {
   background: rgba(77, 244, 255, 0.07);
 }
 .compare-row.current {
-  background: rgba(255, 224, 102, 0.07);
+  background: rgba(255, 224, 102, 0.1);
+}
+.compare-row.nearest {
+  background: rgba(214, 220, 255, 0.055);
 }
 .compare-label {
-  font-size: 12.5px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  font-size: 12px;
   color: #d6d9ee;
   text-align: right;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.compare-nearest-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #ffe066;
+  box-shadow: 0 0 6px rgba(255, 224, 102, 0.75);
+  flex: none;
 }
 .compare-row.keyspace .compare-label {
   color: #6df6ff;
@@ -1330,6 +1455,10 @@ header .actions {
 .compare-row.current .compare-label {
   color: #ffe066;
   font-weight: 600;
+}
+.compare-row.nearest .compare-label {
+  color: #ffffff;
+  font-weight: 540;
 }
 .compare-note {
   font-size: 11.5px;
@@ -1340,7 +1469,7 @@ header .actions {
 }
 .compare-bar-track {
   position: relative;
-  height: 11px;
+  height: 10px;
   background: #d6dcff14;
   border-radius: 99px;
 }
@@ -1353,27 +1482,44 @@ header .actions {
   border-radius: 99px;
   transition: width 0.2s ease;
 }
-.compare-marker {
+.compare-guide {
   position: absolute;
   top: -3px;
   bottom: -3px;
-  width: 2px;
+  width: 1px;
   transform: translateX(-50%);
-  background: #ffe066;
-  box-shadow: 0 0 6px rgba(255, 224, 102, 0.8);
+  background: rgba(255, 224, 102, 0.34);
+  pointer-events: none;
+  transition: left 0.22s ease;
+}
+.compare-guide.nearest {
+  width: 2px;
+  background: rgba(255, 224, 102, 0.85);
+  box-shadow: 0 0 6px rgba(255, 224, 102, 0.7);
 }
 .compare-axis-row {
   display: grid;
   grid-template-columns: minmax(0, 224px) 114px minmax(0, 1fr);
   gap: 10px;
   padding: 0 8px;
-  margin-top: 6px;
+  margin-top: 5px;
 }
 .compare-axis {
   grid-column: 3;
   position: relative;
   height: 22px;
   border-top: 1px solid #d6dcff26;
+}
+.compare-axis-pin {
+  position: absolute;
+  top: -4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  transform: translateX(-50%);
+  background: #ffe066;
+  box-shadow: 0 0 8px rgba(255, 224, 102, 0.85);
+  transition: left 0.22s ease;
 }
 .compare-tick {
   position: absolute;
@@ -1394,12 +1540,12 @@ header .actions {
   background: #d6dcff45;
 }
 .panel .compare-footnote {
-  margin: 12px 0 0;
-  padding-top: 12px;
+  margin: 10px 0 0;
+  padding-top: 10px;
   border-top: var(--border);
-  font-size: 12.5px;
+  font-size: 12px;
   color: #a9add0;
-  line-height: 1.5;
+  line-height: 1.48;
 }
 
 /* Bookmarks & Navigation history */
@@ -1695,7 +1841,21 @@ header .actions {
     font-size: 11.5px;
   }
   .panel.compare {
-    padding: 20px 16px;
+    padding: 18px 14px;
+  }
+  .compare-levels {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+    margin-bottom: 9px;
+    overscroll-behavior-x: contain;
+  }
+  .compare-levels::-webkit-scrollbar {
+    display: none;
+  }
+  .compare-spotlight {
+    padding: 9px 11px;
   }
   .compare-row {
     grid-template-columns: 1fr auto;
@@ -1704,6 +1864,7 @@ header .actions {
     padding: 4px 8px;
   }
   .compare-label {
+    justify-content: flex-start;
     text-align: left;
     white-space: normal;
     font-size: 12px;

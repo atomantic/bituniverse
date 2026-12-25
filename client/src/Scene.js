@@ -573,7 +573,17 @@ export default function Scene({ view = "galaxy" }) {
               currentLabel={currentLabel}
             />
           )}
-          {panel === "compare" && <ScaleComparison active onClose={close} view={view} />}
+          {panel === "compare" && (
+            <ScaleComparison
+              active
+              onClose={close}
+              view={view}
+              onSelectLevel={(levelIndex) => {
+                move(levelIndex);
+                close();
+              }}
+            />
+          )}
         </Modal>
       )}
     </div>
