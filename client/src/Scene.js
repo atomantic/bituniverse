@@ -50,6 +50,7 @@ function onCamera(command) {
 function SceneContent({
   view,
   playing,
+  interactive = true,
   onGalaxyConfig,
   onStarHover,
   onPlanetHover,
@@ -172,11 +173,16 @@ function SceneContent({
       {view === "galaxy" ? (
         <GalaxiesView
           galaxyIndex={Number(galaxyId)}
+          interactive={interactive}
           onStarHover={onStarHover}
           onGalaxyConfig={onGalaxyConfig}
         />
       ) : view === "solarSystem" ? (
-        <SolarSystemView onPlanetHover={onPlanetHover} onStarHover={onStarHover} />
+        <SolarSystemView
+          interactive={interactive}
+          onPlanetHover={onPlanetHover}
+          onStarHover={onStarHover}
+        />
       ) : view === "planet" ? (
         <PlanetView onPlanetHover={onPlanetHover} onRegionHover={onDeepHover} />
       ) : view === "map" ? (
@@ -319,7 +325,12 @@ export default function Scene({ view = "galaxy" }) {
     if (!match) return;
     const destination = keyToLocation(match[1]);
     trail.current = destination;
-    setTour(destination);
+    setTour({
+      target: destination,
+      label: null,
+      hex: match[1].toUpperCase(),
+      custom: true,
+    });
     setPaused(false);
     navigate(resolveLocation("galaxy", destination).path, { replace: true });
   }, [hash, navigate]);
@@ -327,7 +338,7 @@ export default function Scene({ view = "galaxy" }) {
   const move = useCallback(
     (i) => {
       if (!levels[i]) return;
-      const target = tour || { ...trail.current, ...params };
+      const target = tour?.target || { ...trail.current, ...params };
       navigate(resolveLocation(levels[i].id, target).path, { replace: !!tour });
     },
     [navigate, params, tour],
@@ -338,16 +349,29 @@ export default function Scene({ view = "galaxy" }) {
     setInspectedBit(null);
     show(null);
   };
-  const trace = (destination) => {
+  const trace = (destination, meta = {}) => {
     trail.current = destination;
     close();
-    setTour(destination);
+    setTour({
+      target: destination,
+      label: meta.label ?? null,
+      hex:
+        meta.hex ??
+        resolveLocation("quark", destination).start.toString(16).padStart(64, "0").toUpperCase(),
+      custom: Boolean(meta.custom),
+    });
     setPaused(false);
     navigate(resolveLocation("galaxy", destination).path);
   };
   const hovered =
     index === 0 ? star && star.index % Number(STARS_PER_GALAXY) : index === 1 ? planet?.id : child;
   const endTour = () => setTour(null);
+  const finishTour = () => {
+    endTour();
+    show("info");
+  };
+  const tourPlaying = Boolean(tour && !paused && index < levels.length - 1);
+  const canvasInteractive = !tourPlaying && !auto;
 
   useEffect(() => {
     const keydown = (e) => {
@@ -365,9 +389,12 @@ export default function Scene({ view = "galaxy" }) {
       if (e.target.closest?.("button") && ["enter", " "].includes(key)) return;
       if (tour) {
         if (["escape", "t"].includes(key)) endTour();
+        else if (key === "enter" && index === levels.length - 1) finishTour();
         else if (["arrowright", "n", "enter"].includes(key)) move(index + 1);
         else if (["arrowleft", "p"].includes(key)) move(index - 1);
-        else if (key === " ") setPaused((p) => !p);
+        else if (key === " " && index < levels.length - 1) setPaused((p) => !p);
+        else if (key === "o" && canvasInteractive) onCamera("reset");
+        else if (key === "m" && !index && canvasInteractive) onCamera("core");
         else return;
       } else if (shortcuts[key]) show(shortcuts[key][0]);
       else if (key === "t") trace(TOUR_TARGET);
@@ -400,14 +427,15 @@ export default function Scene({ view = "galaxy" }) {
           position: "absolute",
           inset: 0,
           isolation: "isolate",
-          pointerEvents: tour || auto ? "none" : "auto",
+          pointerEvents: canvasInteractive ? "auto" : "none",
         }}
       >
         <color attach="background" args={[FOG.color]} />
         <fog attach="fog" args={[FOG.color, FOG.near, FOG.far]} />
         <SceneContent
           view={view}
-          playing={(!!tour && !paused) || auto}
+          playing={tourPlaying || auto}
+          interactive={canvasInteractive}
           onGalaxyConfig={setConfig}
           onStarHover={setStar}
           onPlanetHover={setPlanet}
@@ -423,11 +451,12 @@ export default function Scene({ view = "galaxy" }) {
           tour && {
             paused,
             setPaused,
+            label: tour.label,
+            hex: tour.hex,
+            custom: tour.custom,
+            range,
             close: endTour,
-            finish: () => {
-              endTour();
-              show("info");
-            },
+            finish: finishTour,
           }
         }
       />

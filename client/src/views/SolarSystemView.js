@@ -420,7 +420,7 @@ function LivingStar({ starColor, seed, isHovered, onHover, onUnhover, onClick })
   );
 }
 
-function SolarSystem({ galaxyId, starId, onPlanetHover, onStarHover }) {
+function SolarSystem({ galaxyId, starId, interactive = true, onPlanetHover, onStarHover }) {
   const controlsRef = useRef();
   const navigate = useNavigate();
   const [hoveredPlanet, setHoveredPlanet] = useState(null);
@@ -449,6 +449,13 @@ function SolarSystem({ galaxyId, starId, onPlanetHover, onStarHover }) {
   useEffect(() => {
     onPlanetHover?.(hoveredPlanet);
   }, [hoveredPlanet, onPlanetHover]);
+
+  useEffect(() => {
+    if (interactive) return;
+    setHoveredPlanet(null);
+    setHoveredStar(false);
+    document.body.style.cursor = "default";
+  }, [interactive]);
 
   useEffect(
     () => () => {
@@ -525,7 +532,7 @@ function SolarSystem({ galaxyId, starId, onPlanetHover, onStarHover }) {
   );
 }
 
-export default function SolarSystemView({ onPlanetHover, onStarHover }) {
+export default function SolarSystemView({ interactive = true, onPlanetHover, onStarHover }) {
   const { galaxyId, starId } = useParams();
   const navigate = useNavigate();
 
@@ -544,6 +551,7 @@ export default function SolarSystemView({ onPlanetHover, onStarHover }) {
     <SolarSystem
       galaxyId={galaxyId}
       starId={starId}
+      interactive={interactive}
       onPlanetHover={onPlanetHover}
       onStarHover={onStarHover}
     />

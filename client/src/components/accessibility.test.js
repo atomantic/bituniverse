@@ -12,6 +12,8 @@ import BruteForceCalculator from "./BruteForceCalculator";
 import NavigationHistory from "./NavigationHistory";
 import ScaleComparison from "./ScaleComparison";
 import Inspector, { BitEditor } from "./Inspector";
+import GuidedTour, { TOUR_TARGET } from "./GuidedTour";
+import { resolveLocation } from "../utils/keyspaceHierarchy";
 
 describe("Accessibility semantics", () => {
   const origWindow = globalThis.window;
@@ -169,5 +171,24 @@ describe("Accessibility semantics", () => {
     expect(bitButtons[0]).toContain('tabindex="0"');
     expect(bitButtons[0]).toContain("Bit 255, value 0, flips by ~500 billion galaxies");
     expect(bitButtons[255]).toContain("Bit 0, value 0, flips by 1 Bitcoin key");
+  });
+
+  it("GuidedTour renders native button controls, live caption, and aria-hidden progress bar", () => {
+    const html = renderToStaticMarkup(
+      <GuidedTour
+        index={0}
+        move={() => {}}
+        finish={() => {}}
+        close={() => {}}
+        paused={false}
+        setPaused={() => {}}
+        range={resolveLocation("galaxy", TOUR_TARGET)}
+      />
+    );
+    expect(html).toContain('aria-live="polite"');
+    expect(html).toContain('class="tour-progress" aria-hidden="true"');
+    const buttons = html.match(/<button[^>]*>/g) ?? [];
+    expect(buttons).toHaveLength(4);
+    buttons.forEach((btn) => expect(btn).toContain('type="button"'));
   });
 });
