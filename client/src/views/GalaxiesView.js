@@ -11,7 +11,7 @@ function wrapGalaxyIndex(index) {
   return ((index % totalGalaxies) + totalGalaxies) % totalGalaxies;
 }
 
-function GalaxyWrapper({ galaxyIndex = 0, onStarHover, onGalaxyConfig }) {
+function GalaxyWrapper({ galaxyIndex = 0, interactive = true, onStarHover, onGalaxyConfig }) {
   const galaxyInstanceRef = useRef(null);
   const { camera, gl, events } = useThree();
   const navigate = useNavigate();
@@ -102,18 +102,31 @@ function GalaxyWrapper({ galaxyIndex = 0, onStarHover, onGalaxyConfig }) {
       galaxyInstanceRef.current.handleClick(event, camera, canvas);
     };
 
+    const handlePointerLeave = () => {
+      galaxyInstanceRef.current?.clearHover();
+      canvas.style.cursor = "default";
+    };
+
     targetEl.addEventListener("pointerdown", handlePointerDown);
     window.addEventListener("pointerup", handlePointerUp);
     targetEl.addEventListener("mousemove", handleMouseMove);
     targetEl.addEventListener("click", handleClick);
+    canvas.addEventListener("pointerleave", handlePointerLeave);
     return () => {
       targetEl.removeEventListener("pointerdown", handlePointerDown);
       window.removeEventListener("pointerup", handlePointerUp);
       targetEl.removeEventListener("mousemove", handleMouseMove);
       targetEl.removeEventListener("click", handleClick);
+      canvas.removeEventListener("pointerleave", handlePointerLeave);
       canvas.style.cursor = "default";
     };
   }, [camera, galaxyObject, gl, events]);
+
+  useEffect(() => {
+    if (interactive) return;
+    galaxyInstanceRef.current?.clearHover();
+    gl.domElement.style.cursor = "default";
+  }, [interactive, gl]);
 
   // Wire up star hover and star click navigation callbacks
   useEffect(() => {
@@ -147,6 +160,7 @@ function GalaxyWrapper({ galaxyIndex = 0, onStarHover, onGalaxyConfig }) {
 
 export default function GalaxiesView({
   galaxyIndex: propGalaxyIndex,
+  interactive = true,
   onStarHover,
   onGalaxyConfig,
 }) {
@@ -159,6 +173,7 @@ export default function GalaxiesView({
   return (
     <GalaxyWrapper
       galaxyIndex={initialIndex}
+      interactive={interactive}
       onStarHover={onStarHover}
       onGalaxyConfig={onGalaxyConfig}
     />

@@ -1157,6 +1157,18 @@ export class Galaxy {
     return null;
   }
 
+  clearHover() {
+    if (this.hoveredStarIndex !== -1) {
+      this.hoveredStarIndex = -1;
+      if (this.stars?.material?.uniforms?.hoveredStarIndex) {
+        this.stars.material.uniforms.hoveredStarIndex.value = -1;
+      }
+      if (this.onStarHover) {
+        this.onStarHover(null);
+      }
+    }
+  }
+
   clearSelection() {
     this.selectedStarIndex = -1;
     if (this.stars?.material?.uniforms?.selectedStarIndex) {

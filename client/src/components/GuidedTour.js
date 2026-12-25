@@ -1,5 +1,10 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { HIERARCHY_LEVELS } from "../utils/keyspaceHierarchy";
 import { Icon } from "./Icons";
+
+export const TOUR_STEP_MS = 5500;
+const MIN_RESUME_MS = 400;
+const MAX_LABEL_CHARS = 28;
 
 // One coordinate, revealed one scale at a time.
 export const TOUR_TARGET = {
@@ -32,27 +37,146 @@ export const CAPTIONS = [
   "One point out of 2²⁵⁶. Each crystal on the loop represents one of its 256 bits.",
 ];
 
-export default function GuidedTour({ index, move, finish, close, paused, setPaused }) {
-  const [hidden, setHidden] = useState(document.hidden);
+export function formatTourContext({ label, hex, custom } = {}) {
+  const cleanLabel = typeof label === "string" ? label.trim() : "";
+  if (cleanLabel) {
+    const clipped =
+      cleanLabel.length > MAX_LABEL_CHARS
+        ? cleanLabel.slice(0, MAX_LABEL_CHARS - 1).trimEnd() + "…"
+        : cleanLabel;
+    return `Tracing “${clipped}”`;
+  }
+  const cleanHex = typeof hex === "string" ? hex.trim().replace(/^0x/i, "").toUpperCase() : "";
+  if (custom && cleanHex) {
+    return `Tracing ···${cleanHex.slice(-8)}`;
+  }
+  return "Guided tour";
+}
+
+export function formatStepFactor(index, range) {
+  const level = HIERARCHY_LEVELS[index];
+  if (!level) return "";
+  if (index === 0) {
+    if (range?.count != null && range.count < level.keysPerUnit) {
+      return "Remainder galaxy";
+    }
+    return "1 of 10¹² galaxies";
+  }
+  if (index === 1) {
+    if (range?.siblings != null && range.siblings < 1000n) {
+      return `÷ ${Number(range.siblings).toLocaleString("en-US")}`;
+    }
+    return "÷ 1,000";
+  }
+  if (index === 2) {
+    if (range?.siblings != null && range.siblings < 10n) {
+      return `÷ ${Number(range.siblings).toLocaleString("en-US")}`;
+    }
+    return "÷ 10";
+  }
+  if (index < HIERARCHY_LEVELS.length - 1) {
+    if (range?.siblings != null && range.siblings < 10000000n) {
+      return `÷ ${Number(range.siblings).toLocaleString("en-US")}`;
+    }
+    return "÷ 10⁷";
+  }
+  const finalSiblings = range?.siblings ?? level.total;
+  return `÷ ${Number(finalSiblings).toLocaleString("en-US")}`;
+}
+
+export function describeTourStep(index, { range, label, hex, custom, paused } = {}) {
   const last = index === CAPTIONS.length - 1;
+  return {
+    last,
+    contextLabel: formatTourContext({ label, hex, custom }),
+    stepFactor: formatStepFactor(index, range),
+    statusHint: last ? "Arrived · Drag to orbit" : paused ? "Paused · Drag to orbit" : null,
+    canOrbit: Boolean(paused || last),
+  };
+}
+
+export default function GuidedTour({
+  index,
+  move,
+  finish,
+  close,
+  paused,
+  setPaused,
+  label,
+  hex,
+  custom,
+  range,
+}) {
+  const [hidden, setHidden] = useState(() =>
+    typeof document !== "undefined" ? document.hidden : false,
+  );
+  const remainingRef = useRef(TOUR_STEP_MS);
+  const startedAtRef = useRef(null);
+  const prevIndexRef = useRef(index);
+
+  if (prevIndexRef.current !== index) {
+    prevIndexRef.current = index;
+    remainingRef.current = TOUR_STEP_MS;
+  }
+
+  const meta = describeTourStep(index, { range, label, hex, custom, paused });
+  const { last } = meta;
+
   useEffect(() => {
     const update = () => setHidden(document.hidden);
     document.addEventListener("visibilitychange", update);
     return () => document.removeEventListener("visibilitychange", update);
   }, []);
+
   useEffect(() => {
-    if (paused || last || hidden) return;
-    const timer = setTimeout(() => move(index + 1), 5500);
-    return () => clearTimeout(timer);
+    if (paused || last || hidden) return undefined;
+    const wait = Math.max(remainingRef.current, MIN_RESUME_MS);
+    startedAtRef.current = performance.now();
+    const timer = setTimeout(() => {
+      remainingRef.current = TOUR_STEP_MS;
+      move(index + 1);
+    }, wait);
+    return () => {
+      clearTimeout(timer);
+      if (startedAtRef.current != null) {
+        const elapsed = performance.now() - startedAtRef.current;
+        remainingRef.current = Math.max(remainingRef.current - elapsed, MIN_RESUME_MS);
+        startedAtRef.current = null;
+      }
+    };
   }, [index, move, paused, last, hidden]);
 
   return (
     <div className="tour">
+      <div className="tour-meta">
+        <span className="tour-context">{meta.contextLabel}</span>
+        <span className="tour-factor">{meta.stepFactor}</span>
+        {meta.statusHint && <span className="tour-status">{meta.statusHint}</span>}
+      </div>
       <div className="tour-caption" key={index} aria-live="polite">
         {CAPTIONS[index]}
       </div>
+      <div
+        className="tour-progress"
+        aria-hidden="true"
+        style={{ "--tour-step-progress": (index + 1) / CAPTIONS.length }}
+      >
+        <div
+          key={index}
+          className={last ? "tour-progress-fill done" : "tour-progress-fill"}
+          style={
+            last
+              ? undefined
+              : {
+                  animationDuration: `${TOUR_STEP_MS}ms`,
+                  animationPlayState: paused || hidden ? "paused" : "running",
+                }
+          }
+        />
+      </div>
       <div className="actions">
         <button
+          type="button"
           className="circle"
           disabled={!index}
           aria-label="Previous stop"
@@ -61,19 +185,31 @@ export default function GuidedTour({ index, move, finish, close, paused, setPaus
           <Icon name="left" />
         </button>
         {last ? (
-          <button className="primary" onClick={finish}>
+          <button type="button" className="primary" onClick={finish}>
             Inspect bits
           </button>
         ) : (
-          <button className="primary" onClick={() => setPaused(!paused)}>
+          <button type="button" className="primary" onClick={() => setPaused(!paused)}>
             <Icon name={paused ? "play" : "pause"} size={15} />
             {paused ? "Resume" : "Pause"}
           </button>
         )}
-        <button className="circle" disabled={last} aria-label="Next stop" onClick={() => move(index + 1)}>
+        <button
+          type="button"
+          className="circle"
+          disabled={last}
+          aria-label="Next stop"
+          onClick={() => move(index + 1)}
+        >
           <Icon name="right" />
         </button>
-        <button className="circle" aria-label="End tour" title="End tour" onClick={close}>
+        <button
+          type="button"
+          className="circle"
+          aria-label="End tour"
+          title="End tour"
+          onClick={close}
+        >
           <Icon name="close" />
         </button>
       </div>

@@ -150,7 +150,18 @@ export default function KeyLookup({ active, onClose, onTrace, onTarget }) {
           <button className="glass" disabled={!target}>
             Jump
           </button>
-          <button type="button" className="primary" disabled={!target} onClick={() => onTrace(target)}>
+          <button
+            type="button"
+            className="primary"
+            disabled={!target}
+            onClick={() =>
+              onTrace(target, {
+                label: phrase ? text.trim() : null,
+                hex: hex.padStart(64, "0").toUpperCase(),
+                custom: true,
+              })
+            }
+          >
             <Icon name="play" size={14} />
             Trace route
           </button>
