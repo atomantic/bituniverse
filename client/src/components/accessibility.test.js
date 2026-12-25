@@ -320,4 +320,25 @@ describe("Accessibility semantics", () => {
       globalThis.document = origDocument;
     }
   });
+
+  it("ScaleComparison exposes an accessible 12-level scale toolbar with roving tabindex and live analogy spotlight", () => {
+    const html = renderToStaticMarkup(
+      <ScaleComparison active onClose={() => {}} view="grain" onSelectLevel={() => {}} />
+    );
+    expect(html).toContain('role="toolbar"');
+    expect(html).toContain('aria-label="Inspect a BitUniverse scale"');
+    expect(html).toContain('aria-live="polite"');
+    expect(html).toContain("Current view (Molecule)");
+    expect(html).toContain("roughly matches every grain of sand on Earth");
+
+    const toolbarChunk = html
+      .split('aria-label="Inspect a BitUniverse scale"')[1]
+      .split("</div>")[0];
+    const levelButtons = toolbarChunk.match(/<button[^>]*>/g) ?? [];
+    expect(levelButtons).toHaveLength(HIERARCHY_LEVELS.length);
+    expect(levelButtons.filter((b) => b.includes('tabindex="0"'))).toHaveLength(1);
+    expect(levelButtons.filter((b) => b.includes('aria-pressed="true"'))).toHaveLength(1);
+    expect(levelButtons[8]).toContain('tabindex="0"');
+    expect(levelButtons[8]).toContain('aria-pressed="true"');
+  });
 });
