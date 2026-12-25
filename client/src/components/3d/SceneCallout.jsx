@@ -23,13 +23,30 @@ export function SceneCalloutBody({ title, subtitle, action, accent }) {
   );
 }
 
+const ABOVE_STYLE = {
+  pointerEvents: "none",
+  transform: "translate3d(-50%, calc(-100% - 22px), 0)",
+};
+const CENTER_STYLE = { pointerEvents: "none" };
+
 /**
  * Unified frosted-glass 3D callout anchored to a world position via <Html>.
  * Matches the Explorer HUD design system (Space Grotesk + Inter, lilac accent).
  */
-export default function SceneCallout({ position, title, subtitle, action, accent }) {
+export default function SceneCallout({
+  position,
+  title,
+  subtitle,
+  action,
+  accent,
+  placement = "center",
+}) {
   return (
-    <Html position={position} center style={{ pointerEvents: "none" }}>
+    <Html
+      position={position}
+      center={placement !== "above"}
+      style={placement === "above" ? ABOVE_STYLE : CENTER_STYLE}
+    >
       <SceneCalloutBody title={title} subtitle={subtitle} action={action} accent={accent} />
     </Html>
   );

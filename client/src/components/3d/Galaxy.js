@@ -4,6 +4,11 @@ import {
   createSeededRng,
 } from "../../utils/galaxyConfigGenerator";
 import { starTypes } from "../../config/starDistributions";
+import { STARS_PER_GALAXY } from "../../utils/keyspaceHierarchy";
+import {
+  buildStarSpatialIndex,
+  pickStarInSpatialIndex,
+} from "../../utils/starSpatialIndex";
 import {
   gasDiskVertex, gasDiskFragment,
   galaxyStarVertexShader,
@@ -178,6 +183,8 @@ export class Galaxy {
     this.raycaster = new THREE.Raycaster();
     this.mouse = new THREE.Vector2();
     this.hoveredStarIndex = -1;
+    this.hoveredStar = null;
+    this.lastHoverClientPos = null;
     this.selectedStarIndex = -1;
     this.onStarHover = null;
     this.onStarClick = null;
@@ -194,8 +201,10 @@ export class Galaxy {
 
     this.totalStars = 280000;
     this.h2KnotCenters = [];
+    this.starSpatialIndex = null;
     this._localCam = new THREE.Vector3();
     this._invMatrix = new THREE.Matrix4();
+    this._localRay = new THREE.Ray();
 
     // Shared procedural FBM sprite maps (cached, not disposed per galaxy)
     this.textures = getSharedProceduralTextures();
@@ -430,7 +439,6 @@ export class Galaxy {
     const positions = new Float32Array(total * 3);
     const colors = new Float32Array(total * 3);
     const sizes = new Float32Array(total);
-    const starTypeIndices = new Float32Array(total);
     const starIds = new Float32Array(total);
     const spikes = new Float32Array(total);
     const twinkles = new Float32Array(total);
@@ -446,7 +454,7 @@ export class Galaxy {
 
     let idx = 0;
 
-    const pushStar = (x, y, z, col, size, starType, spikeAmt) => {
+    const pushStar = (x, y, z, col, size, _starType, spikeAmt) => {
       if (idx >= total) return;
       const i3 = idx * 3;
       positions[i3] = x;
@@ -456,7 +464,6 @@ export class Galaxy {
       colors[i3 + 1] = col.g;
       colors[i3 + 2] = col.b;
       sizes[idx] = size;
-      starTypeIndices[idx] = starType;
       starIds[idx] = idx;
       spikes[idx] = spikeAmt;
       twinkles[idx] = rng();
@@ -672,7 +679,6 @@ export class Galaxy {
     geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
     geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
     geometry.setAttribute("size", new THREE.BufferAttribute(sizes, 1));
-    geometry.setAttribute("starType", new THREE.BufferAttribute(starTypeIndices, 1));
     geometry.setAttribute("starId", new THREE.BufferAttribute(starIds, 1));
     geometry.setAttribute("aSpikes", new THREE.BufferAttribute(spikes, 1));
     geometry.setAttribute("aTwinkle", new THREE.BufferAttribute(twinkles, 1));
@@ -680,8 +686,8 @@ export class Galaxy {
 
     this.starData = {
       positions,
-      starTypes: starTypeIndices,
     };
+    this.starSpatialIndex = null;
 
     const dpr = typeof window !== "undefined" ? Math.min(window.devicePixelRatio || 1, 1.6) : 1;
     const material = new THREE.ShaderMaterial({
@@ -1023,7 +1029,10 @@ export class Galaxy {
   // Live 60fps Per-Frame Animation & Uniform Sync
   // -------------------------------------------------------------------------
   update(delta, camera) {
-    const dt = Math.min(delta || 0.016, 0.05);
+    const reduced =
+      typeof window !== "undefined" &&
+      Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+    const dt = reduced ? 0 : Math.min(delta || 0.016, 0.05);
     this.time += dt;
     // Point sprites are sized in pixels, so match the projected disk as
     // the camera zooms out on a narrow screen.
@@ -1034,7 +1043,9 @@ export class Galaxy {
     }
 
     // Gentle majestic galactic rotation
-    this.rootGroup.rotation.y += dt * 0.012 * this.config.spinDirection;
+    if (dt > 0) {
+      this.rootGroup.rotation.y += dt * 0.012 * this.config.spinDirection;
+    }
 
     if (this.stars?.material?.uniforms?.uTime) {
       this.stars.material.uniforms.uTime.value = this.time;
@@ -1064,10 +1075,13 @@ export class Galaxy {
   }
 
   // -------------------------------------------------------------------------
-  // Pixel-Exact 3D Star Picking (Hover & Click)
+  // Pixel-Exact 3D Star Picking (Hover & Click) via 3D Spatial Grid
   // -------------------------------------------------------------------------
   pickStar(event, camera, domElement, pixelTolerance = 14) {
     if (!this.stars || !this.starData || !camera) return null;
+    if (!this.starSpatialIndex) {
+      this.starSpatialIndex = buildStarSpatialIndex(this.starData.positions);
+    }
 
     const rect = domElement
       ? domElement.getBoundingClientRect()
@@ -1082,39 +1096,47 @@ export class Galaxy {
     const cameraDist = Math.max(camera.position.length(), 1);
     const vFovRad = THREE.MathUtils.degToRad((camera.fov || 48) * 0.5);
     const worldPerPixel = (2 * cameraDist * Math.tan(vFovRad)) / (rect.height * camera.zoom);
-    this.raycaster.params.Points.threshold = Math.max(6, worldPerPixel * pixelTolerance);
+    const threshold = Math.max(6, worldPerPixel * pixelTolerance);
 
     this.raycaster.setFromCamera(this.mouse, camera);
-    const intersects = this.raycaster.intersectObject(this.stars);
-    if (!intersects.length) return null;
+    this._invMatrix.copy(this.stars.matrixWorld).invert();
+    this._localRay.copy(this.raycaster.ray).applyMatrix4(this._invMatrix);
 
-    let bestHit = intersects[0];
-    let bestScore = bestHit.distanceToRay / Math.max(bestHit.distance, 1);
-    for (let i = 1; i < intersects.length; i++) {
-      const hit = intersects[i];
-      const score = hit.distanceToRay / Math.max(hit.distance, 1);
-      if (score < bestScore) {
-        bestScore = score;
-        bestHit = hit;
-      }
-    }
+    const { origin, direction } = this._localRay;
+    const index = pickStarInSpatialIndex(
+      this.starSpatialIndex,
+      origin.x,
+      origin.y,
+      origin.z,
+      direction.x,
+      direction.y,
+      direction.z,
+      threshold,
+      { near: camera.near ?? 0, far: camera.far ?? Infinity }
+    );
+    if (index < 0) return null;
 
-    const index = bestHit.index;
-    const starType = Math.round(this.starData.starTypes[index] || 0) % starTypes.color.length;
-    const position = new THREE.Vector3(
+    const starId = index % Number(STARS_PER_GALAXY);
+    const starType = starId % starTypes.color.length;
+    const localPosition = new THREE.Vector3(
       this.starData.positions[index * 3],
       this.starData.positions[index * 3 + 1],
       this.starData.positions[index * 3 + 2]
-    ).applyMatrix4(this.stars.matrixWorld);
+    );
+    const position = localPosition.clone().applyMatrix4(this.stars.matrixWorld);
+    const color = starTypes.color[starType];
 
     return {
       index,
+      starId,
       type: starType,
+      localPosition,
       position,
       temperature: starTypes.temperature[starType],
       mass: starTypes.mass[starType],
       luminosity: starTypes.luminosity[starType],
-      color: starTypes.color[starType],
+      color,
+      colorHex: `#${color.toString(16).padStart(6, "0")}`,
     };
   }
 
@@ -1123,6 +1145,8 @@ export class Galaxy {
 
     const star = this.pickStar(event, camera, domElement, 12);
     if (star) {
+      this.hoveredStar = star;
+      this.lastHoverClientPos = { x: event.clientX, y: event.clientY };
       if (this.hoveredStarIndex !== star.index) {
         this.hoveredStarIndex = star.index;
         this.stars.material.uniforms.hoveredStarIndex.value = star.index;
@@ -1132,6 +1156,8 @@ export class Galaxy {
       return star;
     }
 
+    this.hoveredStar = null;
+    this.lastHoverClientPos = null;
     if (this.hoveredStarIndex !== -1) {
       this.hoveredStarIndex = -1;
       this.stars.material.uniforms.hoveredStarIndex.value = -1;
@@ -1144,7 +1170,21 @@ export class Galaxy {
   handleClick(event, camera, domElement) {
     if (!this.stars || !this.starData) return null;
 
-    const star = this.pickStar(event, camera, domElement, 16);
+    // Prefer the star currently highlighted by hover if the click lands right on it,
+    // so gentle galactic rotation between hover and click never enters a different star.
+    let star = null;
+    if (this.hoveredStar && this.lastHoverClientPos) {
+      const dist = Math.hypot(
+        event.clientX - this.lastHoverClientPos.x,
+        event.clientY - this.lastHoverClientPos.y
+      );
+      if (dist <= 12) {
+        star = this.hoveredStar;
+      }
+    }
+    if (!star) {
+      star = this.pickStar(event, camera, domElement, 16);
+    }
     if (star) {
       this.selectedStarIndex = star.index;
       this.stars.material.uniforms.selectedStarIndex.value = star.index;
@@ -1158,6 +1198,8 @@ export class Galaxy {
   }
 
   clearHover() {
+    this.hoveredStar = null;
+    this.lastHoverClientPos = null;
     if (this.hoveredStarIndex !== -1) {
       this.hoveredStarIndex = -1;
       if (this.stars?.material?.uniforms?.hoveredStarIndex) {
@@ -1202,5 +1244,8 @@ export class Galaxy {
     this.jetMaterials = [];
     this.deepField = null;
     this.starData = null;
+    this.starSpatialIndex = null;
+    this.hoveredStar = null;
+    this.lastHoverClientPos = null;
   }
 }

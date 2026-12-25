@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { StaticRouter } from "../utils/router";
 import BreadcrumbNav from "./BreadcrumbNav";
 import ZoomDepthGauge from "./ZoomDepthGauge";
-import { Rail } from "./Explorer";
+import Explorer, { Rail, GALAXY_CAMERA_VIEWS } from "./Explorer";
 import { HIERARCHY_LEVELS } from "../utils/keyspaceHierarchy";
 import KeyLookup from "./KeyLookup";
 import Bookmarks from "./Bookmarks";
@@ -190,5 +190,40 @@ describe("Accessibility semantics", () => {
     const buttons = html.match(/<button[^>]*>/g) ?? [];
     expect(buttons).toHaveLength(4);
     buttons.forEach((btn) => expect(btn).toContain('type="button"'));
+  });
+
+  it("Explorer exposes accessible Galaxy camera viewpoint menu without legacy detached hover pill", () => {
+    const origDocument = globalThis.document;
+    globalThis.document = { fullscreenEnabled: false };
+    try {
+      const html = renderToStaticMarkup(
+        <Explorer
+          index={0}
+          title="Xaremias"
+          range={resolveLocation("galaxy", { galaxyId: "0" })}
+          move={() => {}}
+          step={() => {}}
+          random={() => {}}
+          show={() => {}}
+          startTour={() => {}}
+          tour={null}
+          onCamera={() => {}}
+          detail="Grand-Design Spiral"
+          auto={false}
+        />
+      );
+      expect(html).toContain('aria-haspopup="menu"');
+      expect(html).toContain('aria-controls="galaxy-view-menu"');
+      expect(html).toContain("Oblique view");
+      expect(html).not.toContain('class="target"');
+      expect(GALAXY_CAMERA_VIEWS.map((v) => v.label)).toEqual([
+        "Oblique",
+        "Edge-on",
+        "Top",
+        "Core",
+      ]);
+    } finally {
+      globalThis.document = origDocument;
+    }
   });
 });

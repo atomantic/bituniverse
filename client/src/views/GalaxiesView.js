@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import { useThree, useFrame } from "@react-three/fiber";
 import { Galaxy } from "../components/3d/Galaxy";
+import SceneCallout from "../components/3d/SceneCallout";
 import { CAMERA } from "../config/renderConfig";
 import { TOTAL_GALAXIES, STARS_PER_GALAXY } from "../utils/keyspaceHierarchy";
 import { useParams, useNavigate } from "../utils/router";
@@ -13,10 +14,15 @@ function wrapGalaxyIndex(index) {
 
 function GalaxyWrapper({ galaxyIndex = 0, interactive = true, onStarHover, onGalaxyConfig }) {
   const galaxyInstanceRef = useRef(null);
+  const calloutAnchorRef = useRef(null);
+  const hoveredStarRef = useRef(null);
   const { camera, gl, events } = useThree();
   const navigate = useNavigate();
   const [galaxyObject, setGalaxyObject] = useState(null);
+  const [hoveredStar, setHoveredStar] = useState(null);
   const previousIndexRef = useRef(null);
+
+  hoveredStarRef.current = interactive ? hoveredStar : null;
 
   const buildGalaxy = useCallback(
     (idx) => {
@@ -25,6 +31,7 @@ function GalaxyWrapper({ galaxyIndex = 0, interactive = true, onStarHover, onGal
         galaxyInstanceRef.current = null;
       }
 
+      setHoveredStar(null);
       const instance = new Galaxy(idx);
       galaxyInstanceRef.current = instance;
       onGalaxyConfig?.(instance.config);
@@ -83,7 +90,7 @@ function GalaxyWrapper({ galaxyIndex = 0, interactive = true, onStarHover, onGal
     };
 
     const handleMouseMove = (event) => {
-      if (isPointerDown || !galaxyInstanceRef.current) return;
+      if (!interactive || isPointerDown || !galaxyInstanceRef.current) return;
       const now = performance.now();
       if (now - lastMoveTime < 55) return;
       lastMoveTime = now;
@@ -91,7 +98,7 @@ function GalaxyWrapper({ galaxyIndex = 0, interactive = true, onStarHover, onGal
     };
 
     const handleClick = (event) => {
-      if (!galaxyInstanceRef.current) return;
+      if (!interactive || !galaxyInstanceRef.current) return;
       if (pointerDownPos) {
         const dist = Math.hypot(
           event.clientX - pointerDownPos.x,
@@ -103,6 +110,7 @@ function GalaxyWrapper({ galaxyIndex = 0, interactive = true, onStarHover, onGal
     };
 
     const handlePointerLeave = () => {
+      if (isPointerDown) return;
       galaxyInstanceRef.current?.clearHover();
       canvas.style.cursor = "default";
     };
@@ -111,19 +119,20 @@ function GalaxyWrapper({ galaxyIndex = 0, interactive = true, onStarHover, onGal
     window.addEventListener("pointerup", handlePointerUp);
     targetEl.addEventListener("mousemove", handleMouseMove);
     targetEl.addEventListener("click", handleClick);
-    canvas.addEventListener("pointerleave", handlePointerLeave);
+    targetEl.addEventListener("pointerleave", handlePointerLeave);
     return () => {
       targetEl.removeEventListener("pointerdown", handlePointerDown);
       window.removeEventListener("pointerup", handlePointerUp);
       targetEl.removeEventListener("mousemove", handleMouseMove);
       targetEl.removeEventListener("click", handleClick);
-      canvas.removeEventListener("pointerleave", handlePointerLeave);
+      targetEl.removeEventListener("pointerleave", handlePointerLeave);
       canvas.style.cursor = "default";
     };
-  }, [camera, galaxyObject, gl, events]);
+  }, [camera, galaxyObject, gl, events, interactive]);
 
   useEffect(() => {
     if (interactive) return;
+    setHoveredStar(null);
     galaxyInstanceRef.current?.clearHover();
     gl.domElement.style.cursor = "default";
   }, [interactive, gl]);
@@ -132,10 +141,14 @@ function GalaxyWrapper({ galaxyIndex = 0, interactive = true, onStarHover, onGal
   useEffect(() => {
     if (!galaxyInstanceRef.current || !galaxyObject) return;
 
-    galaxyInstanceRef.current.onStarHover = onStarHover;
+    galaxyInstanceRef.current.onStarHover = (star) => {
+      setHoveredStar((prev) => (prev?.index === star?.index ? prev : star));
+      onStarHover?.(star);
+    };
     galaxyInstanceRef.current.onStarClick = (star) => {
       if (star) {
-        navigate(`/galaxy/${galaxyIndex}/star/${star.index % Number(STARS_PER_GALAXY)}`);
+        const starId = star.starId ?? star.index % Number(STARS_PER_GALAXY);
+        navigate(`/galaxy/${galaxyIndex}/star/${starId}`);
       }
     };
 
@@ -149,13 +162,40 @@ function GalaxyWrapper({ galaxyIndex = 0, interactive = true, onStarHover, onGal
 
   // Live 60fps animation: gentle galactic rotation, swirling accretion disk, star twinkle & raymarched bulge
   useFrame((state, delta) => {
-    if (galaxyInstanceRef.current) {
-      galaxyInstanceRef.current.update(delta, state.camera);
+    const instance = galaxyInstanceRef.current;
+    if (!instance) return;
+    instance.update(delta, state.camera);
+    const activeStar = hoveredStarRef.current;
+    if (activeStar && calloutAnchorRef.current && instance.stars) {
+      instance.rootGroup.updateMatrixWorld();
+      calloutAnchorRef.current.position
+        .copy(activeStar.localPosition)
+        .applyMatrix4(instance.stars.matrixWorld);
     }
   });
 
   if (!galaxyObject) return null;
-  return <primitive object={galaxyObject} />;
+  const activeStar = interactive ? hoveredStar : null;
+  return (
+    <>
+      <primitive object={galaxyObject} />
+      {activeStar && (
+        <group
+          ref={calloutAnchorRef}
+          position={[activeStar.position.x, activeStar.position.y, activeStar.position.z]}
+        >
+          <SceneCallout
+            position={[0, 0, 0]}
+            placement="above"
+            title={`Star #${activeStar.starId}`}
+            subtitle={`${activeStar.temperature.toLocaleString("en-US")} K · ${activeStar.mass} M☉ · ~10⁶² keys`}
+            action="Click to enter"
+            accent={activeStar.colorHex}
+          />
+        </group>
+      )}
+    </>
+  );
 }
 
 export default function GalaxiesView({
