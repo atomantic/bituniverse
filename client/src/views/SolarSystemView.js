@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
-import { OrbitControls, Html } from "../components/3d/ScenePrimitives";
+import { OrbitControls } from "../components/3d/ScenePrimitives";
+import SceneCallout from "../components/3d/SceneCallout";
 import * as THREE from "three";
 import { useParams, useNavigate } from "../utils/router";
 import { NUM_STARS } from "../config/renderConfig";
@@ -169,26 +170,12 @@ function OrbitingPlanet({ planet, isSelected, isHovered, onHover, onUnhover, onC
       {planet.moons?.length > 0 && <PlanetMoons moons={planet.moons} />}
 
       {isHovered && (
-        <Html position={[0, planet.size + 1.9, 0]} center style={{ pointerEvents: "none" }}>
-          <div
-            style={{
-              background: "rgba(8, 6, 24, 0.88)",
-              border: "1px solid rgba(77, 244, 255, 0.45)",
-              borderRadius: 5,
-              padding: "5px 10px",
-              fontFamily: '"Roboto Mono", monospace',
-              whiteSpace: "nowrap",
-              boxShadow: "0 0 18px rgba(77, 244, 255, 0.25)",
-            }}
-          >
-            <div style={{ color: "#4df4ff", fontSize: "0.7rem", fontWeight: 600 }}>
-              {planet.proceduralName}
-            </div>
-            <div style={{ color: "#b6f7ff", fontSize: "0.52rem", opacity: 0.8 }}>
-              {planet.name} · {planet.distance.toFixed(1)} AU · Click to enter
-            </div>
-          </div>
-        </Html>
+        <SceneCallout
+          position={[0, planet.size + 1.9, 0]}
+          title={planet.proceduralName}
+          subtitle={`${planet.name} · ${planet.distance.toFixed(1)} AU · ~10⁶¹ keys`}
+          action="Click to enter"
+        />
       )}
     </group>
   );
@@ -397,26 +384,12 @@ function LivingStar({ starColor, seed, isHovered, onHover, onUnhover, onClick })
       </mesh>
 
       {isHovered && (
-        <Html position={[0, 8.2, 0]} center style={{ pointerEvents: "none" }}>
-          <div
-            style={{
-              background: "rgba(6, 8, 22, 0.9)",
-              border: `1px solid ${starColor}`,
-              borderRadius: "6px",
-              padding: "5px 10px",
-              color: "#e6f4ff",
-              fontFamily: '"Roboto Mono", monospace',
-              fontSize: "11px",
-              whiteSpace: "nowrap",
-              boxShadow: `0 0 18px ${starColor}44`,
-            }}
-          >
-            <div style={{ fontWeight: 700, color: "#fff" }}>Host Star</div>
-            <div style={{ fontSize: "9px", opacity: 0.78, color: "#9ee6ff" }}>
-              Select an orbiting planet to descend
-            </div>
-          </div>
-        </Html>
+        <SceneCallout
+          position={[0, 8.2, 0]}
+          title="Host Star"
+          subtitle="Select an orbiting planet to descend"
+          accent={starColor}
+        />
       )}
 
       {/* Inner turbulent corona */}

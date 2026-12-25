@@ -1,10 +1,12 @@
-import React, { useRef, useMemo, useState, useCallback, useEffect } from "react";
+import React, { useRef, useMemo, useCallback, useEffect } from "react";
 import * as THREE from "three";
-import { useFrame, useThree } from "@react-three/fiber";
-import { OrbitControls, Html } from "../components/3d/ScenePrimitives";
+import { useFrame } from "@react-three/fiber";
+import { OrbitControls } from "../components/3d/ScenePrimitives";
+import SceneCallout from "../components/3d/SceneCallout";
 import { useParams, useNavigate } from "../utils/router";
 import { hashString } from "../config/planetTypes";
 import { CameraArrival, createSeededRandom } from "../utils/sceneKit";
+import { isDragEvent, useHoverPick } from "../utils/sceneInteraction";
 import {
   quantumFieldVertexShader,
   quantumFieldFragmentShader,
@@ -63,8 +65,12 @@ function QuantumNucleus({ seedVal, onQuarkHover, onQuarkClick }) {
   const meshRef = useRef();
   const groupRef = useRef();
   const reticleRef = useRef();
-  const { raycaster, pointer, camera } = useThree();
-  const [hoveredIdx, setHoveredIdx] = useState(null);
+  const hoveredIdx = useHoverPick(meshRef, {
+    extractHit: (hit) => hit.instanceId ?? null,
+    onHover: onQuarkHover,
+    dynamic: true,
+    resetKey: seedVal,
+  });
 
   const { quarks, gluonGeo } = useMemo(() => {
     const rand = createSeededRandom(`atom:${seedVal}`);
@@ -189,15 +195,6 @@ function QuantumNucleus({ seedVal, onQuarkHover, onQuarkClick }) {
         meshRef.current.setMatrixAt(i, dummy.matrix);
       }
       meshRef.current.instanceMatrix.needsUpdate = true;
-
-      raycaster.setFromCamera(pointer, camera);
-      const hits = raycaster.intersectObject(meshRef.current);
-      const idx = hits.length > 0 ? hits[0].instanceId : null;
-      if (idx !== hoveredIdx) {
-        setHoveredIdx(idx);
-        onQuarkHover?.(idx);
-        document.body.style.cursor = idx !== null ? "pointer" : "default";
-      }
     }
     if (reticleRef.current) {
       reticleRef.current.rotation.z = t * 2.2;
@@ -212,6 +209,7 @@ function QuantumNucleus({ seedVal, onQuarkHover, onQuarkClick }) {
         ref={meshRef}
         args={[quarkGeo, quarkMat, QUARK_COUNT]}
         onClick={(e) => {
+          if (isDragEvent(e)) return;
           e.stopPropagation();
           if (e.instanceId != null) onQuarkClick?.(e.instanceId);
         }}
@@ -233,26 +231,13 @@ function QuantumNucleus({ seedVal, onQuarkHover, onQuarkClick }) {
             <torusGeometry args={[0.58, 0.035, 10, 32]} />
             <meshBasicMaterial color="#4df4ff" toneMapped={false} />
           </mesh>
-          <Html position={[0, 1.0, 0]} center style={{ pointerEvents: "none" }}>
-            <div
-              style={{
-                background: "rgba(8, 6, 26, 0.94)",
-                border: "1px solid rgba(77, 244, 255, 0.55)",
-                borderRadius: 5,
-                padding: "4px 10px",
-                fontFamily: '"Roboto Mono", monospace',
-                whiteSpace: "nowrap",
-                boxShadow: "0 0 18px rgba(77, 244, 255, 0.35)",
-              }}
-            >
-              <div style={{ color: "#4df4ff", fontSize: "0.66rem", fontWeight: 600 }}>
-                Key String #{hovered.idx} · {hovered.flavor.name} ({hovered.flavor.qcd})
-              </div>
-              <div style={{ color: "#b6f7ff", fontSize: "0.48rem", opacity: 0.85 }}>
-                Charge {hovered.flavor.charge} · 1 Bitcoin key · Click to inspect key
-              </div>
-            </div>
-          </Html>
+          <SceneCallout
+            position={[0, 1.0, 0]}
+            title={`Bitcoin Key #${hovered.idx} · ${hovered.flavor.name} (${hovered.flavor.qcd})`}
+            subtitle={`Charge ${hovered.flavor.charge} · 1 key`}
+            action="Click to inspect"
+            accent={hovered.flavor.color}
+          />
         </group>
       )}
     </group>

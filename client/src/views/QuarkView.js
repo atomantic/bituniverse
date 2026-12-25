@@ -1,12 +1,14 @@
 import React, { useRef, useMemo, useState, useCallback, useEffect } from "react";
 import * as THREE from "three";
-import { useFrame, useThree } from "@react-three/fiber";
-import { OrbitControls, Html } from "../components/3d/ScenePrimitives";
+import { useFrame } from "@react-three/fiber";
+import { OrbitControls } from "../components/3d/ScenePrimitives";
+import SceneCallout from "../components/3d/SceneCallout";
 import { useParams, useNavigate } from "../utils/router";
 import { hashString } from "../config/planetTypes";
 import { computeHexKey } from "../utils/keyspaceHierarchy";
 import { hexToBits } from "../utils/bitcoinKeyUtils";
 import { CameraArrival, createSeededRandom } from "../utils/sceneKit";
+import { isDragEvent, useHoverPick } from "../utils/sceneInteraction";
 import {
   quantumFieldVertexShader,
   quantumFieldFragmentShader,
@@ -273,8 +275,12 @@ function BitcoinKeySingularity({ hexKey, inspectedBit = null }) {
 function SiblingKeyField({ seedVal, activeStringId, onStringHover, onStringSelect }) {
   const meshRef = useRef();
   const groupRef = useRef();
-  const { raycaster, pointer, camera } = useThree();
-  const [hoveredIdx, setHoveredIdx] = useState(null);
+  const hoveredIdx = useHoverPick(meshRef, {
+    extractHit: (hit) => hit.instanceId ?? null,
+    onHover: onStringHover,
+    dynamic: true,
+    resetKey: seedVal,
+  });
 
   const { nodes, fluxGeo } = useMemo(() => {
     const rand = createSeededRandom(`quarkStrings:${seedVal}`);
@@ -377,15 +383,6 @@ function SiblingKeyField({ seedVal, activeStringId, onStringHover, onStringSelec
     if (!reduced && groupRef.current) {
       groupRef.current.rotation.y -= delta * 0.04;
     }
-    if (!meshRef.current) return;
-    raycaster.setFromCamera(pointer, camera);
-    const hits = raycaster.intersectObject(meshRef.current);
-    const idx = hits.length > 0 ? hits[0].instanceId : null;
-    if (idx !== hoveredIdx) {
-      setHoveredIdx(idx);
-      onStringHover?.(idx);
-      document.body.style.cursor = idx !== null ? "pointer" : "default";
-    }
   });
 
   const hovered = hoveredIdx !== null ? nodes[hoveredIdx] : null;
@@ -396,6 +393,7 @@ function SiblingKeyField({ seedVal, activeStringId, onStringHover, onStringSelec
         ref={meshRef}
         args={[geo, mat, STRING_COUNT]}
         onClick={(e) => {
+          if (isDragEvent(e)) return;
           e.stopPropagation();
           if (e.instanceId != null) onStringSelect?.(e.instanceId);
         }}
@@ -411,26 +409,13 @@ function SiblingKeyField({ seedVal, activeStringId, onStringHover, onStringSelec
       </lineSegments>
 
       {hovered && (
-        <Html position={[hovered.pos.x, hovered.pos.y + 0.85, hovered.pos.z]} center style={{ pointerEvents: "none" }}>
-          <div
-            style={{
-              background: "rgba(8, 6, 26, 0.94)",
-              border: "1px solid rgba(255, 97, 216, 0.55)",
-              borderRadius: 5,
-              padding: "4px 10px",
-              fontFamily: '"Roboto Mono", monospace',
-              whiteSpace: "nowrap",
-              boxShadow: "0 0 18px rgba(255, 97, 216, 0.32)",
-            }}
-          >
-            <div style={{ color: "#ff61d8", fontSize: "0.64rem", fontWeight: 600 }}>
-              Key String #{hovered.idx.toLocaleString()}
-            </div>
-            <div style={{ color: "#b6f7ff", fontSize: "0.48rem", opacity: 0.85 }}>
-              Click to focus this 256-bit Bitcoin key
-            </div>
-          </div>
-        </Html>
+        <SceneCallout
+          position={[hovered.pos.x, hovered.pos.y + 0.85, hovered.pos.z]}
+          title={`Bitcoin Key #${hovered.idx.toLocaleString("en-US")}`}
+          subtitle="1 of 2²⁵⁶ keys"
+          action="Click to focus"
+          accent="#ff7ee2"
+        />
       )}
     </group>
   );
