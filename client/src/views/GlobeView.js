@@ -287,7 +287,13 @@ function AtmosphericWisps({ seedVal, theme }) {
 }
 
 // 22x14 = 308 interactive holographic survey sectors draped over the sculpted terrain
-function SectorSurveyGrid({ seedVal, theme, onSectorHover, onSectorClick }) {
+function SectorSurveyGrid({
+  seedVal,
+  theme,
+  interactive = true,
+  onSectorHover,
+  onSectorClick,
+}) {
   const hitMeshRef = useRef();
   const beaconRef = useRef();
 
@@ -380,6 +386,7 @@ function SectorSurveyGrid({ seedVal, theme, onSectorHover, onSectorClick }) {
     onHover: onSectorHover,
     dynamic: false,
     resetKey: seedVal,
+    enabled: interactive,
   });
 
   useFrame(({ clock }) => {
@@ -400,7 +407,7 @@ function SectorSurveyGrid({ seedVal, theme, onSectorHover, onSectorClick }) {
         ref={hitMeshRef}
         geometry={hitGeo}
         onClick={(e) => {
-          if (isDragEvent(e)) return;
+          if (!interactive || isDragEvent(e)) return;
           e.stopPropagation();
           const idx = pointToIdx(e.point);
           if (idx !== null) onSectorClick?.(idx);
@@ -459,7 +466,7 @@ function SectorSurveyGrid({ seedVal, theme, onSectorHover, onSectorClick }) {
   );
 }
 
-export default function GlobeView({ onSectorHover }) {
+export default function GlobeView({ interactive = true, onSectorHover }) {
   const { galaxyId, starId, planetId, regionId } = useParams();
   const navigate = useNavigate();
   const controlsRef = useRef();
@@ -522,6 +529,7 @@ export default function GlobeView({ onSectorHover }) {
       <SectorSurveyGrid
         seedVal={seedVal}
         theme={theme}
+        interactive={interactive}
         onSectorHover={handleSectorHover}
         onSectorClick={handleSectorClick}
       />

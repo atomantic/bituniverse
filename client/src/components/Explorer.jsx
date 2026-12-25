@@ -144,16 +144,25 @@ export default function Explorer({
   bitFlip = null,
   onUndoBitFlip,
   onDismissBitFlip,
+  systemPlanets = null,
+  focusedPlanetId = null,
+  onPlanetFocus,
+  onPlanetSelect,
 }) {
   const level = levels[index];
   const sound = useSoundscape(level.depth);
   const [angles, setAngles] = useState(false);
   const [angle, setAngle] = useState("Oblique");
+  const [worldsOpen, setWorldsOpen] = useState(false);
   const angleTriggerRef = useRef(null);
+  const worldsTriggerRef = useRef(null);
+  const worldsMenuRef = useRef(null);
   useEffect(() => {
     setAngles(false);
     setAngle("Oblique");
-  }, [range.path]);
+    setWorldsOpen(false);
+    onPlanetFocus?.(null);
+  }, [range.path, onPlanetFocus]);
   useEffect(() => {
     if (typeof window === "undefined") return undefined;
     const syncAngle = (event) => {
@@ -167,17 +176,43 @@ export default function Explorer({
     return () => window.removeEventListener("bituniverse:camera", syncAngle);
   }, []);
   useEffect(() => {
-    if (!angles || typeof window === "undefined") return undefined;
+    if ((!angles && !worldsOpen) || typeof window === "undefined") return undefined;
     const onKeyDown = (event) => {
       if (event.key !== "Escape") return;
       event.preventDefault();
       event.stopPropagation();
-      setAngles(false);
-      angleTriggerRef.current?.focus();
+      if (angles) {
+        setAngles(false);
+        angleTriggerRef.current?.focus();
+      }
+      if (worldsOpen) {
+        setWorldsOpen(false);
+        onPlanetFocus?.(null);
+        worldsTriggerRef.current?.focus();
+      }
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [angles]);
+  }, [angles, worldsOpen, onPlanetFocus]);
+
+  function browseWorlds(event, i) {
+    if (!systemPlanets?.length || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const last = systemPlanets.length - 1;
+    const target = {
+      ArrowDown: (i + 1) % systemPlanets.length,
+      ArrowUp: (i - 1 + systemPlanets.length) % systemPlanets.length,
+      Home: 0,
+      End: last,
+    }[event.key];
+    if (target == null) return;
+    event.preventDefault();
+    worldsMenuRef.current?.children[target]?.focus();
+  }
+
+  const focusedPlanet =
+    index === 1 && focusedPlanetId != null && systemPlanets
+      ? systemPlanets.find((p) => p.id === focusedPlanetId) ?? null
+      : null;
   const next = levels[index + 1];
   const action = next ? "Enter " + (next.id === "quark" ? next.name : next.name.toLowerCase()) : "Inspect bits";
   const flipSummary = index === 11 && bitFlip ? formatBitFlipSummary(bitFlip) : null;
@@ -292,6 +327,97 @@ export default function Explorer({
               )}
             </div>
           )}
+          {index === 1 && systemPlanets?.length > 0 && (
+            <div
+              className="angles worlds"
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget)) {
+                  setWorldsOpen(false);
+                  onPlanetFocus?.(null);
+                }
+              }}
+              onKeyDown={(e) => {
+                if (worldsOpen && e.key === "Escape") {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setWorldsOpen(false);
+                  onPlanetFocus?.(null);
+                  worldsTriggerRef.current?.focus();
+                }
+              }}
+            >
+              <button
+                ref={worldsTriggerRef}
+                type="button"
+                className="glass"
+                onClick={() => {
+                  const nextOpen = !worldsOpen;
+                  setWorldsOpen(nextOpen);
+                  if (!nextOpen) onPlanetFocus?.(null);
+                }}
+                aria-haspopup="menu"
+                aria-expanded={worldsOpen}
+                aria-controls="system-worlds-menu"
+              >
+                <Icon name="planet" size={17} />
+                {focusedPlanet
+                  ? `${focusedPlanet.proceduralName} · ${focusedPlanet.name}`
+                  : `${systemPlanets.length} worlds`}
+                <Icon name="down" size={14} />
+              </button>
+              {worldsOpen && (
+                <div
+                  id="system-worlds-menu"
+                  ref={worldsMenuRef}
+                  className="worlds-menu"
+                  role="menu"
+                  aria-label="Planets in this star system"
+                  onMouseLeave={() => {
+                    if (!worldsMenuRef.current?.contains(document.activeElement)) {
+                      onPlanetFocus?.(null);
+                    }
+                  }}
+                >
+                  {systemPlanets.map((p, i) => {
+                    const active = focusedPlanetId === p.id;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        role="menuitem"
+                        className={active ? "world-item active" : "world-item"}
+                        onMouseEnter={() => onPlanetFocus?.(p.id)}
+                        onFocus={() => onPlanetFocus?.(p.id)}
+                        onKeyDown={(event) => browseWorlds(event, i)}
+                        onClick={() => {
+                          setWorldsOpen(false);
+                          onPlanetFocus?.(null);
+                          onPlanetSelect?.(p.id);
+                        }}
+                      >
+                        <span
+                          className={p.hasRings ? "world-swatch ringed" : "world-swatch"}
+                          style={{
+                            background: p.colorHex,
+                            boxShadow: `0 0 8px ${p.accentHex}`,
+                          }}
+                          aria-hidden="true"
+                        />
+                        <span className="world-copy">
+                          <span className="world-name">{p.proceduralName}</span>
+                          <span className="world-type">{p.name}</span>
+                        </span>
+                        <span className="world-meta">
+                          <span>{p.distance.toFixed(0)} AU</span>
+                          <kbd>#{p.id}</kbd>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
           {flipSummary && (
             <div className="bit-flip-banner" role="status" aria-live="polite">
               <div className="bit-flip-main">
@@ -371,10 +497,12 @@ export default function Explorer({
                   <b>·</b>
                 </span>
               )}
-              <span>
-                <Quantity count={range.count} />
+              <span className="details-metric">
+                <span>
+                  <Quantity count={range.count} />
+                </span>
+                {!tour && !auto && <Icon name="info" size={16} />}
               </span>
-              {!tour && !auto && <Icon name="info" size={16} />}
             </button>
           </div>
           {tour ? (

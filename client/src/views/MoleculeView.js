@@ -142,7 +142,7 @@ function ElectronDensityShell() {
   );
 }
 
-function MolecularAssembly({ seedVal, onAtomHover, onAtomClick }) {
+function MolecularAssembly({ seedVal, interactive = true, onAtomHover, onAtomClick }) {
   const groupRef = useRef();
   const atomMeshRef = useRef();
   const bondMeshRef = useRef();
@@ -152,6 +152,7 @@ function MolecularAssembly({ seedVal, onAtomHover, onAtomClick }) {
     onHover: onAtomHover,
     dynamic: true,
     resetKey: seedVal,
+    enabled: interactive,
   });
 
   const { atoms, bonds } = useMemo(() => buildMacromolecule(seedVal), [seedVal]);
@@ -261,7 +262,7 @@ function MolecularAssembly({ seedVal, onAtomHover, onAtomClick }) {
         ref={atomMeshRef}
         args={[atomGeo, atomMat, atoms.length]}
         onClick={(e) => {
-          if (isDragEvent(e)) return;
+          if (!interactive || isDragEvent(e)) return;
           e.stopPropagation();
           if (e.instanceId != null) onAtomClick?.(e.instanceId);
         }}
@@ -288,7 +289,7 @@ function MolecularAssembly({ seedVal, onAtomHover, onAtomClick }) {
   );
 }
 
-export default function MoleculeView({ onAtomHover }) {
+export default function MoleculeView({ interactive = true, onAtomHover }) {
   const { galaxyId, starId, planetId, regionId, sectorId, areaId, groundId, grainId, moleculeId, atomId } = useParams();
   const navigate = useNavigate();
   const controlsRef = useRef();
@@ -337,6 +338,7 @@ export default function MoleculeView({ onAtomHover }) {
 
       <MolecularAssembly
         seedVal={seedVal}
+        interactive={interactive}
         onAtomHover={onAtomHover}
         onAtomClick={handleAtomClick}
       />

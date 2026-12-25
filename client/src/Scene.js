@@ -40,6 +40,7 @@ import {
   keyToLocation,
 } from "./utils/keyspaceHierarchy";
 import { RESET_CAMERA_EVENT } from "./utils/sceneKit";
+import { describeLocationContext, generateSystemPlanets } from "./utils/solarSystemData";
 import "./explorer.css";
 
 export const CAMERA_EVENT = "bituniverse:camera";
@@ -51,6 +52,7 @@ function SceneContent({
   view,
   playing,
   interactive = true,
+  focusedPlanetId = null,
   onGalaxyConfig,
   onStarHover,
   onPlanetHover,
@@ -192,27 +194,32 @@ function SceneContent({
       ) : view === "solarSystem" ? (
         <SolarSystemView
           interactive={interactive}
+          focusedPlanetId={focusedPlanetId}
           onPlanetHover={onPlanetHover}
           onStarHover={onStarHover}
         />
       ) : view === "planet" ? (
-        <PlanetView onPlanetHover={onPlanetHover} onRegionHover={onDeepHover} />
+        <PlanetView
+          interactive={interactive}
+          onPlanetHover={onPlanetHover}
+          onRegionHover={onDeepHover}
+        />
       ) : view === "map" ? (
-        <GlobeView onSectorHover={onDeepHover} />
+        <GlobeView interactive={interactive} onSectorHover={onDeepHover} />
       ) : view === "sector" ? (
-        <ContinentView onChildHover={onDeepHover} />
+        <ContinentView interactive={interactive} onChildHover={onDeepHover} />
       ) : view === "region" ? (
-        <RegionView onChildHover={onDeepHover} />
+        <RegionView interactive={interactive} onChildHover={onDeepHover} />
       ) : view === "area" ? (
-        <AreaView onChildHover={onDeepHover} />
+        <AreaView interactive={interactive} onChildHover={onDeepHover} />
       ) : view === "ground" ? (
-        <GroundView onGrainHover={onDeepHover} />
+        <GroundView interactive={interactive} onGrainHover={onDeepHover} />
       ) : view === "grain" ? (
-        <GrainView onMoleculeHover={onDeepHover} />
+        <GrainView interactive={interactive} onMoleculeHover={onDeepHover} />
       ) : view === "molecule" ? (
-        <MoleculeView onAtomHover={onDeepHover} />
+        <MoleculeView interactive={interactive} onAtomHover={onDeepHover} />
       ) : view === "atom" ? (
-        <AtomView onQuarkHover={onDeepHover} />
+        <AtomView interactive={interactive} onQuarkHover={onDeepHover} />
       ) : view === "quark" ? (
         <QuarkView
           interactive={interactive}
@@ -286,12 +293,22 @@ export default function Scene({ view = "galaxy" }) {
   const [star, setStar] = useState(null);
   const [planet, setPlanet] = useState(null);
   const [child, setChild] = useState(null);
+  const [focusedPlanetId, setFocusedPlanetId] = useState(null);
   const [inspectedBit, setInspectedBit] = useState(null);
   const [bitFlip, setBitFlip] = useState(null);
   const [history, setHistory] = useState([]);
   const historyId = useRef(0);
   const trail = useRef(TOUR_TARGET);
   const auto = panel === "auto";
+  const systemPlanets = useMemo(
+    () =>
+      index === 1 ? generateSystemPlanets(range.ids.galaxyId, range.ids.starId) : null,
+    [index, range.ids.galaxyId, range.ids.starId]
+  );
+  const locationContext = useMemo(
+    () => describeLocationContext(index, range.ids, { config, star }),
+    [index, range.ids, config, star]
+  );
   const title =
     index === 0
       ? generateGalaxyName(params.galaxyId)
@@ -300,16 +317,7 @@ export default function Scene({ view = "galaxy" }) {
         : index === 11
           ? range.start.toString(16).padStart(64, "0").slice(-8).toUpperCase()
           : levels[index].name + " " + Number(params[levels[index].paramName]).toLocaleString("en-US");
-  const detail =
-    index === 0
-      ? config?.archetypeLabel
-      : index === 1
-        ? "10 planets"
-        : index === 2
-          ? "Planet " + params.planetId
-          : index === 11
-            ? `${generateGalaxyName(params.galaxyId)} · 256 bits`
-            : null;
+  const detail = locationContext.detail;
   const currentLabel = levels
     .slice(0, index + 1)
     .map((l, i) => (i === 0 ? generateGalaxyName(params.galaxyId) : l.name + " " + params[l.paramName]))
@@ -336,6 +344,7 @@ export default function Scene({ view = "galaxy" }) {
     setChild(null);
     setStar(null);
     setPlanet(null);
+    setFocusedPlanetId(null);
   }, [pathname]);
 
   useEffect(() => {
@@ -387,6 +396,19 @@ export default function Scene({ view = "galaxy" }) {
   };
   const hovered =
     index === 0 ? star && star.index % Number(STARS_PER_GALAXY) : index === 1 ? planet?.id : child;
+  const handlePlanetSelect = useCallback(
+    (planetId) => {
+      setFocusedPlanetId(null);
+      navigate(
+        resolveLocation("planet", {
+          galaxyId: range.ids.galaxyId,
+          starId: range.ids.starId,
+          planetId,
+        }).path
+      );
+    },
+    [navigate, range.ids.galaxyId, range.ids.starId]
+  );
   const handleBitFlip = useCallback((flip) => {
     setBitFlip(flip);
   }, []);
@@ -404,6 +426,10 @@ export default function Scene({ view = "galaxy" }) {
   };
   const tourPlaying = Boolean(tour && !paused && index < levels.length - 1);
   const canvasInteractive = !tourPlaying && !auto && !panel;
+
+  useEffect(() => {
+    if (!canvasInteractive) setFocusedPlanetId(null);
+  }, [canvasInteractive]);
 
   useEffect(() => {
     const keydown = (e) => {
@@ -468,6 +494,7 @@ export default function Scene({ view = "galaxy" }) {
           view={view}
           playing={tourPlaying || auto}
           interactive={canvasInteractive}
+          focusedPlanetId={view === "solarSystem" && canvasInteractive ? focusedPlanetId : null}
           onGalaxyConfig={setConfig}
           onStarHover={setStar}
           onPlanetHover={setPlanet}
@@ -479,6 +506,10 @@ export default function Scene({ view = "galaxy" }) {
       <div key={view} className="arrival" />
       <Explorer
         {...{ index, range, title, detail, move, step, random, show, auto, onCamera }}
+        systemPlanets={systemPlanets}
+        focusedPlanetId={focusedPlanetId}
+        onPlanetFocus={setFocusedPlanetId}
+        onPlanetSelect={handlePlanetSelect}
         bitFlip={view === "quark" && !panel ? bitFlip : null}
         onUndoBitFlip={handleUndoBitFlip}
         onDismissBitFlip={dismissBitFlip}
@@ -506,6 +537,7 @@ export default function Scene({ view = "galaxy" }) {
               config={config}
               star={star}
               planet={planet}
+              locationRows={locationContext.inspectorRows}
               onBitInspect={setInspectedBit}
             />
           )}

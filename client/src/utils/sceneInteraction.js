@@ -82,6 +82,7 @@ export function useHoverPick(
     dynamic = false,
     throttleMs = DEFAULT_HOVER_THROTTLE_MS,
     resetKey,
+    enabled = true,
   } = {}
 ) {
   const { raycaster, pointer, camera, gl, events } = useThree();
@@ -89,6 +90,8 @@ export function useHoverPick(
   const hoveredRef = useRef(null);
   const draggingRef = useRef(false);
   const lastCheckRef = useRef(-Infinity);
+  const enabledRef = useRef(enabled);
+  enabledRef.current = enabled;
   const snapshotRef = useRef({
     valid: false,
     px: 0,
@@ -131,6 +134,23 @@ export function useHoverPick(
   }, [events, gl]);
 
   useEffect(() => {
+    if (enabled) {
+      snapshotRef.current.valid = false;
+      return;
+    }
+    snapshotRef.current.valid = false;
+    lastCheckRef.current = -Infinity;
+    if (hoveredRef.current !== null) {
+      hoveredRef.current = null;
+      setHovered(null);
+      onHoverRef.current?.(null);
+      if (typeof document !== "undefined") {
+        document.body.style.cursor = "default";
+      }
+    }
+  }, [enabled]);
+
+  useEffect(() => {
     snapshotRef.current.valid = false;
     lastCheckRef.current = -Infinity;
     if (hoveredRef.current !== null) {
@@ -163,7 +183,8 @@ export function useHoverPick(
       }
     };
 
-    if (!targetRef.current) {
+    if (!enabledRef.current || !targetRef.current) {
+      snapshotRef.current.valid = false;
       commit(null);
       return;
     }

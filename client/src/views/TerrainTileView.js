@@ -506,7 +506,16 @@ function FloatingMotes({ seedVal, cfg, theme }) {
 }
 
 // 20x10 = 200 interactive holographic LIDAR survey grid cells
-function SurveyGrid({ seedVal, cfg, theme, gridCols, gridRows, onChildHover, onChildClick }) {
+function SurveyGrid({
+  seedVal,
+  cfg,
+  theme,
+  gridCols,
+  gridRows,
+  interactive = true,
+  onChildHover,
+  onChildClick,
+}) {
   const hitMeshRef = useRef();
 
   const cellW = cfg.slabW / gridCols;
@@ -594,6 +603,7 @@ function SurveyGrid({ seedVal, cfg, theme, gridCols, gridRows, onChildHover, onC
     onHover: onChildHover,
     dynamic: false,
     resetKey: seedVal,
+    enabled: interactive,
   });
 
   const hovered = hoveredIdx !== null ? cells[hoveredIdx] : null;
@@ -608,7 +618,7 @@ function SurveyGrid({ seedVal, cfg, theme, gridCols, gridRows, onChildHover, onC
         ref={hitMeshRef}
         geometry={hitGeo}
         onClick={(e) => {
-          if (isDragEvent(e)) return;
+          if (!interactive || isDragEvent(e)) return;
           e.stopPropagation();
           const idx = pointToIdx(e.point);
           if (idx !== null) onChildClick?.(idx);
@@ -657,6 +667,7 @@ export default function TerrainTileView({
   level,
   gridCols = 20,
   gridRows = 10,
+  interactive = true,
   onChildHover,
 }) {
   const params = useParams();
@@ -720,6 +731,7 @@ export default function TerrainTileView({
         theme={theme}
         gridCols={gridCols}
         gridRows={gridRows}
+        interactive={interactive}
         onChildHover={onChildHover}
         onChildClick={handleChildClick}
       />

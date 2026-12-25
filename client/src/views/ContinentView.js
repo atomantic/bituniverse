@@ -1,7 +1,7 @@
 import React from "react";
 import TerrainTileView from "./TerrainTileView";
 
-export default function ContinentView({ onChildHover }) {
+export default function ContinentView({ interactive = true, onChildHover }) {
   return (
     <TerrainTileView
       level="sector"
@@ -13,6 +13,7 @@ export default function ContinentView({ onChildHover }) {
       noiseScale={0.07}
       noiseOctaves={5}
       heightScale={0.35}
+      interactive={interactive}
       onChildHover={onChildHover}
     />
   );

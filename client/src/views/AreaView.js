@@ -1,7 +1,7 @@
 import React from "react";
 import TerrainTileView from "./TerrainTileView";
 
-export default function AreaView({ onChildHover }) {
+export default function AreaView({ interactive = true, onChildHover }) {
   return (
     <TerrainTileView
       level="ground"
@@ -13,6 +13,7 @@ export default function AreaView({ onChildHover }) {
       noiseScale={0.15}
       noiseOctaves={6}
       heightScale={0.1}
+      interactive={interactive}
       onChildHover={onChildHover}
     />
   );

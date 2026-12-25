@@ -78,7 +78,13 @@ function createCurvedZoneBorder(radius, latIdx, lonIdx, segs = 16) {
 }
 
 // Holographic spherical region scanner grid + curved hover selection patch
-function RegionScannerGrid({ planetRadius, resetKey, onZoneHover, onZoneClick }) {
+function RegionScannerGrid({
+  planetRadius,
+  resetKey,
+  interactive = true,
+  onZoneHover,
+  onZoneClick,
+}) {
   const hitSphereRef = useRef();
   const scanRingRef = useRef();
 
@@ -134,6 +140,7 @@ function RegionScannerGrid({ planetRadius, resetKey, onZoneHover, onZoneClick })
     onHover: onZoneHover,
     dynamic: false,
     resetKey,
+    enabled: interactive,
   });
 
   useFrame(({ clock }) => {
@@ -189,7 +196,7 @@ function RegionScannerGrid({ planetRadius, resetKey, onZoneHover, onZoneClick })
       <mesh
         ref={hitSphereRef}
         onClick={(e) => {
-          if (isDragEvent(e)) return;
+          if (!interactive || isDragEvent(e)) return;
           e.stopPropagation();
           onZoneClick?.(pointToZoneIdx(e.point));
         }}
@@ -284,7 +291,7 @@ function OrbitingMoons({ planetRadius, seed }) {
   );
 }
 
-export default function PlanetView({ onPlanetHover, onRegionHover }) {
+export default function PlanetView({ interactive = true, onPlanetHover, onRegionHover }) {
   const { galaxyId, starId, planetId } = useParams();
   const navigate = useNavigate();
   const controlsRef = useRef();
@@ -399,6 +406,7 @@ export default function PlanetView({ onPlanetHover, onRegionHover }) {
       <RegionScannerGrid
         planetRadius={planetRadius}
         resetKey={planetData.seed}
+        interactive={interactive}
         onZoneHover={handleZoneHover}
         onZoneClick={handleZoneClick}
       />

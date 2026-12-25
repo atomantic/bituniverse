@@ -76,7 +76,7 @@ function SedimentBed({ seedVal, theme }) {
 }
 
 // 2,000 faceted, iridescent, macro-scale sand grains packed right before the camera
-function MacroGrainField({ seedVal, theme, onGrainHover, onGrainClick }) {
+function MacroGrainField({ seedVal, theme, interactive = true, onGrainHover, onGrainClick }) {
   const meshRef = useRef();
   const ringRef = useRef();
   const hoveredIdx = useHoverPick(meshRef, {
@@ -84,6 +84,7 @@ function MacroGrainField({ seedVal, theme, onGrainHover, onGrainClick }) {
     onHover: onGrainHover,
     dynamic: false,
     resetKey: seedVal,
+    enabled: interactive,
   });
 
   const { geometry, material, grains } = useMemo(() => {
@@ -191,7 +192,7 @@ function MacroGrainField({ seedVal, theme, onGrainHover, onGrainClick }) {
         castShadow
         receiveShadow
         onClick={(e) => {
-          if (isDragEvent(e)) return;
+          if (!interactive || isDragEvent(e)) return;
           e.stopPropagation();
           if (e.instanceId != null) onGrainClick?.(e.instanceId);
         }}
@@ -263,7 +264,7 @@ function MacroDust({ seedVal, accent }) {
   );
 }
 
-export default function GroundView({ onGrainHover }) {
+export default function GroundView({ interactive = true, onGrainHover }) {
   const params = useParams();
   const { galaxyId, starId, planetId, regionId, sectorId, areaId, groundId, grainId } = params;
   const navigate = useNavigate();
@@ -321,6 +322,7 @@ export default function GroundView({ onGrainHover }) {
       <MacroGrainField
         seedVal={seedVal}
         theme={theme}
+        interactive={interactive}
         onGrainHover={onGrainHover}
         onGrainClick={handleGrainClick}
       />
