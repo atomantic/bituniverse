@@ -1,18 +1,12 @@
 import React, { useEffect, useRef, useState, useMemo } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls } from "../components/3d/ScenePrimitives";
 import SceneCallout from "../components/3d/SceneCallout";
 import * as THREE from "three";
 import { useParams, useNavigate } from "../utils/router";
 import { NUM_STARS } from "../config/renderConfig";
-import { starTypes } from "../config/starDistributions";
 import ProceduralPlanet from "../components/3d/ProceduralPlanet";
-import {
-  getRandomPlanetType,
-  generatePlanetColor,
-  hashString,
-} from "../config/planetTypes";
-import { generatePlanetName } from "../utils/planetStats";
+import { hashString } from "../config/planetTypes";
 import { ORBIT_CONTROLS } from "../config/renderConfig";
 import {
   starPhotosphereVertexShader,
@@ -20,65 +14,15 @@ import {
   starCoronaVertexShader,
   starCoronaFragmentShader,
 } from "../shaders/CosmicShaders";
-import { CameraArrival, createSeededRandom } from "../utils/sceneKit";
+import { CameraArrival, RESET_CAMERA_EVENT, createSeededRandom } from "../utils/sceneKit";
+import {
+  PLANET_ORBITAL_RATE,
+  computePlanetFrameCamera,
+  generateSystemPlanets,
+  getStarTelemetry,
+} from "../utils/solarSystemData";
 
 const STAR_ORIGIN = [0, 0, 0];
-
-// Generate deterministic planet data based on galaxy and star IDs
-function generatePlanetData(galaxyId, starId) {
-  const planets = [];
-  const baseSeed = `${galaxyId}:${starId}`;
-
-  for (let i = 0; i < 10; i++) {
-    const planetSeed = `${galaxyId}${starId}${i}`;
-    const rand = createSeededRandom(`${baseSeed}:p${i}`);
-    const planetType = getRandomPlanetType(planetSeed);
-    const baseDistance = 18 + i * 13.5 + rand() * 5.5;
-    const rotationSpeed = 0.14 + rand() * 0.25;
-    const orbitalSpeed = 0.28 / Math.pow(baseDistance / 18, 0.75);
-    const rotationOffset = rand() * Math.PI * 2;
-    const [minSize, maxSize] = planetType.sizeRange;
-    const size = (minSize + rand() * (maxSize - minSize)) * 0.42;
-    const color = generatePlanetColor(planetType, planetSeed);
-    const orbitTilt = (rand() - 0.5) * 0.16;
-    const orbitRoll = (rand() - 0.5) * 0.12;
-    const moonCount = planetType.id <= 1 ? 2 : rand() > 0.62 ? 1 : 0;
-    const moons = Array.from({ length: moonCount }, (_, mIdx) => ({
-      radius: size * (0.16 + rand() * 0.1),
-      distance: size * (1.8 + mIdx * 0.9 + (planetType.hasRings ? 1.1 : 0)),
-      speed: 0.7 + rand() * 0.8,
-      offset: rand() * Math.PI * 2,
-      tilt: (rand() - 0.5) * 0.4,
-      color: mIdx === 0 ? "#b8c4d4" : "#d4bfa8",
-    }));
-
-    planets.push({
-      id: i,
-      type: planetType.id,
-      name: planetType.name,
-      proceduralName: generatePlanetName(planetSeed),
-      distance: baseDistance,
-      orbitTilt,
-      orbitRoll,
-      size,
-      rotationSpeed,
-      orbitalSpeed,
-      rotationOffset,
-      color: color.getHex(),
-      seed: planetSeed,
-      hasAtmosphere: planetType.hasAtmosphere,
-      atmosphereOpacity: planetType.atmosphereOpacity,
-      atmosphereColor: planetType.atmosphereColor,
-      metalness: planetType.metalness,
-      roughness: planetType.roughness,
-      terrainExaggeration: planetType.terrainExaggeration,
-      planetTypeConfig: planetType,
-      moons,
-    });
-  }
-
-  return planets;
-}
 
 // Glowing orbital path ring that brightens smoothly on planet hover
 function OrbitalPath({ distance, isHovered, accentColor }) {
@@ -139,7 +83,7 @@ function OrbitingPlanet({ planet, isSelected, isHovered, onHover, onUnhover, onC
   useFrame(({ clock }) => {
     if (!groupRef.current) return;
     const elapsed = clock.getElapsedTime();
-    const angle = -(planet.rotationOffset + planet.orbitalSpeed * elapsed * 0.42);
+    const angle = -(planet.rotationOffset + planet.orbitalSpeed * elapsed * PLANET_ORBITAL_RATE);
     groupRef.current.position.set(Math.cos(angle) * planet.distance, 0, Math.sin(angle) * planet.distance);
   });
 
@@ -171,10 +115,12 @@ function OrbitingPlanet({ planet, isSelected, isHovered, onHover, onUnhover, onC
 
       {isHovered && (
         <SceneCallout
-          position={[0, planet.size + 1.9, 0]}
+          position={[0, planet.size + 0.6, 0]}
+          placement="above"
           title={planet.proceduralName}
           subtitle={`${planet.name} · ${planet.distance.toFixed(1)} AU · ~10⁶¹ keys`}
           action="Click to enter"
+          accent={planet.accentHex}
         />
       )}
     </group>
@@ -420,35 +366,97 @@ function LivingStar({ starColor, seed, isHovered, onHover, onUnhover, onClick })
   );
 }
 
-function SolarSystem({ galaxyId, starId, interactive = true, onPlanetHover, onStarHover }) {
+// Smoothly frames a planet previewed from the Star System worlds roster while
+// keeping the host star centered and yielding immediately on manual orbit drag.
+function PlanetFocusRig({ planet, controlsRef }) {
+  const { camera, clock } = useThree();
+  const flightRef = useRef(null);
+
+  useEffect(() => {
+    const cancel = () => {
+      flightRef.current = null;
+    };
+    const controls = controlsRef?.current;
+    controls?.addEventListener("start", cancel);
+    window.addEventListener(RESET_CAMERA_EVENT, cancel);
+    return () => {
+      controls?.removeEventListener("start", cancel);
+      window.removeEventListener(RESET_CAMERA_EVENT, cancel);
+    };
+  }, [controlsRef]);
+
+  useEffect(() => {
+    if (!planet) {
+      flightRef.current = null;
+      return;
+    }
+    const [tx, ty, tz] = computePlanetFrameCamera(planet, clock.getElapsedTime());
+    const to = new THREE.Vector3(tx, ty, tz);
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      flightRef.current = null;
+      camera.position.copy(to);
+      if (controlsRef?.current) {
+        controlsRef.current.target.set(0, 0, 0);
+        controlsRef.current.update();
+      } else {
+        camera.lookAt(0, 0, 0);
+      }
+      return;
+    }
+    flightRef.current = { from: camera.position.clone(), to, t: 0 };
+  }, [planet, camera, clock, controlsRef]);
+
+  useFrame((_, delta) => {
+    const f = flightRef.current;
+    if (!f) return;
+    f.t = Math.min(1, f.t + Math.min(delta, 0.05) * 1.65);
+    const eased = THREE.MathUtils.smootherstep(f.t, 0, 1);
+    camera.position.lerpVectors(f.from, f.to, eased);
+    if (controlsRef?.current) {
+      controlsRef.current.target.set(0, 0, 0);
+      controlsRef.current.update();
+    } else {
+      camera.lookAt(0, 0, 0);
+    }
+    if (f.t >= 1) flightRef.current = null;
+  });
+
+  return null;
+}
+
+function SolarSystem({
+  galaxyId,
+  starId,
+  interactive = true,
+  focusedPlanetId = null,
+  onPlanetHover,
+  onStarHover,
+}) {
   const controlsRef = useRef();
   const navigate = useNavigate();
   const [hoveredPlanet, setHoveredPlanet] = useState(null);
   const [hoveredStar, setHoveredStar] = useState(false);
 
-  const starType = useMemo(
-    () => Math.abs(parseInt(starId, 10) || 0) % starTypes.color.length,
-    [starId]
-  );
-  const starColor = starTypes.color[starType];
+  const starInfo = useMemo(() => getStarTelemetry(starId), [starId]);
+  const starColor = starInfo.color;
   const starSeed = useMemo(() => hashString(`${galaxyId}:${starId}`), [galaxyId, starId]);
-  const planets = useMemo(() => generatePlanetData(galaxyId, starId), [galaxyId, starId]);
+  const planets = useMemo(() => generateSystemPlanets(galaxyId, starId), [galaxyId, starId]);
+
+  const focusedPlanet = useMemo(
+    () => (focusedPlanetId != null ? planets.find((p) => p.id === focusedPlanetId) ?? null : null),
+    [planets, focusedPlanetId]
+  );
+  const activePlanet = interactive ? focusedPlanet ?? hoveredPlanet : null;
 
   // Immediately report star telemetry to HUD on mount / star change
   useEffect(() => {
-    onStarHover?.({
-      type: starType,
-      color: starTypes.color[starType],
-      temperature: starTypes.temperature[starType],
-      mass: starTypes.mass[starType],
-      luminosity: starTypes.luminosity[starType],
-    });
-  }, [starType, onStarHover]);
+    onStarHover?.(starInfo);
+  }, [starInfo, onStarHover]);
 
-  // Update hovered planet HUD live on hover
+  // Update hovered planet HUD live on hover or roster focus
   useEffect(() => {
-    onPlanetHover?.(hoveredPlanet);
-  }, [hoveredPlanet, onPlanetHover]);
+    onPlanetHover?.(activePlanet);
+  }, [activePlanet, onPlanetHover]);
 
   useEffect(() => {
     if (interactive) return;
@@ -465,6 +473,7 @@ function SolarSystem({ galaxyId, starId, interactive = true, onPlanetHover, onSt
   );
 
   const handlePlanetClick = (planet) => {
+    if (!interactive) return;
     onPlanetHover?.(planet);
     navigate(`/galaxy/${galaxyId}/star/${starId}/planet/${planet.id}`);
   };
@@ -488,6 +497,7 @@ function SolarSystem({ galaxyId, starId, interactive = true, onPlanetHover, onSt
         controlsRef={controlsRef}
         resetKey={`${galaxyId}-${starId}`}
       />
+      <PlanetFocusRig planet={interactive ? focusedPlanet : null} controlsRef={controlsRef} />
 
       {/* Deep cosmic starlight */}
       <color attach="background" args={["#02030a"]} />
@@ -498,8 +508,10 @@ function SolarSystem({ galaxyId, starId, interactive = true, onPlanetHover, onSt
       <LivingStar
         starColor={starColor}
         seed={starSeed}
-        isHovered={hoveredStar}
-        onHover={() => setHoveredStar(true)}
+        isHovered={interactive && hoveredStar}
+        onHover={() => {
+          if (interactive) setHoveredStar(true);
+        }}
         onUnhover={() => setHoveredStar(false)}
       />
 
@@ -509,14 +521,15 @@ function SolarSystem({ galaxyId, starId, interactive = true, onPlanetHover, onSt
         <group key={planet.id} rotation={[planet.orbitTilt, 0, planet.orbitRoll]}>
           <OrbitalPath
             distance={planet.distance}
-            isHovered={hoveredPlanet?.id === planet.id}
+            isHovered={activePlanet?.id === planet.id}
             accentColor={planet.atmosphereColor}
           />
           <OrbitingPlanet
             planet={planet}
             isSelected={false}
-            isHovered={hoveredPlanet?.id === planet.id}
+            isHovered={activePlanet?.id === planet.id}
             onHover={() => {
+              if (!interactive) return;
               setHoveredPlanet(planet);
               document.body.style.cursor = "pointer";
             }}
@@ -532,7 +545,12 @@ function SolarSystem({ galaxyId, starId, interactive = true, onPlanetHover, onSt
   );
 }
 
-export default function SolarSystemView({ interactive = true, onPlanetHover, onStarHover }) {
+export default function SolarSystemView({
+  interactive = true,
+  focusedPlanetId = null,
+  onPlanetHover,
+  onStarHover,
+}) {
   const { galaxyId, starId } = useParams();
   const navigate = useNavigate();
 
@@ -552,6 +570,7 @@ export default function SolarSystemView({ interactive = true, onPlanetHover, onS
       galaxyId={galaxyId}
       starId={starId}
       interactive={interactive}
+      focusedPlanetId={focusedPlanetId}
       onPlanetHover={onPlanetHover}
       onStarHover={onStarHover}
     />

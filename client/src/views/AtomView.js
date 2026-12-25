@@ -61,7 +61,7 @@ function NuclearContainmentField() {
 }
 
 // 500 QCD quarks clustered into nucleon triplets with shimmering gluon exchange lines
-function QuantumNucleus({ seedVal, onQuarkHover, onQuarkClick }) {
+function QuantumNucleus({ seedVal, interactive = true, onQuarkHover, onQuarkClick }) {
   const meshRef = useRef();
   const groupRef = useRef();
   const reticleRef = useRef();
@@ -70,6 +70,7 @@ function QuantumNucleus({ seedVal, onQuarkHover, onQuarkClick }) {
     onHover: onQuarkHover,
     dynamic: true,
     resetKey: seedVal,
+    enabled: interactive,
   });
 
   const { quarks, gluonGeo } = useMemo(() => {
@@ -209,7 +210,7 @@ function QuantumNucleus({ seedVal, onQuarkHover, onQuarkClick }) {
         ref={meshRef}
         args={[quarkGeo, quarkMat, QUARK_COUNT]}
         onClick={(e) => {
-          if (isDragEvent(e)) return;
+          if (!interactive || isDragEvent(e)) return;
           e.stopPropagation();
           if (e.instanceId != null) onQuarkClick?.(e.instanceId);
         }}
@@ -324,7 +325,7 @@ function QuantumElectronShells() {
   );
 }
 
-export default function AtomView({ onQuarkHover }) {
+export default function AtomView({ interactive = true, onQuarkHover }) {
   const { galaxyId, starId, planetId, regionId, sectorId, areaId, groundId, grainId, moleculeId, atomId, quarkId } = useParams();
   const navigate = useNavigate();
   const controlsRef = useRef();
@@ -373,6 +374,7 @@ export default function AtomView({ onQuarkHover }) {
 
       <QuantumNucleus
         seedVal={seedVal}
+        interactive={interactive}
         onQuarkHover={onQuarkHover}
         onQuarkClick={handleQuarkClick}
       />

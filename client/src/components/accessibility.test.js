@@ -15,6 +15,7 @@ import Inspector, { BitEditor } from "./Inspector";
 import GuidedTour, { TOUR_TARGET } from "./GuidedTour";
 import { resolveLocation } from "../utils/keyspaceHierarchy";
 import { flipHexBit } from "../utils/quarkKeyInteraction";
+import { describeLocationContext, generateSystemPlanets } from "../utils/solarSystemData";
 
 describe("Accessibility semantics", () => {
   const origWindow = globalThis.window;
@@ -260,6 +261,61 @@ describe("Accessibility semantics", () => {
       expect(html).toContain("Undo");
       expect(html).toContain('aria-label="Dismiss bit flip notice"');
       expect(html).toContain(`${flip.galaxyName} · 256 bits`);
+    } finally {
+      globalThis.document = origDocument;
+    }
+  });
+
+  it("Explorer exposes accessible Star System worlds trigger and Inspector renders contextual telemetry", () => {
+    const origDocument = globalThis.document;
+    globalThis.document = { fullscreenEnabled: false };
+    try {
+      const planets = generateSystemPlanets("0", "42");
+      const starCtx = describeLocationContext(1, { galaxyId: "0", starId: "42" });
+      const html = renderToStaticMarkup(
+        <Explorer
+          index={1}
+          title="Star System 42"
+          range={resolveLocation("solarSystem", { galaxyId: "0", starId: "42" })}
+          move={() => {}}
+          step={() => {}}
+          random={() => {}}
+          show={() => {}}
+          startTour={() => {}}
+          tour={null}
+          onCamera={() => {}}
+          detail={starCtx.detail}
+          auto={false}
+          systemPlanets={planets}
+          focusedPlanetId={3}
+          onPlanetFocus={() => {}}
+          onPlanetSelect={() => {}}
+        />
+      );
+      expect(html).toContain('aria-haspopup="menu"');
+      expect(html).toContain('aria-controls="system-worlds-menu"');
+      expect(html).toContain(`${planets[3].proceduralName} · ${planets[3].name}`);
+      expect(html).toContain(starCtx.detail);
+
+      const regionParams = { galaxyId: "0", starId: "42", planetId: "3", regionId: "24" };
+      const regionCtx = describeLocationContext(3, regionParams);
+      const regionInspector = renderToStaticMarkup(
+        <StaticRouter location="/galaxy/0/star/42/planet/3/region/24">
+          <Inspector
+            range={resolveLocation("map", regionParams)}
+            index={3}
+            title="Region 24"
+            move={() => {}}
+            close={() => {}}
+            locationRows={regionCtx.inspectorRows}
+          />
+        </StaticRouter>
+      );
+      expect(regionInspector).toContain("World");
+      expect(regionInspector).toContain(regionCtx.inspectorRows.World);
+      expect(regionInspector).toContain("Biome");
+      expect(regionInspector).toContain(regionCtx.inspectorRows.Biome);
+      expect(regionInspector).toContain("~1,000 km");
     } finally {
       globalThis.document = origDocument;
     }

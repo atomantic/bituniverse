@@ -52,7 +52,7 @@ function QuartzGrainShell() {
 }
 
 // Living 9x9x9 Bravais crystalline lattice with harmonic phonon vibrations & dual-species nodes
-function CrystalLattice({ seedVal, onMoleculeHover, onMoleculeClick }) {
+function CrystalLattice({ seedVal, interactive = true, onMoleculeHover, onMoleculeClick }) {
   const meshRef = useRef();
   const hoverCageRef = useRef();
   const hoveredIdx = useHoverPick(meshRef, {
@@ -60,6 +60,7 @@ function CrystalLattice({ seedVal, onMoleculeHover, onMoleculeClick }) {
     onHover: onMoleculeHover,
     dynamic: true,
     resetKey: seedVal,
+    enabled: interactive,
   });
 
   const { nodes, bondGeo } = useMemo(() => {
@@ -212,7 +213,7 @@ function CrystalLattice({ seedVal, onMoleculeHover, onMoleculeClick }) {
         ref={meshRef}
         args={[nodeGeo, nodeMat, NODE_COUNT]}
         onClick={(e) => {
-          if (isDragEvent(e)) return;
+          if (!interactive || isDragEvent(e)) return;
           e.stopPropagation();
           if (e.instanceId != null) onMoleculeClick?.(e.instanceId);
         }}
@@ -245,7 +246,7 @@ function CrystalLattice({ seedVal, onMoleculeHover, onMoleculeClick }) {
   );
 }
 
-export default function GrainView({ onMoleculeHover }) {
+export default function GrainView({ interactive = true, onMoleculeHover }) {
   const { galaxyId, starId, planetId, regionId, sectorId, areaId, groundId, grainId, moleculeId } = useParams();
   const navigate = useNavigate();
   const controlsRef = useRef();
@@ -295,6 +296,7 @@ export default function GrainView({ onMoleculeHover }) {
       <QuartzGrainShell />
       <CrystalLattice
         seedVal={seedVal}
+        interactive={interactive}
         onMoleculeHover={onMoleculeHover}
         onMoleculeClick={handleMoleculeClick}
       />

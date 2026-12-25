@@ -211,7 +211,7 @@ export function BitEditor({ value, move, close, onBitInspect }) {
   );
 }
 
-function Telemetry({ index, config, star, planet, count }) {
+function Telemetry({ index, config, star, planet, locationRows, count }) {
   let rows;
   if (index === 0 && config) {
     rows = {
@@ -220,8 +220,8 @@ function Telemetry({ index, config, star, planet, count }) {
       "Spiral arms": config.arms,
       "Halo clusters": config.globularCount,
     };
-  } else if (index === 1 && star) {
-    rows = {
+  } else if (index === 1 && (locationRows || star)) {
+    rows = locationRows || {
       Temperature: star.temperature + " K",
       Mass: star.mass + " M☉",
       Luminosity: star.luminosity + " L☉",
@@ -240,6 +240,7 @@ function Telemetry({ index, config, star, planet, count }) {
   } else if (index >= 3) {
     const next = HIERARCHY_LEVELS[index + 1];
     rows = {
+      ...(locationRows || {}),
       "Next scale": next.name,
       "Visible sample": next.visible.toLocaleString("en-US"),
       "Total subdivisions": ((count - 1n) / next.keysPerUnit + 1n).toLocaleString("en-US"),
@@ -256,7 +257,18 @@ function Telemetry({ index, config, star, planet, count }) {
   );
 }
 
-export default function Inspector({ range, index, title, move, close, config, star, planet, onBitInspect }) {
+export default function Inspector({
+  range,
+  index,
+  title,
+  move,
+  close,
+  config,
+  star,
+  planet,
+  locationRows,
+  onBitInspect,
+}) {
   const { start, count, ids } = range;
   return (
     <div className="shade inspector" onClick={close}>
@@ -276,7 +288,7 @@ export default function Inspector({ range, index, title, move, close, config, st
           <>
             <div className="kicker">Inside this {HIERARCHY_LEVELS[index].name}</div>
             <h2 id="inspector-title">{title}</h2>
-            <Telemetry {...{ index, config, star, planet, count }} />
+            <Telemetry {...{ index, config, star, planet, locationRows, count }} />
             <p>
               {count < HIERARCHY_LEVELS[index].keysPerUnit
                 ? "This is the partial range left over at the end of its parent."
