@@ -107,12 +107,19 @@ export const planetSurfaceVertexShader = `
   varying vec3 vLocalDir;
   varying vec3 vWorldPos;
   varying vec3 vWorldNormal;
+  varying vec3 vWorldX;
+  varying vec3 vWorldY;
+  varying vec3 vWorldZ;
 
   void main() {
     vLocalDir = normalize(position);
     vec4 wp = modelMatrix * vec4(position, 1.0);
     vWorldPos = wp.xyz;
-    vWorldNormal = normalize(mat3(modelMatrix) * normal);
+    mat3 rot = mat3(modelMatrix);
+    vWorldNormal = normalize(rot * normal);
+    vWorldX = normalize(rot[0]);
+    vWorldY = normalize(rot[1]);
+    vWorldZ = normalize(rot[2]);
     gl_Position = projectionMatrix * viewMatrix * wp;
   }
 `;
@@ -131,11 +138,14 @@ export const planetSurfaceFragmentShader = `
   varying vec3 vLocalDir;
   varying vec3 vWorldPos;
   varying vec3 vWorldNormal;
+  varying vec3 vWorldX;
+  varying vec3 vWorldY;
+  varying vec3 vWorldZ;
 
   ${GLSL_SIMPLEX_3D}
 
-  // Compute procedural elevation & surface detail in 3D sphere space (zero UV seams!)
-  vec3 evalSurface(vec3 dir, out float heightOut, out float specOut, out vec3 emissiveOut) {
+  // Compute procedural elevation, analytic 3D gradient & surface detail in a single pass (zero UV seams!)
+  vec3 evalSurface(vec3 dir, out float heightOut, out vec3 gradOut, out float specOut, out vec3 emissiveOut) {
     vec3 p = dir * 2.6 + vec3(seed * 0.017, seed * 0.031, seed * 0.011);
     emissiveOut = vec3(0.0);
     specOut = 0.08;
@@ -148,9 +158,11 @@ export const planetSurfaceFragmentShader = `
         fbm3(p * 1.6 + vec3(4.2, time * 0.012, 1.9)),
         fbm3(p * 1.6 + vec3(1.1, 7.3, -time * 0.01))
       );
-      float bandCoord = lat * (planetType < 0.5 ? 9.0 : 6.0) + warp.x * 1.45 + warp.y * 0.65;
+      float bandFreq = planetType < 0.5 ? 9.0 : 6.0;
+      float bandCoord = lat * bandFreq + warp.x * 1.45 + warp.y * 0.65;
       float bands = 0.5 + 0.5 * sin(bandCoord * 3.14159);
-      float fineTurbulence = fbm3(p * 5.0 + warp * 1.8);
+      vec4 fineG = fbm3Grad(p * 5.0 + warp * 1.8);
+      float fineTurbulence = fineG.x;
       // Giant anticyclonic storm eye
       vec3 stormCenter = normalize(vec3(cos(seed), sin(seed * 1.7) * 0.45, sin(seed)));
       float stormDist = length(dir - stormCenter);
@@ -159,6 +171,8 @@ export const planetSurfaceFragmentShader = `
 
       float h = clamp(bands * 0.65 + fineTurbulence * 0.35 + swirl * 0.25, 0.0, 1.0);
       heightOut = h;
+      vec3 bandGrad = vec3(0.0, cos(bandCoord * 3.14159) * 3.14159 * 0.5 * bandFreq, 0.0);
+      gradOut = 0.65 * bandGrad + (0.35 * 5.0 * 2.6 * 0.35) * fineG.yzw;
       specOut = 0.14;
       vec3 c = mix(colorLow, colorMid, smoothstep(0.15, 0.55, h));
       c = mix(c, colorHigh, smoothstep(0.55, 0.92, h));
@@ -174,11 +188,16 @@ export const planetSurfaceFragmentShader = `
       fbm3(p * 0.95 + vec3(8.7, 1.2, 6.4)),
       fbm3(p * 0.95 + vec3(3.5, 9.1, 2.8))
     );
-    float base = fbm3(p * 1.15 + w * 0.65);
-    float ridges = ridgedFbm3(p * 2.3 + w * 0.35);
-    float micro = fbm3(p * 7.5);
+    vec4 baseG = fbm3Grad(p * 1.15 + w * 0.65);
+    vec4 ridgesG = ridgedFbm3Grad(p * 2.3 + w * 0.35);
+    vec4 microG = fbm3Grad(p * 7.5);
+    float base = baseG.x;
+    float ridges = ridgesG.x;
+    float micro = microG.x;
     float h = clamp((base * 0.55 + 0.5) * 0.68 + ridges * 0.34 + micro * 0.08, 0.0, 1.0);
     heightOut = h;
+    // Analytic gradient wrt unit sphere direction (attenuating ultra-high micro octaves to avoid limb shimmer)
+    gradOut = 2.6 * (0.374 * 1.15 * baseG.yzw + 0.34 * 2.3 * ridgesG.yzw + 0.08 * 2.2 * microG.yzw);
 
     // 9 = LAVA: Cooled obsidian basalt plates + blazing molten lava rivers!
     if (planetType > 8.5) {
@@ -262,20 +281,16 @@ export const planetSurfaceFragmentShader = `
     vec3 V = normalize(cameraPosition - vWorldPos);
 
     float h0, specStrength;
-    vec3 emissive;
-    vec3 albedo = evalSurface(vLocalDir, h0, specStrength, emissive);
+    vec3 localGrad, emissive;
+    vec3 albedo = evalSurface(vLocalDir, h0, localGrad, specStrength, emissive);
 
-    // Analytic tangent-space bump perturbation from surface gradient
-    float eps = 0.012;
-    vec3 up = abs(vLocalDir.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
-    vec3 T = normalize(cross(up, vLocalDir));
-    vec3 B = cross(vLocalDir, T);
-    float hT, hB, dummyS;
-    vec3 dummyE;
-    evalSurface(normalize(vLocalDir + T * eps), hT, dummyS, dummyE);
-    evalSurface(normalize(vLocalDir + B * eps), hB, dummyS, dummyE);
+    // Analytic tangent-plane bump perturbation transformed into world space from a single
+    // evalSurface pass: zero 2x2 derivative blockiness, world-space aligned across tilt and
+    // spin, and 3x fewer 3D simplex noise evaluations per planet fragment.
+    vec3 gTanLocal = localGrad - dot(localGrad, vLocalDir) * vLocalDir;
+    vec3 gTanWorld = vWorldX * gTanLocal.x + vWorldY * gTanLocal.y + vWorldZ * gTanLocal.z;
     float bumpStrength = planetType < 1.5 ? 0.35 : 1.85;
-    vec3 bumpN = normalize(N - (T * (hT - h0) + B * (hB - h0)) * bumpStrength / eps * 0.015);
+    vec3 bumpN = normalize(N - gTanWorld * (bumpStrength * 0.015));
 
     float ndotl = dot(bumpN, L);
     float smoothLight = smoothstep(-0.18, 0.72, ndotl);

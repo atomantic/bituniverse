@@ -177,8 +177,9 @@ const ProceduralPlanet = forwardRef(
 
     const axialTilt = useMemo(() => ((seedVal % 40) - 20) * (Math.PI / 180), [seedVal]);
 
-    useFrame(({ clock }) => {
+    useFrame(({ clock }, delta) => {
       const t = clock.getElapsedTime();
+      const dt = Math.min(delta, 0.05);
       planetMaterial.uniforms.time.value = t;
       planetMaterial.uniforms.hoverBoost.value = THREE.MathUtils.lerp(
         planetMaterial.uniforms.hoverBoost.value,
@@ -189,10 +190,10 @@ const ProceduralPlanet = forwardRef(
         cloudMaterial.uniforms.time.value = t;
       }
       if (meshRef.current && rotationSpeed > 0) {
-        meshRef.current.rotation.y += 0.0022 * rotationSpeed;
+        meshRef.current.rotation.y += dt * 0.132 * rotationSpeed;
       }
       if (cloudRef.current && rotationSpeed > 0) {
-        cloudRef.current.rotation.y += 0.0029 * rotationSpeed;
+        cloudRef.current.rotation.y += dt * 0.174 * rotationSpeed;
       }
       if (ringMaterial && groupRef.current) {
         groupRef.current.getWorldPosition(worldCenterRef.current);
