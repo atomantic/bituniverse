@@ -250,6 +250,14 @@ const LEVEL_UNIT_LABELS = {
 
 function formatBitJumpCount(units, exact) {
   const prefix = exact ? "" : "~";
+  if (units >= 1e12) {
+    const trillions = units / 1e12;
+    const text =
+      trillions >= 100
+        ? Math.round(trillions).toLocaleString("en-US")
+        : trillions.toFixed(1).replace(/\.0$/, "");
+    return `${prefix}${text} trillion`;
+  }
   if (units >= 1e9) {
     const billions = units / 1e9;
     const text =
@@ -274,13 +282,22 @@ function formatBitJumpCount(units, exact) {
 }
 
 /**
- * Describe the cosmic scale crossed when flipping a specific bit (0 = LSB, 255 = MSB).
+ * Describe the cosmic scale crossed by any non-negative BigInt keyspace distance.
  * Uses exact BigInt ratios against HIERARCHY_LEVELS[k].keysPerUnit.
  */
-export function describeBitScale(bitNumber) {
-  const bit = Math.max(0, Math.min(255, Math.floor(Number(bitNumber) || 0)));
-  const delta = 1n << BigInt(bit);
-  let level = HIERARCHY_LEVELS[HIERARCHY_LEVELS.length - 1];
+export function describeKeyDistance(rawDelta) {
+  const delta = rawDelta < 0n ? -rawDelta : rawDelta;
+  const leafLevel = HIERARCHY_LEVELS[HIERARCHY_LEVELS.length - 1];
+  if (delta === 0n) {
+    return {
+      delta: 0n,
+      level: leafLevel,
+      units: 0,
+      exact: true,
+      jumpText: "0 Bitcoin keys",
+    };
+  }
+  let level = leafLevel;
   for (const candidate of HIERARCHY_LEVELS) {
     if (delta >= candidate.keysPerUnit) {
       level = candidate;
@@ -297,11 +314,56 @@ export function describeBitScale(bitNumber) {
   const amount = formatBitJumpCount(units, exact);
   const unitLabel = units >= 0.95 && units < 1.05 ? singular : plural;
   return {
-    bit,
     delta,
     level,
     units,
     exact,
     jumpText: `${amount} ${unitLabel}`,
+  };
+}
+
+/**
+ * Describe the cosmic scale crossed when flipping a specific bit (0 = LSB, 255 = MSB).
+ * Uses exact BigInt ratios against HIERARCHY_LEVELS[k].keysPerUnit.
+ */
+export function describeBitScale(bitNumber) {
+  const bit = Math.max(0, Math.min(255, Math.floor(Number(bitNumber) || 0)));
+  const delta = 1n << BigInt(bit);
+  return {
+    bit,
+    ...describeKeyDistance(delta),
+  };
+}
+
+/**
+ * Compare two 256-bit hexadecimal locations, returning Hamming distance (flipped bits
+ * out of 256), per-bit diff array (MSB-first), and exact cosmic distance across the
+ * 12-level hierarchy. Returns null if either input is not a valid 1..64 hex value.
+ */
+export function compareHexKeys(hexA, hexB) {
+  if (typeof hexA !== "string" || typeof hexB !== "string") return null;
+  const cleanA = hexA.replace(/^0x/i, "").replace(/\s/g, "");
+  const cleanB = hexB.replace(/^0x/i, "").replace(/\s/g, "");
+  if (!/^[0-9a-fA-F]{1,64}$/.test(cleanA) || !/^[0-9a-fA-F]{1,64}$/.test(cleanB)) {
+    return null;
+  }
+  const valA = BigInt("0x" + cleanA.padStart(64, "0"));
+  const valB = BigInt("0x" + cleanB.padStart(64, "0"));
+  const xor = valA ^ valB;
+  const diffBits = new Array(256);
+  let flippedBits = 0;
+  for (let i = 0; i < 256; i++) {
+    const flipped = Number((xor >> BigInt(255 - i)) & 1n);
+    diffBits[i] = flipped;
+    flippedBits += flipped;
+  }
+  const distance = valA >= valB ? valA - valB : valB - valA;
+  const scale = describeKeyDistance(distance);
+  return {
+    flippedBits,
+    flippedPercent: Math.round((flippedBits / 256) * 100),
+    diffBits,
+    distance,
+    scale,
   };
 }

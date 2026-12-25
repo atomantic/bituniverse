@@ -8,7 +8,9 @@ import {
   buildHierarchyPath,
   buildHierarchyPathBySegment,
   computeHexKey,
+  compareHexKeys,
   describeBitScale,
+  describeKeyDistance,
   formatKeysCount,
   keyToLocation,
   randomGalaxyId,
@@ -231,6 +233,36 @@ describe("keyspaceHierarchy", () => {
       expect(describeBitScale(17).jumpText).toBe("~1.1 quarks");
       expect(describeBitScale(216).level.id).toBe("solarSystem");
       expect(describeBitScale(217).level.id).toBe("galaxy");
+    });
+  });
+
+  describe("describeKeyDistance and compareHexKeys", () => {
+    it("handles zero, single-key, negative, and full-universe distances", () => {
+      expect(describeKeyDistance(0n).jumpText).toBe("0 Bitcoin keys");
+      expect(describeKeyDistance(1n).jumpText).toBe("1 Bitcoin key");
+      expect(describeKeyDistance(-1n).jumpText).toBe("1 Bitcoin key");
+      expect(describeKeyDistance((1n << 256n) - 1n).jumpText).toBe("~1 trillion galaxies");
+    });
+
+    it("compares adjacent hex keys and full-complement keys accurately", () => {
+      const stepOne = compareHexKeys("0", "1");
+      expect(stepOne.flippedBits).toBe(1);
+      expect(stepOne.flippedPercent).toBe(0);
+      expect(stepOne.diffBits[255]).toBe(1);
+      expect(stepOne.diffBits[0]).toBe(0);
+      expect(stepOne.scale.jumpText).toBe("1 Bitcoin key");
+
+      const opposite = compareHexKeys("0", F64);
+      expect(opposite.flippedBits).toBe(256);
+      expect(opposite.flippedPercent).toBe(100);
+      expect(opposite.scale.level.id).toBe("galaxy");
+      expect(opposite.scale.jumpText).toBe("~1 trillion galaxies");
+    });
+
+    it("returns null for invalid hex inputs", () => {
+      expect(compareHexKeys("not-hex", "1")).toBeNull();
+      expect(compareHexKeys("1", "")).toBeNull();
+      expect(compareHexKeys(null, "1")).toBeNull();
     });
   });
 });
