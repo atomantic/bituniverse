@@ -8,6 +8,7 @@ const controls = [
   ["Previous / next", "←  →"],
   ["Zoom rail (focused)", "← → / Home / End"],
   ["Bit grid (focused)", "← ↑ ↓ → / Space"],
+  ["Flip 3D bit (key view)", "Click crystal"],
   ["Random galaxy", "J"],
   ["Focus core / reset", "M / O"],
   ["Guided tour", "T"],

@@ -55,6 +55,7 @@ function SceneContent({
   onStarHover,
   onPlanetHover,
   onDeepHover,
+  onBitFlip,
   inspectedBit,
 }) {
   const { camera, size, pointer, gl } = useThree();
@@ -213,7 +214,12 @@ function SceneContent({
       ) : view === "atom" ? (
         <AtomView onQuarkHover={onDeepHover} />
       ) : view === "quark" ? (
-        <QuarkView onStringHover={onDeepHover} inspectedBit={inspectedBit} />
+        <QuarkView
+          interactive={interactive}
+          onStringHover={onDeepHover}
+          onBitFlip={onBitFlip}
+          inspectedBit={inspectedBit}
+        />
       ) : null}
 
       <BloomComposer
@@ -281,6 +287,7 @@ export default function Scene({ view = "galaxy" }) {
   const [planet, setPlanet] = useState(null);
   const [child, setChild] = useState(null);
   const [inspectedBit, setInspectedBit] = useState(null);
+  const [bitFlip, setBitFlip] = useState(null);
   const [history, setHistory] = useState([]);
   const historyId = useRef(0);
   const trail = useRef(TOUR_TARGET);
@@ -301,7 +308,7 @@ export default function Scene({ view = "galaxy" }) {
         : index === 2
           ? "Planet " + params.planetId
           : index === 11
-            ? "256 bits"
+            ? `${generateGalaxyName(params.galaxyId)} · 256 bits`
             : null;
   const currentLabel = levels
     .slice(0, index + 1)
@@ -329,6 +336,10 @@ export default function Scene({ view = "galaxy" }) {
     setChild(null);
     setStar(null);
     setPlanet(null);
+  }, [pathname]);
+
+  useEffect(() => {
+    setBitFlip((prev) => (prev && prev.nextPath !== pathname ? null : prev));
   }, [pathname]);
 
   useEffect(() => {
@@ -376,13 +387,23 @@ export default function Scene({ view = "galaxy" }) {
   };
   const hovered =
     index === 0 ? star && star.index % Number(STARS_PER_GALAXY) : index === 1 ? planet?.id : child;
+  const handleBitFlip = useCallback((flip) => {
+    setBitFlip(flip);
+  }, []);
+  const handleUndoBitFlip = useCallback(() => {
+    if (!bitFlip?.prevPath) return;
+    const prevPath = bitFlip.prevPath;
+    setBitFlip(null);
+    navigate(prevPath);
+  }, [bitFlip, navigate]);
+  const dismissBitFlip = useCallback(() => setBitFlip(null), []);
   const endTour = () => setTour(null);
   const finishTour = () => {
     endTour();
     show("info");
   };
   const tourPlaying = Boolean(tour && !paused && index < levels.length - 1);
-  const canvasInteractive = !tourPlaying && !auto;
+  const canvasInteractive = !tourPlaying && !auto && !panel;
 
   useEffect(() => {
     const keydown = (e) => {
@@ -451,12 +472,16 @@ export default function Scene({ view = "galaxy" }) {
           onStarHover={setStar}
           onPlanetHover={setPlanet}
           onDeepHover={setChild}
+          onBitFlip={handleBitFlip}
           inspectedBit={view === "quark" && panel === "info" ? inspectedBit : null}
         />
       </Canvas>
       <div key={view} className="arrival" />
       <Explorer
         {...{ index, range, title, detail, move, step, random, show, auto, onCamera }}
+        bitFlip={view === "quark" && !panel ? bitFlip : null}
+        onUndoBitFlip={handleUndoBitFlip}
+        onDismissBitFlip={dismissBitFlip}
         startTour={() => trace(TOUR_TARGET)}
         tour={
           tour && {
