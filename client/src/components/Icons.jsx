@@ -36,6 +36,8 @@ const shapes = {
   ),
   plus: <path d="M5 12h14M12 5v14" />,
   minus: <path d="M5 12h14" />,
+  check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+  edit: <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" />,
   reset: <path d="M3 4v6h6M3.5 10A8.5 8.5 0 1 1 5 17" />,
   expand: <path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5" />,
   galaxy: (

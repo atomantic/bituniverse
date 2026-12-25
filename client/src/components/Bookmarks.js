@@ -1,29 +1,9 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { Box, Typography } from "./ui/Primitives";
+import { Icon } from "./Icons";
+import { HIERARCHY_BY_VIEW } from "../utils/keyspaceHierarchy";
 import { useNavigate } from "../utils/router";
 
 const STORAGE_KEY = "bituniverse_bookmarks";
-
-// View level labels and icons
-const VIEW_META = {
-  galaxy: { icon: "\u2726", label: "Galaxy" },
-  solarSystem: { icon: "\u2600", label: "Star System" },
-  planet: { icon: "\u25CF", label: "Planet" },
-  map: { icon: "\u25CB", label: "Globe" },
-  sector: { icon: "\u25A1", label: "Continent" },
-  region: { icon: "\u25A0", label: "Region" },
-  area: { icon: "\u25B3", label: "Area" },
-  ground: { icon: "\u2593", label: "Ground" },
-  grain: { icon: "\u00B7", label: "Grain" },
-  molecule: { icon: "\u2B22", label: "Molecule" },
-  atom: { icon: "\u2299", label: "Atom" },
-  quark: { icon: "\u2742", label: "Quark" },
-};
-
-const VIEW_DEPTH = {
-  galaxy: 0, solarSystem: 1, planet: 2, map: 3, sector: 4,
-  region: 5, area: 6, ground: 7, grain: 8, molecule: 9, atom: 10, quark: 11,
-};
 
 function loadBookmarks() {
   try {
@@ -54,12 +34,14 @@ function formatDate(ts) {
   return `${month} ${day}, ${time}`;
 }
 
+function iconForView(view) {
+  return HIERARCHY_BY_VIEW[view] ? view : "galaxy";
+}
+
 function BookmarkEntry({ bookmark, isCurrent, onNavigate, onDelete, onRename }) {
   const [editing, setEditing] = useState(false);
   const [editValue, setEditValue] = useState(bookmark.name || bookmark.label);
   const inputRef = useRef(null);
-  const meta = VIEW_META[bookmark.view] || { icon: "?", label: bookmark.view };
-  const depth = VIEW_DEPTH[bookmark.view] ?? 0;
 
   useEffect(() => {
     if (editing && inputRef.current) inputRef.current.focus();
@@ -76,162 +58,84 @@ function BookmarkEntry({ bookmark, isCurrent, onNavigate, onDelete, onRename }) 
   const displayName = bookmark.name || bookmark.label;
 
   return (
-    <Box
-      className={isCurrent ? "ui-list-row ui-list-row--current ui-bookmark-row" : "ui-list-row ui-bookmark-row"}
-      sx={{
-        display: "flex",
-        alignItems: "center",
-        gap: 0.75,
-        pl: 0.5 + depth * 0.3,
-        py: 0.4,
-        transition: "all 0.15s ease",
-        minHeight: 40,
-      }}
-    >
-      <Typography aria-hidden="true" sx={{ color: "var(--theme-secondary)", fontSize: "0.65rem", opacity: isCurrent ? 1 : 0.5, width: 14, textAlign: "center" }}>
-        {meta.icon}
-      </Typography>
-      <Box sx={{ flex: 1, minWidth: 0 }}>
+    <div className={isCurrent ? "list-row current" : "list-row"}>
+      <span className="list-icon" aria-hidden="true">
+        <Icon name={iconForView(bookmark.view)} size={16} />
+      </span>
+      <div className="list-main">
         {editing ? (
           <input
             ref={inputRef}
+            className="inline-input"
             aria-label={`Rename ${displayName}`}
             value={editValue}
             onChange={(e) => setEditValue(e.target.value)}
             onBlur={handleSubmitRename}
             onKeyDown={(e) => {
-              if (e.key === "Enter") handleSubmitRename();
-              if (e.key === "Escape") setEditing(false);
+              if (e.key === "Enter") {
+                e.preventDefault();
+                handleSubmitRename();
+              } else if (e.key === "Escape") {
+                e.preventDefault();
+                setEditing(false);
+              }
               e.stopPropagation();
             }}
             onClick={(e) => e.stopPropagation()}
-            style={{
-              background: "rgba(77, 244, 255, 0.08)",
-              border: "1px solid rgba(77, 244, 255, 0.3)",
-              borderRadius: 3,
-              color: "var(--theme-text)",
-              fontSize: "0.55rem",
-              fontFamily: "inherit",
-              padding: "2px 6px",
-              width: "100%",
-            }}
           />
         ) : (
-          <Box
-            component="button"
+          <button
             type="button"
+            className="list-jump"
             disabled={isCurrent}
             aria-current={isCurrent ? "location" : undefined}
             onClick={() => onNavigate(bookmark)}
-            sx={{
-              display: "block",
-              width: "100%",
-              textAlign: "left",
-              background: "none",
-              border: "none",
-              padding: 0,
-              fontFamily: "inherit",
-              cursor: isCurrent ? "default" : "pointer",
-            }}
           >
-            <Typography component="span" sx={{
-              display: "block",
-              color: "var(--theme-text)",
-              fontSize: "0.55rem",
-              opacity: isCurrent ? 0.9 : 0.7,
-              whiteSpace: "nowrap",
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              fontWeight: bookmark.name ? 500 : 400,
-            }}>
-              {displayName}
-            </Typography>
-            {bookmark.name && (
-              <Typography component="span" sx={{
-                display: "block",
-                color: "var(--theme-accent)",
-                fontSize: "0.45rem",
-                opacity: 0.35,
-                whiteSpace: "nowrap",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-              }}>
-                {bookmark.label}
-              </Typography>
-            )}
-          </Box>
+            <span className="list-title">{displayName}</span>
+            {bookmark.name && <span className="list-sub">{bookmark.label}</span>}
+          </button>
         )}
-      </Box>
-      <Box
-        className="bookmark-actions"
-        sx={{ display: "flex", gap: 0.5, transition: "opacity 0.15s", pr: 0.5 }}
-      >
-        <Box
-          component="button"
+      </div>
+      <div className="list-actions">
+        <button
           type="button"
-          className="ui-icon-action"
+          className="list-icon-btn"
           aria-label={`Rename ${displayName}`}
-          onClick={(e) => { e.stopPropagation(); setEditValue(displayName); setEditing(true); }}
-          sx={{
-            fontSize: "0.5rem",
-            cursor: "pointer",
-            background: "none",
-            border: "none",
-            padding: "2px 4px",
-            fontFamily: "inherit",
-          }}
           title="Rename"
-        >
-          &#x270E;
-        </Box>
-        <Box
-          component="button"
-          type="button"
-          className="ui-icon-action ui-icon-action--danger"
-          aria-label={`Remove ${displayName}`}
-          onClick={(e) => { e.stopPropagation(); onDelete(bookmark.id); }}
-          sx={{
-            fontSize: "0.5rem",
-            cursor: "pointer",
-            background: "none",
-            border: "none",
-            padding: "2px 4px",
-            fontFamily: "inherit",
+          onClick={(e) => {
+            e.stopPropagation();
+            setEditValue(displayName);
+            setEditing(true);
           }}
-          title="Remove"
         >
-          &#x2715;
-        </Box>
-      </Box>
-      <Typography sx={{ color: "var(--theme-accent)", fontSize: "0.42rem", opacity: 0.3, whiteSpace: "nowrap", pr: 0.5 }}>
-        {formatDate(bookmark.timestamp)}
-      </Typography>
-    </Box>
+          <Icon name="edit" size={14} />
+        </button>
+        <button
+          type="button"
+          className="list-icon-btn danger"
+          aria-label={`Remove ${displayName}`}
+          title="Remove"
+          onClick={(e) => {
+            e.stopPropagation();
+            onDelete(bookmark.id);
+          }}
+        >
+          <Icon name="close" size={14} />
+        </button>
+      </div>
+      <span className="list-meta">{formatDate(bookmark.timestamp)}</span>
+    </div>
   );
 }
 
 export default function Bookmarks({ active, onClose, currentPath, currentView, currentLabel }) {
   const navigate = useNavigate();
   const [bookmarks, setBookmarks] = useState(() => loadBookmarks());
-
   const [saved, setSaved] = useState(true);
-  // Sync to localStorage on change
+
   useEffect(() => {
     setSaved(saveBookmarks(bookmarks));
   }, [bookmarks]);
-
-  // Close on Escape
-  useEffect(() => {
-    if (!active) return;
-    const handleKey = (e) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", handleKey, true);
-    return () => window.removeEventListener("keydown", handleKey, true);
-  }, [active, onClose]);
 
   const isCurrentBookmarked = bookmarks.some((b) => b.path === currentPath);
 
@@ -253,149 +157,66 @@ export default function Bookmarks({ active, onClose, currentPath, currentView, c
   }, []);
 
   const handleRename = useCallback((id, newName) => {
-    setBookmarks((prev) => prev.map((b) => b.id === id ? { ...b, name: newName } : b));
+    setBookmarks((prev) => prev.map((b) => (b.id === id ? { ...b, name: newName } : b)));
   }, []);
 
-  const handleNavigate = useCallback((bookmark) => {
-    if (bookmark.path !== currentPath) {
-      navigate(bookmark.path);
-    }
-  }, [navigate, currentPath]);
+  const handleNavigate = useCallback(
+    (bookmark) => {
+      if (bookmark.path !== currentPath) {
+        navigate(bookmark.path);
+        onClose();
+      }
+    },
+    [navigate, currentPath, onClose],
+  );
 
   if (!active) return null;
 
   return (
-    <Box
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="bookmarks-title"
-      onClick={onClose}
-      sx={{
-        position: "absolute",
-        inset: 0,
-        zIndex: 100,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        background: "rgba(0, 0, 0, 0.6)",
-        backdropFilter: "blur(4px)",
-      }}
-    >
-      <Box
+    <div className="shade" onClick={onClose}>
+      <section
+        className="panel list-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="bookmarks-title"
         onClick={(e) => e.stopPropagation()}
-        sx={{
-          width: 400,
-          maxWidth: "90vw",
-          maxHeight: "70vh",
-          display: "flex",
-          flexDirection: "column",
-          background: "rgba(10, 6, 30, 0.95)",
-          border: "1px solid rgba(77, 244, 255, 0.2)",
-          borderRadius: "6px",
-          boxShadow: "0 0 40px rgba(77, 244, 255, 0.08)",
-        }}
       >
-        {/* Header */}
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", px: 2.5, pt: 2, pb: 1 }}>
-          <Box sx={{ display: "flex", alignItems: "baseline", gap: 1 }}>
-            <Typography
-              component="h2"
-              id="bookmarks-title"
-              sx={{ color: "var(--theme-secondary)", fontSize: "0.7rem", textTransform: "uppercase", letterSpacing: "0.15em", m: 0 }}
-            >
-              Bookmarks
-            </Typography>
-            <Typography sx={{ color: "var(--theme-accent)", fontSize: "0.5rem", opacity: 0.4 }}>
-              {saved ? bookmarks.length + " saved" : "Storage unavailable"}
-            </Typography>
-          </Box>
-          <Box
-            component="button"
-            type="button"
-            className="ui-esc-btn"
-            aria-label="Close Bookmarks"
-            onClick={onClose}
-            sx={{
-              color: "var(--theme-accent)",
-              fontSize: "0.6rem",
-              cursor: "pointer",
-              background: "none",
-              border: "none",
-              padding: "2px 4px",
-              fontFamily: "inherit",
-            }}
-          >
-            ESC
-          </Box>
-        </Box>
+        <button type="button" className="circle dismiss" aria-label="Close Bookmarks" onClick={onClose}>
+          <Icon name="close" />
+        </button>
+        <div className="kicker">
+          Saved coordinates <span>/</span> {saved ? `${bookmarks.length} saved` : "Storage unavailable"}
+        </div>
+        <h2 id="bookmarks-title">Bookmarks</h2>
+        <p className="panel-lead">Save locations to revisit across sessions. Select an entry to jump there.</p>
 
-        {/* Description */}
-        <Typography sx={{ color: "var(--theme-text)", fontSize: "0.55rem", opacity: 0.5, px: 2.5, pb: 1, lineHeight: 1.5 }}>
-          Save locations to revisit across sessions. Hover or focus entries to rename or remove.
-        </Typography>
-
-        {/* Add current location button */}
-        <Box sx={{ px: 2.5, pb: 1.5 }}>
-          <Box
-            component="button"
-            type="button"
-            className="ui-bookmark-add-btn"
-            disabled={isCurrentBookmarked}
-            onClick={isCurrentBookmarked ? undefined : handleAdd}
-            sx={{
-              width: "100%",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 0.5,
-              py: 0.6,
-              borderRadius: "4px",
-              fontFamily: "inherit",
-              cursor: isCurrentBookmarked ? "default" : "pointer",
-              transition: "all 0.15s ease",
-              minHeight: 40,
-            }}
-          >
-            <Typography component="span" aria-hidden="true" sx={{ color: "var(--theme-secondary)", fontSize: "0.6rem" }}>
-              {isCurrentBookmarked ? "\u2713" : "+"}
-            </Typography>
-            <Typography component="span" sx={{ color: "var(--theme-text)", fontSize: "0.55rem" }}>
-              {isCurrentBookmarked ? "Current location bookmarked" : "Bookmark this location"}
-            </Typography>
-          </Box>
-        </Box>
-
-        {/* Bookmarks list */}
-        <Box
-          className="ui-thin-scroll"
-          sx={{
-            flex: 1,
-            overflowY: "auto",
-            px: 1,
-            pb: 1.5,
-          }}
+        <button
+          type="button"
+          className={isCurrentBookmarked ? "glass bookmark-add" : "primary bookmark-add"}
+          disabled={isCurrentBookmarked}
+          onClick={isCurrentBookmarked ? undefined : handleAdd}
         >
+          <Icon name={isCurrentBookmarked ? "check" : "plus"} size={16} />
+          {isCurrentBookmarked ? "Current location bookmarked" : "Bookmark this location"}
+        </button>
+
+        <div className="list-scroll">
           {bookmarks.length === 0 ? (
-            <Typography sx={{ color: "var(--theme-text)", fontSize: "0.55rem", opacity: 0.4, textAlign: "center", py: 3 }}>
-              No bookmarks yet. Save interesting locations to revisit later.
-            </Typography>
+            <p className="list-empty">No bookmarks yet. Save interesting locations to revisit later.</p>
           ) : (
-            [...bookmarks].reverse().map((bookmark) => {
-              const isCurrent = bookmark.path === currentPath;
-              return (
-                <BookmarkEntry
-                  key={bookmark.id}
-                  bookmark={bookmark}
-                  isCurrent={isCurrent}
-                  onNavigate={handleNavigate}
-                  onDelete={handleDelete}
-                  onRename={handleRename}
-                />
-              );
-            })
+            [...bookmarks].reverse().map((bookmark) => (
+              <BookmarkEntry
+                key={bookmark.id}
+                bookmark={bookmark}
+                isCurrent={bookmark.path === currentPath}
+                onNavigate={handleNavigate}
+                onDelete={handleDelete}
+                onRename={handleRename}
+              />
+            ))
           )}
-        </Box>
-      </Box>
-    </Box>
+        </div>
+      </section>
+    </div>
   );
 }

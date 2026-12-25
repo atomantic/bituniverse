@@ -84,6 +84,55 @@ describe("Accessibility semantics", () => {
       expect(html).toContain('aria-modal="true"');
       expect(html).toContain("aria-labelledby=");
       expect(html).toMatch(/<button[^>]*type="button"/);
+      expect(html).toContain('class="shade"');
+      expect(html).toContain('class="circle dismiss"');
     }
+  });
+
+  it("BruteForceCalculator exposes computing-power presets as pressed-state buttons", () => {
+    const html = renderToStaticMarkup(<BruteForceCalculator active onClose={() => {}} />);
+    expect(html).toContain('role="group"');
+    expect(html).toContain('aria-label="Computing power presets"');
+    const chips = html.match(/<button[^>]*class="chip"[^>]*>/g) ?? [];
+    expect(chips).toHaveLength(5);
+    expect(chips.filter((c) => c.includes('aria-pressed="true"'))).toHaveLength(1);
+  });
+
+  it("Bookmarks and NavigationHistory mark the current location and render jump buttons", () => {
+    globalThis.localStorage = {
+      getItem: () =>
+        JSON.stringify([
+          { id: 1, path: "/galaxy/0", view: "galaxy", label: "Xaremias", name: null, timestamp: Date.now() },
+          { id: 2, path: "/galaxy/1", view: "galaxy", label: "Valen", name: "Favorite", timestamp: Date.now() },
+        ]),
+      setItem: () => {},
+      removeItem: () => {},
+    };
+    const bookmarksHtml = renderToStaticMarkup(
+      <StaticRouter location="/galaxy/0">
+        <Bookmarks active onClose={() => {}} currentPath="/galaxy/0" currentView="galaxy" currentLabel="Xaremias" />
+      </StaticRouter>
+    );
+    expect(bookmarksHtml).toContain("Current location bookmarked");
+    expect(bookmarksHtml).toContain('aria-current="location"');
+    expect(bookmarksHtml).toContain('aria-label="Rename Favorite"');
+    expect(bookmarksHtml).toContain('aria-label="Remove Favorite"');
+
+    const historyHtml = renderToStaticMarkup(
+      <StaticRouter location="/galaxy/1">
+        <NavigationHistory
+          active
+          onClose={() => {}}
+          currentPath="/galaxy/1"
+          history={[
+            { id: 1, path: "/galaxy/0", view: "galaxy", label: "Xaremias", timestamp: Date.now() - 10000 },
+            { id: 2, path: "/galaxy/1", view: "galaxy", label: "Valen", timestamp: Date.now() },
+          ]}
+        />
+      </StaticRouter>
+    );
+    expect(historyHtml).toContain('aria-current="location"');
+    expect(historyHtml).toContain("Xaremias");
+    expect(historyHtml).toContain("Valen");
   });
 });
