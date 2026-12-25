@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { HIERARCHY_LEVELS as levels } from "../utils/keyspaceHierarchy";
+import { BIT_ONE_ACCENT, BIT_ZERO_ACCENT, formatBitFlipSummary } from "../utils/quarkKeyInteraction";
 import { Icon, Mark } from "./Icons";
 import GuidedTour from "./GuidedTour";
 import useSoundscape from "../utils/useSoundscape";
@@ -140,6 +141,9 @@ export default function Explorer({
   onCamera,
   detail,
   auto,
+  bitFlip = null,
+  onUndoBitFlip,
+  onDismissBitFlip,
 }) {
   const level = levels[index];
   const sound = useSoundscape(level.depth);
@@ -176,6 +180,8 @@ export default function Explorer({
   }, [angles]);
   const next = levels[index + 1];
   const action = next ? "Enter " + (next.id === "quark" ? next.name : next.name.toLowerCase()) : "Inspect bits";
+  const flipSummary = index === 11 && bitFlip ? formatBitFlipSummary(bitFlip) : null;
+  const flipAccent = bitFlip?.to === 1 ? BIT_ONE_ACCENT : BIT_ZERO_ACCENT;
   return (
     <div className="explorer">
       <header>
@@ -284,6 +290,58 @@ export default function Explorer({
                   })}
                 </div>
               )}
+            </div>
+          )}
+          {flipSummary && (
+            <div className="bit-flip-banner" role="status" aria-live="polite">
+              <div className="bit-flip-main">
+                <span
+                  className="bit-flip-dot"
+                  style={{ background: flipAccent, boxShadow: `0 0 10px ${flipAccent}` }}
+                  aria-hidden="true"
+                />
+                <span className="bit-flip-bit">
+                  {flipSummary.bitLabel} <span className="bit-flip-arrow">{flipSummary.transitionLabel}</span>
+                </span>
+                <span className="bit-flip-sep" aria-hidden="true">·</span>
+                <span className="bit-flip-jump">
+                  {flipSummary.jumpLabel}
+                  {flipSummary.destinationLabel && (
+                    <span className="bit-flip-dest"> → {flipSummary.destinationLabel}</span>
+                  )}
+                </span>
+              </div>
+              <div className="bit-flip-actions">
+                {bitFlip.galaxyChanged && (
+                  <button
+                    type="button"
+                    className="bit-flip-action"
+                    onClick={() => {
+                      onDismissBitFlip?.();
+                      move(0);
+                    }}
+                  >
+                    View galaxy
+                    <Icon name="right" size={12} />
+                  </button>
+                )}
+                {onUndoBitFlip && (
+                  <button type="button" className="bit-flip-action" onClick={onUndoBitFlip}>
+                    Undo
+                  </button>
+                )}
+                {onDismissBitFlip && (
+                  <button
+                    type="button"
+                    className="bit-flip-dismiss"
+                    aria-label="Dismiss bit flip notice"
+                    title="Dismiss"
+                    onClick={onDismissBitFlip}
+                  >
+                    <Icon name="close" size={13} />
+                  </button>
+                )}
+              </div>
             </div>
           )}
         </>

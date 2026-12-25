@@ -14,6 +14,7 @@ import ScaleComparison from "./ScaleComparison";
 import Inspector, { BitEditor } from "./Inspector";
 import GuidedTour, { TOUR_TARGET } from "./GuidedTour";
 import { resolveLocation } from "../utils/keyspaceHierarchy";
+import { flipHexBit } from "../utils/quarkKeyInteraction";
 
 describe("Accessibility semantics", () => {
   const origWindow = globalThis.window;
@@ -222,6 +223,43 @@ describe("Accessibility semantics", () => {
         "Top",
         "Core",
       ]);
+    } finally {
+      globalThis.document = origDocument;
+    }
+  });
+
+  it("Explorer renders an accessible status banner for 3D bit flips on Level 12", () => {
+    const origDocument = globalThis.document;
+    globalThis.document = { fullscreenEnabled: false };
+    try {
+      const flip = flipHexBit("0".repeat(64), 0);
+      const html = renderToStaticMarkup(
+        <Explorer
+          index={11}
+          title="00000000"
+          range={resolveLocation("quark", flip.location)}
+          move={() => {}}
+          step={() => {}}
+          random={() => {}}
+          show={() => {}}
+          startTour={() => {}}
+          tour={null}
+          onCamera={() => {}}
+          detail={`${flip.galaxyName} · 256 bits`}
+          auto={false}
+          bitFlip={flip}
+          onUndoBitFlip={() => {}}
+          onDismissBitFlip={() => {}}
+        />
+      );
+      expect(html).toContain('class="bit-flip-banner"');
+      expect(html).toContain('role="status"');
+      expect(html).toContain('aria-live="polite"');
+      expect(html).toContain("Bit 255");
+      expect(html).toContain("View galaxy");
+      expect(html).toContain("Undo");
+      expect(html).toContain('aria-label="Dismiss bit flip notice"');
+      expect(html).toContain(`${flip.galaxyName} · 256 bits`);
     } finally {
       globalThis.document = origDocument;
     }

@@ -1,14 +1,23 @@
 import React, { useRef, useMemo, useState, useCallback, useEffect } from "react";
 import * as THREE from "three";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls } from "../components/3d/ScenePrimitives";
 import SceneCallout from "../components/3d/SceneCallout";
-import { useParams, useNavigate } from "../utils/router";
+import { useParams, useNavigate, useLocation } from "../utils/router";
 import { hashString } from "../config/planetTypes";
 import { computeHexKey } from "../utils/keyspaceHierarchy";
 import { hexToBits } from "../utils/bitcoinKeyUtils";
 import { CameraArrival, createSeededRandom } from "../utils/sceneKit";
-import { isDragEvent, useHoverPick } from "../utils/sceneInteraction";
+import {
+  DEFAULT_HOVER_THROTTLE_MS,
+  isDragEvent,
+  isPointerInViewport,
+} from "../utils/sceneInteraction";
+import {
+  flipHexBit,
+  formatBitCallout,
+  pickClosestTarget,
+} from "../utils/quarkKeyInteraction";
 import {
   quantumFieldVertexShader,
   quantumFieldFragmentShader,
@@ -16,6 +25,89 @@ import {
 
 // Matches VISIBLE_STRINGS = 500 in keyspaceHierarchy.js
 const STRING_COUNT = 500;
+
+function useQuarkHoverPick(bitMeshRef, siblingMeshRef, { interactive, onSiblingHover }) {
+  const { raycaster, pointer, camera, gl, events } = useThree();
+  const [target, setTarget] = useState(null);
+  const targetRef = useRef(null);
+  const draggingRef = useRef(false);
+  const lastCheckRef = useRef(-Infinity);
+  const interactiveRef = useRef(interactive);
+  const onSiblingHoverRef = useRef(onSiblingHover);
+  interactiveRef.current = interactive;
+  onSiblingHoverRef.current = onSiblingHover;
+
+  const commit = useCallback((next) => {
+    const prev = targetRef.current;
+    if (prev?.kind === next?.kind && prev?.index === next?.index) return;
+    targetRef.current = next;
+    setTarget(next);
+    const prevSibling = prev?.kind === "sibling" ? prev.index : null;
+    const nextSibling = next?.kind === "sibling" ? next.index : null;
+    if (prevSibling !== nextSibling) {
+      onSiblingHoverRef.current?.(nextSibling);
+    }
+    if (typeof document !== "undefined") {
+      document.body.style.cursor = next ? "pointer" : "default";
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!interactive) commit(null);
+  }, [interactive, commit]);
+
+  useEffect(() => {
+    const targetEl = events?.connected || gl.domElement;
+    if (!targetEl) return undefined;
+
+    const handleDown = (event) => {
+      if (event.button === 0) draggingRef.current = true;
+    };
+    const handleUp = () => {
+      draggingRef.current = false;
+    };
+
+    targetEl.addEventListener("pointerdown", handleDown);
+    window.addEventListener("pointerup", handleUp);
+    window.addEventListener("pointercancel", handleUp);
+    return () => {
+      targetEl.removeEventListener("pointerdown", handleDown);
+      window.removeEventListener("pointerup", handleUp);
+      window.removeEventListener("pointercancel", handleUp);
+      draggingRef.current = false;
+    };
+  }, [events, gl]);
+
+  useEffect(
+    () => () => {
+      if (targetRef.current && typeof document !== "undefined") {
+        document.body.style.cursor = "default";
+      }
+    },
+    []
+  );
+
+  useFrame(() => {
+    if (!interactiveRef.current || !isPointerInViewport(pointer)) {
+      commit(null);
+      return;
+    }
+    if (draggingRef.current) return;
+
+    const now = performance.now();
+    if (now - lastCheckRef.current < DEFAULT_HOVER_THROTTLE_MS) return;
+    lastCheckRef.current = now;
+
+    raycaster.setFromCamera(pointer, camera);
+    const closest = pickClosestTarget(raycaster, [
+      { kind: "bit", object: bitMeshRef.current },
+      { kind: "sibling", object: siblingMeshRef.current },
+    ]);
+    commit(closest ? { kind: closest.kind, index: closest.index } : null);
+  });
+
+  return target;
+}
 
 // Parametric (p=3, q=8) Calabi-Yau Torus Knot curve point
 function torusKnotPoint(t, R = 3.4, r = 1.15, p = 3, q = 8) {
@@ -29,13 +121,21 @@ function torusKnotPoint(t, R = 3.4, r = 1.15, p = 3, q = 8) {
 }
 
 // Centerpiece hero: The 256-Bit Harmonic Superstring Singularity representing THIS EXACT Bitcoin Key!
-function BitcoinKeySingularity({ hexKey, inspectedBit = null }) {
+function BitcoinKeySingularity({
+  hexKey,
+  bitMeshRef,
+  hoveredBit = null,
+  inspectedBit = null,
+  interactive = true,
+  onBitClick,
+}) {
   const groupRef = useRef();
-  const bitMeshRef = useRef();
   const coreRingRef = useRef();
   const inspectRingRef = useRef();
-  const inspectedRef = useRef(inspectedBit);
-  inspectedRef.current = inspectedBit;
+  const calloutAnchorRef = useRef();
+  const activeBit = inspectedBit ?? (interactive ? hoveredBit : null);
+  const activeBitRef = useRef(activeBit);
+  activeBitRef.current = activeBit;
 
   const bits = useMemo(() => hexToBits(hexKey), [hexKey]);
   const prevBitsRef = useRef(bits);
@@ -107,15 +207,15 @@ function BitcoinKeySingularity({ hexKey, inspectedBit = null }) {
 
     for (let i = 0; i < 256; i++) {
       const bit = bits[i];
-      const isInspected = i === inspectedBit;
+      const isActive = i === activeBit;
       const p = bitPositions[i];
-      const radialBoost = (bit === 1 ? 1.07 : 0.96) + (isInspected ? 0.04 : 0);
+      const radialBoost = (bit === 1 ? 1.07 : 0.96) + (isActive ? 0.04 : 0);
       dummy.position.set(p.x * radialBoost, p.y * radialBoost, p.z * radialBoost);
-      dummy.scale.setScalar(isInspected ? 2.05 : bit === 1 ? 1.25 : 0.68);
+      dummy.scale.setScalar(isActive ? 2.05 : bit === 1 ? 1.25 : 0.72);
       dummy.updateMatrix();
       bitMeshRef.current.setMatrixAt(i, dummy.matrix);
 
-      const c = isInspected
+      const c = isActive
         ? colInspect
         : bit === 1
           ? colOneA.clone().lerp(colOneB, (i % 32) / 31)
@@ -124,7 +224,7 @@ function BitcoinKeySingularity({ hexKey, inspectedBit = null }) {
     }
     bitMeshRef.current.instanceMatrix.needsUpdate = true;
     if (bitMeshRef.current.instanceColor) bitMeshRef.current.instanceColor.needsUpdate = true;
-  }, [bits, bitPositions, dummy, inspectedBit]);
+  }, [bits, bitPositions, dummy, activeBit, bitMeshRef]);
 
   useEffect(
     () => () => {
@@ -152,21 +252,21 @@ function BitcoinKeySingularity({ hexKey, inspectedBit = null }) {
       coreRingRef.current.rotation.y = -t * 0.45;
     }
     if (bitMeshRef.current) {
-      const inspected = inspectedRef.current;
+      const targetBit = activeBitRef.current;
       const flashAge = t - flashRef.current.at;
       const flashStrength =
         !reduced && flashAge >= 0 && flashAge < 0.55
           ? Math.sin((1 - flashAge / 0.55) * Math.PI)
           : 0;
-      let inspectedPos = null;
+      let activePos = null;
       // Harmonic standing-wave shimmer across the 256 bit nodes
       for (let i = 0; i < 256; i++) {
         const bit = bits[i];
-        const isInspected = i === inspected;
+        const isActive = i === targetBit;
         const isFlashing = flashStrength > 0 && flashRef.current.indices.has(i);
         const p = bitPositions[i];
         const wave = reduced ? 0 : Math.sin(t * 3.2 - i * 0.25) * 0.05;
-        const radialBoost = (bit === 1 ? 1.07 : 0.96) + wave + (isInspected ? 0.04 : 0);
+        const radialBoost = (bit === 1 ? 1.07 : 0.96) + wave + (isActive ? 0.04 : 0);
         const px = p.x * radialBoost;
         const py = p.y * radialBoost;
         const pz = p.z * radialBoost;
@@ -176,11 +276,11 @@ function BitcoinKeySingularity({ hexKey, inspectedBit = null }) {
             ? reduced
               ? 1.25
               : 1.18 + Math.sin(t * 4.0 + i * 0.3) * 0.22
-            : 0.65;
+            : 0.72;
         if (isFlashing) pulse += flashStrength * 0.75;
-        if (isInspected) {
+        if (isActive) {
           pulse = Math.max(pulse, 2.05);
-          inspectedPos = [px, py, pz];
+          activePos = [px, py, pz];
         }
         dummy.scale.setScalar(pulse);
         dummy.rotation.set(reduced ? i * 0.1 : t + i * 0.1, reduced ? 0 : t * 0.8, 0);
@@ -190,9 +290,9 @@ function BitcoinKeySingularity({ hexKey, inspectedBit = null }) {
       bitMeshRef.current.instanceMatrix.needsUpdate = true;
 
       if (inspectRingRef.current) {
-        if (inspectedPos) {
+        if (activePos) {
           inspectRingRef.current.visible = true;
-          inspectRingRef.current.position.set(inspectedPos[0], inspectedPos[1], inspectedPos[2]);
+          inspectRingRef.current.position.set(activePos[0], activePos[1], activePos[2]);
           if (!reduced) {
             inspectRingRef.current.rotation.x = t * 1.9;
             inspectRingRef.current.rotation.y = t * 1.3;
@@ -201,8 +301,21 @@ function BitcoinKeySingularity({ hexKey, inspectedBit = null }) {
           inspectRingRef.current.visible = false;
         }
       }
+
+      if (calloutAnchorRef.current && activePos) {
+        calloutAnchorRef.current.position.set(activePos[0], activePos[1], activePos[2]);
+      }
     }
   });
+
+  const show3dCallout = interactive && hoveredBit !== null && inspectedBit === null;
+  const callout = show3dCallout ? formatBitCallout(hoveredBit, bits[hoveredBit]) : null;
+  const initialCalloutPos = useMemo(() => {
+    if (hoveredBit === null || !bitPositions[hoveredBit]) return [0, 0, 0];
+    const p = bitPositions[hoveredBit];
+    const boost = bits[hoveredBit] === 1 ? 1.11 : 1.0;
+    return [p.x * boost, p.y * boost, p.z * boost];
+  }, [hoveredBit, bitPositions, bits]);
 
   return (
     <group ref={groupRef}>
@@ -218,10 +331,18 @@ function BitcoinKeySingularity({ hexKey, inspectedBit = null }) {
         />
       </mesh>
 
-      {/* 256 individual bit crystals encoding this exact SHA-256 / Bitcoin private key */}
-      <instancedMesh ref={bitMeshRef} args={[bitGeo, bitMat, 256]} />
+      {/* 256 individual interactive bit crystals encoding this exact SHA-256 / Bitcoin private key */}
+      <instancedMesh
+        ref={bitMeshRef}
+        args={[bitGeo, bitMat, 256]}
+        onClick={(e) => {
+          if (!interactive || isDragEvent(e)) return;
+          e.stopPropagation();
+          if (e.instanceId != null) onBitClick?.(e.instanceId);
+        }}
+      />
 
-      {/* Luminous dual-ring targeting reticle locked to whichever bit is hovered or focused in the Bit Inspector */}
+      {/* Luminous dual-ring targeting reticle locked to whichever bit is hovered in 3D or focused in the Bit Inspector */}
       <group ref={inspectRingRef} visible={false}>
         <mesh>
           <torusGeometry args={[0.56, 0.04, 10, 32]} />
@@ -246,6 +367,19 @@ function BitcoinKeySingularity({ hexKey, inspectedBit = null }) {
           />
         </mesh>
       </group>
+
+      {callout && (
+        <group ref={calloutAnchorRef} position={initialCalloutPos}>
+          <SceneCallout
+            position={[0, 0, 0]}
+            placement="above"
+            title={callout.title}
+            subtitle={callout.subtitle}
+            action={callout.action}
+            accent={callout.accent}
+          />
+        </group>
+      )}
 
       {/* Central Planck Singularity energy core */}
       <mesh material={coreFieldMat}>
@@ -272,15 +406,15 @@ function BitcoinKeySingularity({ hexKey, inspectedBit = null }) {
 }
 
 // Surrounding Quantum Foam of 500 interactive sibling Bitcoin private keys inside this Quark
-function SiblingKeyField({ seedVal, activeStringId, onStringHover, onStringSelect }) {
-  const meshRef = useRef();
+function SiblingKeyField({
+  seedVal,
+  activeStringId,
+  meshRef,
+  hoveredIdx = null,
+  interactive = true,
+  onStringSelect,
+}) {
   const groupRef = useRef();
-  const hoveredIdx = useHoverPick(meshRef, {
-    extractHit: (hit) => hit.instanceId ?? null,
-    onHover: onStringHover,
-    dynamic: true,
-    resetKey: seedVal,
-  });
 
   const { nodes, fluxGeo } = useMemo(() => {
     const rand = createSeededRandom(`quarkStrings:${seedVal}`);
@@ -393,7 +527,7 @@ function SiblingKeyField({ seedVal, activeStringId, onStringHover, onStringSelec
         ref={meshRef}
         args={[geo, mat, STRING_COUNT]}
         onClick={(e) => {
-          if (isDragEvent(e)) return;
+          if (!interactive || isDragEvent(e)) return;
           e.stopPropagation();
           if (e.instanceId != null) onStringSelect?.(e.instanceId);
         }}
@@ -421,10 +555,18 @@ function SiblingKeyField({ seedVal, activeStringId, onStringHover, onStringSelec
   );
 }
 
-export default function QuarkView({ onStringHover, inspectedBit = null }) {
+export default function QuarkView({
+  interactive = true,
+  onStringHover,
+  onBitFlip,
+  inspectedBit = null,
+}) {
   const params = useParams();
+  const { pathname } = useLocation();
   const navigate = useNavigate();
   const controlsRef = useRef();
+  const bitMeshRef = useRef();
+  const siblingMeshRef = useRef();
   const {
     galaxyId,
     starId,
@@ -440,11 +582,16 @@ export default function QuarkView({ onStringHover, inspectedBit = null }) {
     stringId,
   } = params;
 
-  const [hoveredString, setHoveredString] = useState(null);
   const activeStringNum = parseInt(stringId ?? "0", 10) || 0;
-  const displayedStringId = hoveredString !== null ? hoveredString : activeStringNum;
+  const hoverTarget = useQuarkHoverPick(bitMeshRef, siblingMeshRef, {
+    interactive: interactive && inspectedBit === null,
+    onSiblingHover: onStringHover,
+  });
+  const hoveredBit = hoverTarget?.kind === "bit" ? hoverTarget.index : null;
+  const hoveredSibling = hoverTarget?.kind === "sibling" ? hoverTarget.index : null;
+  const displayedStringId = hoveredSibling !== null ? hoveredSibling : activeStringNum;
 
-  const activeHexKey = useMemo(
+  const currentHexKey = useMemo(
     () =>
       computeHexKey(
         galaxyId,
@@ -458,9 +605,45 @@ export default function QuarkView({ onStringHover, inspectedBit = null }) {
         moleculeId,
         atomId,
         quarkId,
-        displayedStringId
+        activeStringNum
       ),
     [
+      galaxyId,
+      starId,
+      planetId,
+      regionId,
+      sectorId,
+      areaId,
+      groundId,
+      grainId,
+      moleculeId,
+      atomId,
+      quarkId,
+      activeStringNum,
+    ]
+  );
+
+  const activeHexKey = useMemo(
+    () =>
+      hoveredSibling !== null
+        ? computeHexKey(
+            galaxyId,
+            starId,
+            planetId,
+            regionId,
+            sectorId,
+            areaId,
+            groundId,
+            grainId,
+            moleculeId,
+            atomId,
+            quarkId,
+            displayedStringId
+          )
+        : currentHexKey,
+    [
+      hoveredSibling,
+      currentHexKey,
       galaxyId,
       starId,
       planetId,
@@ -482,12 +665,18 @@ export default function QuarkView({ onStringHover, inspectedBit = null }) {
 
   useEffect(() => () => { document.body.style.cursor = "default"; }, []);
 
-  const handleStringHover = useCallback(
-    (idx) => {
-      setHoveredString(idx);
-      onStringHover?.(idx);
+  const handleBitClick = useCallback(
+    (cellIndex) => {
+      const result = flipHexBit(currentHexKey, cellIndex);
+      if (!result) return;
+      onBitFlip?.({
+        ...result,
+        prevPath: pathname,
+        nextPath: result.location.path,
+      });
+      navigate(result.location.path);
     },
-    [onStringHover]
+    [currentHexKey, pathname, navigate, onBitFlip]
   );
 
   const handleStringSelect = useCallback(
@@ -526,11 +715,20 @@ export default function QuarkView({ onStringHover, inspectedBit = null }) {
       <pointLight position={[12, 8, 12]} intensity={1.4} color="#4df4ff" distance={45} />
       <pointLight position={[-10, -8, -10]} intensity={1.0} color="#ffd166" distance={40} />
 
-      <BitcoinKeySingularity hexKey={activeHexKey} inspectedBit={inspectedBit} />
+      <BitcoinKeySingularity
+        hexKey={activeHexKey}
+        bitMeshRef={bitMeshRef}
+        hoveredBit={hoveredBit}
+        inspectedBit={inspectedBit}
+        interactive={interactive}
+        onBitClick={handleBitClick}
+      />
       <SiblingKeyField
         seedVal={seedVal}
         activeStringId={activeStringNum}
-        onStringHover={handleStringHover}
+        meshRef={siblingMeshRef}
+        hoveredIdx={hoveredSibling}
+        interactive={interactive}
         onStringSelect={handleStringSelect}
       />
     </>
