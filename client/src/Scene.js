@@ -42,9 +42,9 @@ import {
 import { RESET_CAMERA_EVENT } from "./utils/sceneKit";
 import "./explorer.css";
 
-const cameraEvent = "bituniverse:camera";
+export const CAMERA_EVENT = "bituniverse:camera";
 function onCamera(command) {
-  window.dispatchEvent(new CustomEvent(cameraEvent, { detail: command }));
+  window.dispatchEvent(new CustomEvent(CAMERA_EVENT, { detail: command }));
 }
 
 function SceneContent({
@@ -106,12 +106,23 @@ function SceneContent({
         core: [0, 220, 620],
       }[detail];
       if (!end) return;
-      flight.current = { from: camera.position.clone(), to: new THREE.Vector3(...end), t: 0 };
+      const to = new THREE.Vector3(...end);
+      if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+        camera.position.copy(to);
+        if (controlsRef.current) {
+          controlsRef.current.target.set(0, 0, 0);
+          controlsRef.current.update();
+        } else {
+          camera.lookAt(0, 0, 0);
+        }
+        return;
+      }
+      flight.current = { from: camera.position.clone(), to, t: 0 };
     };
-    window.addEventListener(cameraEvent, command);
+    window.addEventListener(CAMERA_EVENT, command);
     return () => {
       flight.current = null;
-      window.removeEventListener(cameraEvent, command);
+      window.removeEventListener(CAMERA_EVENT, command);
     };
   }, [camera, galaxy, galaxyId]);
 
@@ -445,7 +456,7 @@ export default function Scene({ view = "galaxy" }) {
       </Canvas>
       <div key={view} className="arrival" />
       <Explorer
-        {...{ index, range, title, detail, move, step, random, show, hovered, auto, onCamera }}
+        {...{ index, range, title, detail, move, step, random, show, auto, onCamera }}
         startTour={() => trace(TOUR_TARGET)}
         tour={
           tour && {

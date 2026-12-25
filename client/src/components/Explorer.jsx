@@ -16,9 +16,20 @@ export const shortcuts = {
   s: ["share", "Share location"],
 };
 
+export const GALAXY_CAMERA_VIEWS = [
+  { command: "reset", label: "Oblique", shortcut: "O" },
+  { command: "edge", label: "Edge-on" },
+  { command: "top", label: "Top" },
+  { command: "core", label: "Core", shortcut: "M" },
+];
+
+const VIEW_LABEL_BY_COMMAND = Object.fromEntries(
+  GALAXY_CAMERA_VIEWS.map((view) => [view.command, view.label])
+);
+
 function Button({ name, label, children, ...props }) {
   return (
-    <button title={label} aria-label={label} className="circle" {...props}>
+    <button type="button" title={label} aria-label={label} className="circle" {...props}>
       <Icon name={name} />
       {children}
     </button>
@@ -128,17 +139,41 @@ export default function Explorer({
   tour,
   onCamera,
   detail,
-  hovered,
   auto,
 }) {
   const level = levels[index];
   const sound = useSoundscape(level.depth);
   const [angles, setAngles] = useState(false);
   const [angle, setAngle] = useState("Oblique");
+  const angleTriggerRef = useRef(null);
   useEffect(() => {
     setAngles(false);
     setAngle("Oblique");
   }, [range.path]);
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    const syncAngle = (event) => {
+      const next = VIEW_LABEL_BY_COMMAND[event.detail];
+      if (next) {
+        setAngle(next);
+        setAngles(false);
+      }
+    };
+    window.addEventListener("bituniverse:camera", syncAngle);
+    return () => window.removeEventListener("bituniverse:camera", syncAngle);
+  }, []);
+  useEffect(() => {
+    if (!angles || typeof window === "undefined") return undefined;
+    const onKeyDown = (event) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      setAngles(false);
+      angleTriggerRef.current?.focus();
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [angles]);
   const next = levels[index + 1];
   const action = next ? "Enter " + (next.id === "quark" ? next.name : next.name.toLowerCase()) : "Inspect bits";
   return (
@@ -203,31 +238,54 @@ export default function Explorer({
               onBlur={(e) => {
                 if (!e.currentTarget.contains(e.relatedTarget)) setAngles(false);
               }}
+              onKeyDown={(e) => {
+                if (angles && e.key === "Escape") {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setAngles(false);
+                  angleTriggerRef.current?.focus();
+                }
+              }}
             >
-              <button className="glass" onClick={() => setAngles(!angles)} aria-expanded={angles}>
+              <button
+                ref={angleTriggerRef}
+                type="button"
+                className="glass"
+                onClick={() => setAngles(!angles)}
+                aria-haspopup="menu"
+                aria-expanded={angles}
+                aria-controls="galaxy-view-menu"
+              >
                 <Icon name="planet" size={17} />
                 {angle} view
                 <Icon name="down" size={14} />
               </button>
               {angles && (
-                <div>
-                  {["Oblique", "Edge-on", "Top", "Core"].map((a, i) => (
-                    <button
-                      key={a}
-                      onClick={() => {
-                        setAngle(a);
-                        setAngles(false);
-                        onCamera(["reset", "edge", "top", "core"][i]);
-                      }}
-                    >
-                      {a}
-                    </button>
-                  ))}
+                <div id="galaxy-view-menu" role="menu" aria-label="Galaxy camera viewpoints">
+                  {GALAXY_CAMERA_VIEWS.map((view) => {
+                    const active = angle === view.label;
+                    return (
+                      <button
+                        key={view.command}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={active}
+                        className={active ? "active" : undefined}
+                        onClick={() => {
+                          setAngle(view.label);
+                          setAngles(false);
+                          onCamera(view.command);
+                        }}
+                      >
+                        <span>{view.label}</span>
+                        {view.shortcut && <kbd>{view.shortcut}</kbd>}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>
           )}
-          {index === 0 && hovered != null && <div className="target">Star {hovered} · Click to enter</div>}
         </>
       )}
       <footer>
