@@ -821,9 +821,152 @@ header .actions {
   border-radius: 12px;
   background: #060817;
 }
+.panel.lookup {
+  width: min(540px, 100%);
+}
+.panel.lookup h2 {
+  margin-bottom: 12px;
+}
+.panel .lookup-lead {
+  margin: 12px 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.lookup-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.panel.lookup .chip {
+  min-height: 30px;
+  padding: 4px 11px;
+  font-size: 12px;
+}
+.panel.lookup .chip.lookup-tweak {
+  margin-left: auto;
+  border-color: rgba(77, 244, 255, 0.45);
+  background: rgba(77, 244, 255, 0.1);
+  color: #7df7ff;
+}
+.panel.lookup .chip.lookup-tweak:hover {
+  background: rgba(77, 244, 255, 0.2);
+  border-color: rgba(77, 244, 255, 0.78);
+  color: #ffffff;
+}
 .result {
-  margin: 20px 0;
+  margin: 14px 0 16px;
   min-height: 78px;
+}
+.lookup-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 13px 14px;
+  border-radius: 16px;
+  background: #070917;
+  border: var(--border);
+}
+.lookup-card.empty {
+  justify-content: center;
+  min-height: 88px;
+  color: #a9add0;
+}
+.lookup-dest {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.lookup-dest-main {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.lookup-dest-main strong {
+  font: 600 15px/1.2 var(--display);
+  color: #ffffff;
+}
+.lookup-dest-main span {
+  font-size: 12.5px;
+  color: #c6c8de;
+  font-variant-numeric: tabular-nums;
+}
+.lookup-galaxy-id {
+  font-size: 11.5px;
+  color: #9ea3c2;
+  font-variant-numeric: tabular-nums;
+}
+.lookup-fingerprint {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 96 / 17.6;
+  border-radius: 9px;
+  padding: 5px 6px;
+  background: #040511;
+  border: 1px solid rgba(214, 220, 255, 0.14);
+}
+.lookup-avalanche {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #cfd2ea;
+}
+.lookup-avalanche-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: rgba(77, 244, 255, 0.14);
+  border: 1px solid rgba(77, 244, 255, 0.44);
+  color: #7df7ff;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.lookup-avalanche-text {
+  flex: 1 1 160px;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.lookup-avalanche-text strong {
+  color: #ffffff;
+  font-weight: 600;
+}
+.stage .lookup-revert {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 99px;
+  border: var(--border);
+  background: rgba(214, 220, 255, 0.08);
+  color: var(--lilac);
+  font-size: 11.5px;
+  font-weight: 540;
+  white-space: nowrap;
+}
+.stage .lookup-revert:hover {
+  background: rgba(194, 173, 255, 0.22);
+  color: #ffffff;
+}
+.lookup-hint {
+  font-size: 12px;
+  color: #a9add0;
+  line-height: 1.4;
+}
+.panel .lookup-hex {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #c2afd9;
 }
 .lookup .actions {
   justify-content: space-between;
@@ -1401,6 +1544,12 @@ header .actions {
   .lookup .glass {
     font-size: 13px;
     padding: 0 10px;
+  }
+  .panel.lookup .chip.lookup-tweak {
+    margin-left: 0;
+  }
+  .lookup-fingerprint {
+    padding: 4px;
   }
   .entry input {
     font-size: 16px;
