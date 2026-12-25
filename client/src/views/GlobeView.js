@@ -1,7 +1,8 @@
-import React, { useRef, useMemo, useState, useCallback, useEffect } from "react";
+import React, { useRef, useMemo, useCallback, useEffect } from "react";
 import * as THREE from "three";
-import { useFrame, useThree } from "@react-three/fiber";
-import { OrbitControls, Html } from "../components/3d/ScenePrimitives";
+import { useFrame } from "@react-three/fiber";
+import { OrbitControls } from "../components/3d/ScenePrimitives";
+import SceneCallout from "../components/3d/SceneCallout";
 import { useParams, useNavigate } from "../utils/router";
 import { getRandomPlanetType, hashString } from "../config/planetTypes";
 import {
@@ -12,6 +13,7 @@ import {
   createSeededRandom,
   getSoftParticleTexture,
 } from "../utils/sceneKit";
+import { isDragEvent, useHoverPick } from "../utils/sceneInteraction";
 import {
   liquidSurfaceVertexShader,
   liquidSurfaceFragmentShader,
@@ -284,8 +286,6 @@ function AtmosphericWisps({ seedVal, theme }) {
 function SectorSurveyGrid({ seedVal, theme, onSectorHover, onSectorClick }) {
   const hitMeshRef = useRef();
   const beaconRef = useRef();
-  const { raycaster, pointer, camera } = useThree();
-  const [hoveredIdx, setHoveredIdx] = useState(null);
 
   const cellW = SLAB_W / COLS;
   const cellD = SLAB_D / ROWS;
@@ -371,18 +371,16 @@ function SectorSurveyGrid({ seedVal, theme, onSectorHover, onSectorClick }) {
     []
   );
 
+  const hoveredIdx = useHoverPick(hitMeshRef, {
+    extractHit: (hit) => pointToIdx(hit.point),
+    onHover: onSectorHover,
+    dynamic: false,
+    resetKey: seedVal,
+  });
+
   useFrame(({ clock }) => {
     if (beaconRef.current) {
       beaconRef.current.position.y = 1.15 + Math.sin(clock.getElapsedTime() * 4) * 0.14;
-    }
-    if (!hitMeshRef.current) return;
-    raycaster.setFromCamera(pointer, camera);
-    const hits = raycaster.intersectObject(hitMeshRef.current);
-    const idx = hits.length > 0 ? pointToIdx(hits[0].point) : null;
-    if (idx !== hoveredIdx) {
-      setHoveredIdx(idx);
-      onSectorHover?.(idx);
-      document.body.style.cursor = idx !== null ? "pointer" : "default";
     }
   });
 
@@ -398,6 +396,7 @@ function SectorSurveyGrid({ seedVal, theme, onSectorHover, onSectorClick }) {
         ref={hitMeshRef}
         geometry={hitGeo}
         onClick={(e) => {
+          if (isDragEvent(e)) return;
           e.stopPropagation();
           const idx = pointToIdx(e.point);
           if (idx !== null) onSectorClick?.(idx);
@@ -444,26 +443,12 @@ function SectorSurveyGrid({ seedVal, theme, onSectorHover, onSectorClick }) {
               depthWrite={false}
             />
           </mesh>
-          <Html position={[0, 2.9, 0]} center style={{ pointerEvents: "none" }}>
-            <div
-              style={{
-                background: "rgba(8, 6, 26, 0.9)",
-                border: "1px solid rgba(77, 244, 255, 0.45)",
-                borderRadius: 5,
-                padding: "4px 10px",
-                fontFamily: '"Roboto Mono", monospace',
-                whiteSpace: "nowrap",
-                boxShadow: "0 0 16px rgba(77, 244, 255, 0.28)",
-              }}
-            >
-              <div style={{ color: "#4df4ff", fontSize: "0.66rem", fontWeight: 600 }}>
-                Sector #{hovered.idx} · {hovered.biome}
-              </div>
-              <div style={{ color: "#b6f7ff", fontSize: "0.5rem", opacity: 0.8 }}>
-                Elev {(hovered.rawY * 420).toFixed(0)}m · ~10⁴⁷ keys · Click to dive
-              </div>
-            </div>
-          </Html>
+          <SceneCallout
+            position={[0, 2.9, 0]}
+            title={`Sector #${hovered.idx} · ${hovered.biome}`}
+            subtitle={`Elev ${(hovered.rawY * 420).toFixed(0)}m · ~10⁴⁷ keys`}
+            action="Click to enter"
+          />
         </group>
       )}
     </group>

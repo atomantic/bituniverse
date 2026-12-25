@@ -1,10 +1,12 @@
-import React, { useRef, useMemo, useState, useCallback, useEffect } from "react";
+import React, { useRef, useMemo, useCallback, useEffect } from "react";
 import * as THREE from "three";
-import { useFrame, useThree } from "@react-three/fiber";
-import { OrbitControls, Html } from "../components/3d/ScenePrimitives";
+import { useFrame } from "@react-three/fiber";
+import { OrbitControls } from "../components/3d/ScenePrimitives";
+import SceneCallout from "../components/3d/SceneCallout";
 import { useParams, useNavigate } from "../utils/router";
 import { hashString } from "../config/planetTypes";
 import { CameraArrival } from "../utils/sceneKit";
+import { isDragEvent, useHoverPick } from "../utils/sceneInteraction";
 
 // 9^3 = 729 crystal lattice sites (matches VISIBLE_MOLECULES in keyspaceHierarchy.js)
 const GRID_DIM = 9;
@@ -53,8 +55,12 @@ function QuartzGrainShell() {
 function CrystalLattice({ seedVal, onMoleculeHover, onMoleculeClick }) {
   const meshRef = useRef();
   const hoverCageRef = useRef();
-  const { raycaster, pointer, camera } = useThree();
-  const [hoveredIdx, setHoveredIdx] = useState(null);
+  const hoveredIdx = useHoverPick(meshRef, {
+    extractHit: (hit) => hit.instanceId ?? null,
+    onHover: onMoleculeHover,
+    dynamic: true,
+    resetKey: seedVal,
+  });
 
   const { nodes, bondGeo } = useMemo(() => {
     const list = [];
@@ -191,15 +197,6 @@ function CrystalLattice({ seedVal, onMoleculeHover, onMoleculeClick }) {
         meshRef.current.setMatrixAt(i, dummy.matrix);
       }
       meshRef.current.instanceMatrix.needsUpdate = true;
-
-      raycaster.setFromCamera(pointer, camera);
-      const hits = raycaster.intersectObject(meshRef.current);
-      const idx = hits.length > 0 ? hits[0].instanceId : null;
-      if (idx !== hoveredIdx) {
-        setHoveredIdx(idx);
-        onMoleculeHover?.(idx);
-        document.body.style.cursor = idx !== null ? "pointer" : "default";
-      }
     }
     if (hoverCageRef.current) {
       hoverCageRef.current.rotation.y = t * 1.2;
@@ -215,6 +212,7 @@ function CrystalLattice({ seedVal, onMoleculeHover, onMoleculeClick }) {
         ref={meshRef}
         args={[nodeGeo, nodeMat, NODE_COUNT]}
         onClick={(e) => {
+          if (isDragEvent(e)) return;
           e.stopPropagation();
           if (e.instanceId != null) onMoleculeClick?.(e.instanceId);
         }}
@@ -235,26 +233,12 @@ function CrystalLattice({ seedVal, onMoleculeHover, onMoleculeClick }) {
             <octahedronGeometry args={[0.72, 0]} />
             <meshBasicMaterial color="#4df4ff" wireframe transparent opacity={0.9} toneMapped={false} />
           </mesh>
-          <Html position={[0, 1.15, 0]} center style={{ pointerEvents: "none" }}>
-            <div
-              style={{
-                background: "rgba(8, 6, 26, 0.92)",
-                border: "1px solid rgba(77, 244, 255, 0.5)",
-                borderRadius: 5,
-                padding: "4px 10px",
-                fontFamily: '"Roboto Mono", monospace',
-                whiteSpace: "nowrap",
-                boxShadow: "0 0 18px rgba(77, 244, 255, 0.32)",
-              }}
-            >
-              <div style={{ color: "#4df4ff", fontSize: "0.66rem", fontWeight: 600 }}>
-                Atom Site #{hovered.idx} · {hovered.species}
-              </div>
-              <div style={{ color: "#b6f7ff", fontSize: "0.48rem", opacity: 0.85 }}>
-                Lattice ({hovered.x}, {hovered.y}, {hovered.z}) · ~10¹² keys · Click to inspect atom
-              </div>
-            </div>
-          </Html>
+          <SceneCallout
+            position={[0, 1.15, 0]}
+            title={`Atom #${hovered.idx} · ${hovered.species}`}
+            subtitle={`Lattice (${hovered.x}, ${hovered.y}, ${hovered.z}) · ~10¹² keys`}
+            action="Click to enter"
+          />
         </group>
       )}
     </group>

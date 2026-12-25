@@ -1,7 +1,8 @@
-import React, { useEffect, useRef, useMemo, useState, useCallback } from "react";
+import React, { useEffect, useRef, useMemo, useCallback } from "react";
 import * as THREE from "three";
-import { useFrame, useThree } from "@react-three/fiber";
-import { OrbitControls, Html } from "../components/3d/ScenePrimitives";
+import { useFrame } from "@react-three/fiber";
+import { OrbitControls } from "../components/3d/ScenePrimitives";
+import SceneCallout from "../components/3d/SceneCallout";
 import { useParams, useNavigate } from "../utils/router";
 import ProceduralPlanet from "../components/3d/ProceduralPlanet";
 import {
@@ -11,6 +12,7 @@ import {
 } from "../config/planetTypes";
 import { ORBIT_CONTROLS } from "../config/renderConfig";
 import { CameraArrival, createSeededRandom } from "../utils/sceneKit";
+import { isDragEvent, useHoverPick } from "../utils/sceneInteraction";
 
 const LAT_DIVISIONS = 7;
 const LON_DIVISIONS = 7;
@@ -76,11 +78,9 @@ function createCurvedZoneBorder(radius, latIdx, lonIdx, segs = 16) {
 }
 
 // Holographic spherical region scanner grid + curved hover selection patch
-function RegionScannerGrid({ planetRadius, onZoneHover, onZoneClick }) {
+function RegionScannerGrid({ planetRadius, resetKey, onZoneHover, onZoneClick }) {
   const hitSphereRef = useRef();
   const scanRingRef = useRef();
-  const { raycaster, pointer, camera } = useThree();
-  const [hoveredIdx, setHoveredIdx] = useState(null);
 
   const gridLines = useMemo(() => {
     const points = [];
@@ -129,24 +129,16 @@ function RegionScannerGrid({ planetRadius, onZoneHover, onZoneClick }) {
     );
   }, []);
 
+  const hoveredIdx = useHoverPick(hitSphereRef, {
+    extractHit: (hit) => pointToZoneIdx(hit.point),
+    onHover: onZoneHover,
+    dynamic: false,
+    resetKey,
+  });
+
   useFrame(({ clock }) => {
     if (scanRingRef.current) {
       scanRingRef.current.rotation.z = clock.getElapsedTime() * 0.14;
-    }
-    if (!hitSphereRef.current) return;
-    raycaster.setFromCamera(pointer, camera);
-    const intersects = raycaster.intersectObject(hitSphereRef.current);
-    if (intersects.length > 0) {
-      const idx = pointToZoneIdx(intersects[0].point);
-      if (idx !== hoveredIdx) {
-        setHoveredIdx(idx);
-        onZoneHover?.(idx);
-        document.body.style.cursor = "pointer";
-      }
-    } else if (hoveredIdx !== null) {
-      setHoveredIdx(null);
-      onZoneHover?.(null);
-      document.body.style.cursor = "default";
     }
   });
 
@@ -197,6 +189,7 @@ function RegionScannerGrid({ planetRadius, onZoneHover, onZoneClick }) {
       <mesh
         ref={hitSphereRef}
         onClick={(e) => {
+          if (isDragEvent(e)) return;
           e.stopPropagation();
           onZoneClick?.(pointToZoneIdx(e.point));
         }}
@@ -221,27 +214,12 @@ function RegionScannerGrid({ planetRadius, onZoneHover, onZoneClick }) {
           <line geometry={hoverMeshes.borderGeo}>
             <lineBasicMaterial color="#7df7ff" transparent opacity={0.95} />
           </line>
-          <Html position={hoverMeshes.labelPos} center style={{ pointerEvents: "none" }}>
-            <div
-              style={{
-                background: "rgba(8, 6, 26, 0.88)",
-                border: "1px solid rgba(77, 244, 255, 0.45)",
-                borderRadius: 5,
-                padding: "4px 10px",
-                fontFamily: '"Roboto Mono", monospace',
-                whiteSpace: "nowrap",
-                boxShadow: "0 0 16px rgba(77, 244, 255, 0.3)",
-              }}
-            >
-              <div style={{ color: "#4df4ff", fontSize: "0.68rem", fontWeight: 600 }}>
-                Region #{hoveredIdx}
-              </div>
-              <div style={{ color: "#b6f7ff", fontSize: "0.5rem", opacity: 0.8 }}>
-                {Math.abs(hoverMeshes.latDeg)}°{hoverMeshes.latDeg >= 0 ? "N" : "S"}{" "}
-                {Math.abs(hoverMeshes.lonDeg)}°{hoverMeshes.lonDeg >= 0 ? "E" : "W"} · Click to land
-              </div>
-            </div>
-          </Html>
+          <SceneCallout
+            position={hoverMeshes.labelPos}
+            title={`Region #${hoveredIdx}`}
+            subtitle={`${Math.abs(hoverMeshes.latDeg)}°${hoverMeshes.latDeg >= 0 ? "N" : "S"} ${Math.abs(hoverMeshes.lonDeg)}°${hoverMeshes.lonDeg >= 0 ? "E" : "W"} · ~10⁵⁴ keys`}
+            action="Click to enter"
+          />
         </>
       )}
     </group>
@@ -420,6 +398,7 @@ export default function PlanetView({ onPlanetHover, onRegionHover }) {
 
       <RegionScannerGrid
         planetRadius={planetRadius}
+        resetKey={planetData.seed}
         onZoneHover={handleZoneHover}
         onZoneClick={handleZoneClick}
       />

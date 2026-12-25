@@ -1,7 +1,8 @@
-import React, { useRef, useMemo, useState, useCallback, useEffect } from "react";
+import React, { useRef, useMemo, useCallback, useEffect } from "react";
 import * as THREE from "three";
-import { useFrame, useThree } from "@react-three/fiber";
-import { OrbitControls, Html } from "../components/3d/ScenePrimitives";
+import { useFrame } from "@react-three/fiber";
+import { OrbitControls } from "../components/3d/ScenePrimitives";
+import SceneCallout from "../components/3d/SceneCallout";
 import { useParams, useNavigate } from "../utils/router";
 import { getRandomPlanetType, hashString } from "../config/planetTypes";
 import {
@@ -11,6 +12,7 @@ import {
   createSeededRandom,
   getSoftParticleTexture,
 } from "../utils/sceneKit";
+import { isDragEvent, useHoverPick } from "../utils/sceneInteraction";
 
 // Matches VISIBLE_GRAINS = 2000 in keyspaceHierarchy.js
 const GRAIN_COUNT = 2000;
@@ -77,8 +79,12 @@ function SedimentBed({ seedVal, theme }) {
 function MacroGrainField({ seedVal, theme, onGrainHover, onGrainClick }) {
   const meshRef = useRef();
   const ringRef = useRef();
-  const { raycaster, pointer, camera } = useThree();
-  const [hoveredIdx, setHoveredIdx] = useState(null);
+  const hoveredIdx = useHoverPick(meshRef, {
+    extractHit: (hit) => hit.instanceId ?? null,
+    onHover: onGrainHover,
+    dynamic: false,
+    resetKey: seedVal,
+  });
 
   const { geometry, material, grains } = useMemo(() => {
     const rand = createSeededRandom(`grains:${seedVal}`);
@@ -173,15 +179,6 @@ function MacroGrainField({ seedVal, theme, onGrainHover, onGrainClick }) {
     if (ringRef.current) {
       ringRef.current.rotation.z = clock.getElapsedTime() * 1.4;
     }
-    if (!meshRef.current) return;
-    raycaster.setFromCamera(pointer, camera);
-    const hits = raycaster.intersectObject(meshRef.current);
-    const idx = hits.length > 0 ? hits[0].instanceId : null;
-    if (idx !== hoveredIdx) {
-      setHoveredIdx(idx);
-      onGrainHover?.(idx);
-      document.body.style.cursor = idx !== null ? "pointer" : "default";
-    }
   });
 
   const hovered = hoveredIdx !== null ? grains[hoveredIdx] : null;
@@ -194,6 +191,7 @@ function MacroGrainField({ seedVal, theme, onGrainHover, onGrainClick }) {
         castShadow
         receiveShadow
         onClick={(e) => {
+          if (isDragEvent(e)) return;
           e.stopPropagation();
           if (e.instanceId != null) onGrainClick?.(e.instanceId);
         }}
@@ -213,26 +211,12 @@ function MacroGrainField({ seedVal, theme, onGrainHover, onGrainClick }) {
               toneMapped={false}
             />
           </mesh>
-          <Html position={[0, 0.95, 0]} center style={{ pointerEvents: "none" }}>
-            <div
-              style={{
-                background: "rgba(8, 6, 26, 0.92)",
-                border: "1px solid rgba(77, 244, 255, 0.5)",
-                borderRadius: 5,
-                padding: "4px 10px",
-                fontFamily: '"Roboto Mono", monospace',
-                whiteSpace: "nowrap",
-                boxShadow: "0 0 16px rgba(77, 244, 255, 0.3)",
-              }}
-            >
-              <div style={{ color: "#4df4ff", fontSize: "0.66rem", fontWeight: 600 }}>
-                Molecule Site #{hovered.idx.toLocaleString()} · {hovered.mineral}
-              </div>
-              <div style={{ color: "#b6f7ff", fontSize: "0.48rem", opacity: 0.85 }}>
-                ~10¹⁹ keys · Click to enter crystal lattice
-              </div>
-            </div>
-          </Html>
+          <SceneCallout
+            position={[0, 0.95, 0]}
+            title={`Molecule #${hovered.idx.toLocaleString("en-US")} · ${hovered.mineral}`}
+            subtitle="~10¹⁹ keys"
+            action="Click to enter"
+          />
         </group>
       )}
     </group>

@@ -1,10 +1,12 @@
-import React, { useRef, useMemo, useState, useCallback, useEffect } from "react";
+import React, { useRef, useMemo, useCallback, useEffect } from "react";
 import * as THREE from "three";
-import { useFrame, useThree } from "@react-three/fiber";
-import { OrbitControls, Html } from "../components/3d/ScenePrimitives";
+import { useFrame } from "@react-three/fiber";
+import { OrbitControls } from "../components/3d/ScenePrimitives";
+import SceneCallout from "../components/3d/SceneCallout";
 import { useParams, useNavigate } from "../utils/router";
 import { hashString } from "../config/planetTypes";
 import { CameraArrival, createSeededRandom } from "../utils/sceneKit";
+import { isDragEvent, useHoverPick } from "../utils/sceneInteraction";
 import {
   quantumFieldVertexShader,
   quantumFieldFragmentShader,
@@ -145,8 +147,12 @@ function MolecularAssembly({ seedVal, onAtomHover, onAtomClick }) {
   const atomMeshRef = useRef();
   const bondMeshRef = useRef();
   const haloRef = useRef();
-  const { raycaster, pointer, camera } = useThree();
-  const [hoveredIdx, setHoveredIdx] = useState(null);
+  const hoveredIdx = useHoverPick(atomMeshRef, {
+    extractHit: (hit) => hit.instanceId ?? null,
+    onHover: onAtomHover,
+    dynamic: true,
+    resetKey: seedVal,
+  });
 
   const { atoms, bonds } = useMemo(() => buildMacromolecule(seedVal), [seedVal]);
 
@@ -245,15 +251,6 @@ function MolecularAssembly({ seedVal, onAtomHover, onAtomClick }) {
     if (haloRef.current) {
       haloRef.current.rotation.z = clock.getElapsedTime() * 1.8;
     }
-    if (!atomMeshRef.current) return;
-    raycaster.setFromCamera(pointer, camera);
-    const hits = raycaster.intersectObject(atomMeshRef.current);
-    const idx = hits.length > 0 ? hits[0].instanceId : null;
-    if (idx !== hoveredIdx) {
-      setHoveredIdx(idx);
-      onAtomHover?.(idx);
-      document.body.style.cursor = idx !== null ? "pointer" : "default";
-    }
   });
 
   const hovered = hoveredIdx !== null ? atoms[hoveredIdx] : null;
@@ -264,6 +261,7 @@ function MolecularAssembly({ seedVal, onAtomHover, onAtomClick }) {
         ref={atomMeshRef}
         args={[atomGeo, atomMat, atoms.length]}
         onClick={(e) => {
+          if (isDragEvent(e)) return;
           e.stopPropagation();
           if (e.instanceId != null) onAtomClick?.(e.instanceId);
         }}
@@ -277,26 +275,13 @@ function MolecularAssembly({ seedVal, onAtomHover, onAtomClick }) {
             <torusGeometry args={[hovered.el.radius + 0.25, 0.035, 10, 32]} />
             <meshBasicMaterial color="#4df4ff" toneMapped={false} />
           </mesh>
-          <Html position={[0, hovered.el.radius + 0.85, 0]} center style={{ pointerEvents: "none" }}>
-            <div
-              style={{
-                background: "rgba(8, 6, 26, 0.92)",
-                border: "1px solid rgba(77, 244, 255, 0.5)",
-                borderRadius: 5,
-                padding: "4px 10px",
-                fontFamily: '"Roboto Mono", monospace',
-                whiteSpace: "nowrap",
-                boxShadow: "0 0 18px rgba(77, 244, 255, 0.3)",
-              }}
-            >
-              <div style={{ color: "#4df4ff", fontSize: "0.66rem", fontWeight: 600 }}>
-                Quark Cluster #{hovered.idx} · {hovered.el.name} ({hovered.el.symbol}-{hovered.el.z})
-              </div>
-              <div style={{ color: "#b6f7ff", fontSize: "0.48rem", opacity: 0.85 }}>
-                ~10⁵ keys · Click to split into quarks
-              </div>
-            </div>
-          </Html>
+          <SceneCallout
+            position={[0, hovered.el.radius + 0.85, 0]}
+            title={`Quark #${hovered.idx} · ${hovered.el.name} (${hovered.el.symbol}-${hovered.el.z})`}
+            subtitle="~10⁵ keys"
+            action="Click to enter"
+            accent={hovered.el.color}
+          />
         </group>
       )}
     </group>

@@ -1,7 +1,8 @@
-import React, { useRef, useMemo, useState, useCallback, useEffect } from "react";
+import React, { useRef, useMemo, useCallback, useEffect } from "react";
 import * as THREE from "three";
-import { useFrame, useThree } from "@react-three/fiber";
-import { OrbitControls, Html } from "../components/3d/ScenePrimitives";
+import { useFrame } from "@react-three/fiber";
+import { OrbitControls } from "../components/3d/ScenePrimitives";
+import SceneCallout from "../components/3d/SceneCallout";
 import { useParams, useNavigate } from "../utils/router";
 import { getRandomPlanetType, hashString } from "../config/planetTypes";
 import {
@@ -12,6 +13,7 @@ import {
   createSeededRandom,
   getSoftParticleTexture,
 } from "../utils/sceneKit";
+import { isDragEvent, useHoverPick } from "../utils/sceneInteraction";
 import {
   liquidSurfaceVertexShader,
   liquidSurfaceFragmentShader,
@@ -67,7 +69,7 @@ const LEVEL_CONFIG = {
     featureNames: ["eroded gully", "sediment outcrop", "mineral seam", "scree slope", "weathered ledge"],
   },
   ground: {
-    childLabel: "Grain Bed",
+    childLabel: "Grain",
     keysText: "~10²⁶ keys",
     scaleUnit: "mm",
     slabW: 24,
@@ -483,8 +485,6 @@ function FloatingMotes({ seedVal, cfg, theme }) {
 // 20x10 = 200 interactive holographic LIDAR survey grid cells
 function SurveyGrid({ seedVal, cfg, theme, gridCols, gridRows, onChildHover, onChildClick }) {
   const hitMeshRef = useRef();
-  const { raycaster, pointer, camera } = useThree();
-  const [hoveredIdx, setHoveredIdx] = useState(null);
 
   const cellW = cfg.slabW / gridCols;
   const cellD = cfg.slabD / gridRows;
@@ -566,16 +566,11 @@ function SurveyGrid({ seedVal, cfg, theme, gridCols, gridRows, onChildHover, onC
     [cfg.slabW, cfg.slabD, gridCols, gridRows]
   );
 
-  useFrame(() => {
-    if (!hitMeshRef.current) return;
-    raycaster.setFromCamera(pointer, camera);
-    const hits = raycaster.intersectObject(hitMeshRef.current);
-    const idx = hits.length > 0 ? pointToIdx(hits[0].point) : null;
-    if (idx !== hoveredIdx) {
-      setHoveredIdx(idx);
-      onChildHover?.(idx);
-      document.body.style.cursor = idx !== null ? "pointer" : "default";
-    }
+  const hoveredIdx = useHoverPick(hitMeshRef, {
+    extractHit: (hit) => pointToIdx(hit.point),
+    onHover: onChildHover,
+    dynamic: false,
+    resetKey: seedVal,
   });
 
   const hovered = hoveredIdx !== null ? cells[hoveredIdx] : null;
@@ -590,6 +585,7 @@ function SurveyGrid({ seedVal, cfg, theme, gridCols, gridRows, onChildHover, onC
         ref={hitMeshRef}
         geometry={hitGeo}
         onClick={(e) => {
+          if (isDragEvent(e)) return;
           e.stopPropagation();
           const idx = pointToIdx(e.point);
           if (idx !== null) onChildClick?.(idx);
@@ -622,26 +618,12 @@ function SurveyGrid({ seedVal, cfg, theme, gridCols, gridRows, onChildHover, onC
               side={THREE.DoubleSide}
             />
           </mesh>
-          <Html position={[0, 2.35, 0]} center style={{ pointerEvents: "none" }}>
-            <div
-              style={{
-                background: "rgba(8, 6, 26, 0.9)",
-                border: "1px solid rgba(77, 244, 255, 0.45)",
-                borderRadius: 5,
-                padding: "4px 10px",
-                fontFamily: '"Roboto Mono", monospace',
-                whiteSpace: "nowrap",
-                boxShadow: "0 0 14px rgba(77, 244, 255, 0.25)",
-              }}
-            >
-              <div style={{ color: "#4df4ff", fontSize: "0.64rem", fontWeight: 600 }}>
-                {cfg.childLabel} #{hovered.idx} · {hovered.feature}
-              </div>
-              <div style={{ color: "#b6f7ff", fontSize: "0.48rem", opacity: 0.8 }}>
-                {cfg.keysText} · Click to zoom closer
-              </div>
-            </div>
-          </Html>
+          <SceneCallout
+            position={[0, 2.35, 0]}
+            title={`${cfg.childLabel} #${hovered.idx} · ${hovered.feature}`}
+            subtitle={cfg.keysText}
+            action="Click to enter"
+          />
         </group>
       )}
     </group>

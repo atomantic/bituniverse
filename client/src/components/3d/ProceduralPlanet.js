@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { PLANET_TYPES } from "../../config/planetTypes";
 import { MOEBIUS_PALETTE } from "../../shaders/ToonShader";
+import { isDragEvent } from "../../utils/sceneInteraction";
 import {
   planetSurfaceVertexShader,
   planetSurfaceFragmentShader,
@@ -217,6 +218,7 @@ const ProceduralPlanet = forwardRef(
             onUnhover?.();
           }}
           onClick={(e) => {
+            if (isDragEvent(e)) return;
             e.stopPropagation();
             onClick?.();
           }}
