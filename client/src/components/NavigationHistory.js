@@ -1,28 +1,7 @@
 import React, { useEffect, useRef } from "react";
-import { Box, Typography } from "./ui/Primitives";
+import { Icon } from "./Icons";
+import { HIERARCHY_BY_VIEW } from "../utils/keyspaceHierarchy";
 import { useNavigate } from "../utils/router";
-
-// View level labels and icons for display
-const VIEW_META = {
-  galaxy: { icon: "\u2726", label: "Galaxy" },
-  solarSystem: { icon: "\u2600", label: "Star System" },
-  planet: { icon: "\u25CF", label: "Planet" },
-  map: { icon: "\u25CB", label: "Globe" },
-  sector: { icon: "\u25A1", label: "Continent" },
-  region: { icon: "\u25A0", label: "Region" },
-  area: { icon: "\u25B3", label: "Area" },
-  ground: { icon: "\u2593", label: "Ground" },
-  grain: { icon: "\u00B7", label: "Grain" },
-  molecule: { icon: "\u2B22", label: "Molecule" },
-  atom: { icon: "\u2299", label: "Atom" },
-  quark: { icon: "\u2742", label: "Quark" },
-};
-
-// Depth index for visual indent
-const VIEW_DEPTH = {
-  galaxy: 0, solarSystem: 1, planet: 2, map: 3, sector: 4,
-  region: 5, area: 6, ground: 7, grain: 8, molecule: 9, atom: 10, quark: 11,
-};
 
 function formatTimeAgo(ts) {
   const seconds = Math.floor((Date.now() - ts) / 1000);
@@ -33,61 +12,41 @@ function formatTimeAgo(ts) {
   return `${Math.floor(minutes / 60)}h ago`;
 }
 
+function iconForView(view) {
+  return HIERARCHY_BY_VIEW[view] ? view : "galaxy";
+}
+
+function depthForView(view) {
+  return (HIERARCHY_BY_VIEW[view]?.depth ?? 1) - 1;
+}
+
 function HistoryEntry({ entry, isCurrent, onClick }) {
-  const meta = VIEW_META[entry.view] || { icon: "?", label: entry.view };
-  const depth = VIEW_DEPTH[entry.view] ?? 0;
+  const depth = Math.min(depthForView(entry.view), 6);
 
   return (
-    <Box
-      component="button"
+    <button
       type="button"
       disabled={isCurrent}
       aria-current={isCurrent ? "location" : undefined}
       onClick={onClick}
-      className={isCurrent ? "ui-list-row ui-list-row--current" : "ui-list-row"}
-      sx={{
-        width: "100%",
-        textAlign: "left",
-        display: "flex",
-        alignItems: "center",
-        gap: 0.75,
-        pl: 0.5 + depth * 0.4,
-        py: 0.4,
-        cursor: isCurrent ? "default" : "pointer",
-        font: "inherit",
-        transition: "all 0.15s ease",
-        minHeight: 40,
-      }}
+      className={isCurrent ? "list-row list-row-btn current" : "list-row list-row-btn"}
+      style={{ paddingLeft: `${12 + depth * 6}px` }}
     >
-      <Typography component="span" aria-hidden="true" sx={{ color: "var(--theme-secondary)", fontSize: "0.65rem", opacity: isCurrent ? 1 : 0.5, width: 14, textAlign: "center" }}>
-        {meta.icon}
-      </Typography>
-      <Box component="span" sx={{ flex: 1, minWidth: 0 }}>
-        <Typography component="span" sx={{
-          display: "block",
-          color: isCurrent ? "var(--theme-text)" : "var(--theme-text)",
-          fontSize: "0.55rem",
-          opacity: isCurrent ? 0.9 : 0.6,
-          whiteSpace: "nowrap",
-          overflow: "hidden",
-          textOverflow: "ellipsis",
-        }}>
-          {entry.label}
-        </Typography>
-      </Box>
-      <Typography component="span" sx={{ color: "var(--theme-accent)", fontSize: "0.45rem", opacity: 0.4, whiteSpace: "nowrap", pr: 0.5 }}>
-        {formatTimeAgo(entry.timestamp)}
-      </Typography>
-    </Box>
+      <span className="list-icon" aria-hidden="true">
+        <Icon name={iconForView(entry.view)} size={16} />
+      </span>
+      <span className="list-main">
+        <span className="list-title">{entry.label}</span>
+      </span>
+      <span className="list-meta">{formatTimeAgo(entry.timestamp)}</span>
+    </button>
   );
 }
 
 export default function NavigationHistory({ active, onClose, history, currentPath }) {
   const navigate = useNavigate();
-  const overlayRef = useRef(null);
   const listRef = useRef(null);
 
-  // Close on Escape
   useEffect(() => {
     if (!active) return;
     const handleKey = (e) => {
@@ -100,7 +59,6 @@ export default function NavigationHistory({ active, onClose, history, currentPat
     return () => window.removeEventListener("keydown", handleKey, true);
   }, [active, onClose]);
 
-  // Scroll to current entry when opened
   useEffect(() => {
     if (active && listRef.current) {
       const currentEl = listRef.current.querySelector("[data-current='true']");
@@ -113,111 +71,52 @@ export default function NavigationHistory({ active, onClose, history, currentPat
   const handleNavigate = (entry) => {
     if (entry.path !== currentPath) {
       navigate(entry.path);
+      onClose();
     }
   };
 
   return (
-    <Box
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="navigation-history-title"
-      onClick={onClose}
-      sx={{
-        position: "absolute",
-        inset: 0,
-        zIndex: 100,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        background: "rgba(0, 0, 0, 0.6)",
-        backdropFilter: "blur(4px)",
-      }}
-    >
-      <Box
-        ref={overlayRef}
+    <div className="shade" onClick={onClose}>
+      <section
+        className="panel list-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="navigation-history-title"
         onClick={(e) => e.stopPropagation()}
-        sx={{
-          width: 380,
-          maxWidth: "90vw",
-          maxHeight: "70vh",
-          display: "flex",
-          flexDirection: "column",
-          background: "rgba(10, 6, 30, 0.95)",
-          border: "1px solid rgba(77, 244, 255, 0.2)",
-          borderRadius: "6px",
-          boxShadow: "0 0 40px rgba(77, 244, 255, 0.08)",
-        }}
       >
-        {/* Header */}
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", px: 2.5, pt: 2, pb: 1 }}>
-          <Box sx={{ display: "flex", alignItems: "baseline", gap: 1 }}>
-            <Typography
-              component="h2"
-              id="navigation-history-title"
-              sx={{ color: "var(--theme-secondary)", fontSize: "0.7rem", textTransform: "uppercase", letterSpacing: "0.15em", m: 0 }}
-            >
-              Navigation History
-            </Typography>
-            <Typography sx={{ color: "var(--theme-accent)", fontSize: "0.5rem", opacity: 0.4 }}>
-              {history.length} {history.length === 1 ? "location" : "locations"}
-            </Typography>
-          </Box>
-          <Box
-            component="button"
-            type="button"
-            className="ui-esc-btn"
-            aria-label="Close Navigation History"
-            onClick={onClose}
-            sx={{
-              color: "var(--theme-accent)",
-              fontSize: "0.6rem",
-              cursor: "pointer",
-              background: "none",
-              border: "none",
-              padding: "2px 4px",
-              fontFamily: "inherit",
-            }}
-          >
-            ESC
-          </Box>
-        </Box>
-
-        {/* Description */}
-        <Typography sx={{ color: "var(--theme-text)", fontSize: "0.55rem", opacity: 0.5, px: 2.5, pb: 1, lineHeight: 1.5 }}>
-          Click any location to jump back. Your exploration path through the keyspace this session.
-        </Typography>
-
-        {/* History list */}
-        <Box
-          ref={listRef}
-          className="ui-thin-scroll"
-          sx={{
-            flex: 1,
-            overflowY: "auto",
-            px: 1,
-            pb: 1.5,
-          }}
+        <button
+          type="button"
+          className="circle dismiss"
+          aria-label="Close Navigation History"
+          onClick={onClose}
         >
+          <Icon name="close" />
+        </button>
+        <div className="kicker">
+          This session <span>/</span> {history.length} {history.length === 1 ? "location" : "locations"}
+        </div>
+        <h2 id="navigation-history-title">Navigation history</h2>
+        <p className="panel-lead">Click any location to jump back along your path through the keyspace.</p>
+
+        <div ref={listRef} className="list-scroll">
           {history.length === 0 ? (
-            <Typography sx={{ color: "var(--theme-text)", fontSize: "0.55rem", opacity: 0.4, textAlign: "center", py: 3 }}>
-              Start exploring to build your history
-            </Typography>
+            <p className="list-empty">Start exploring to build your history.</p>
           ) : (
-            [...history].reverse().map((entry, i) => {
+            [...history].reverse().map((entry) => {
               const isCurrent = entry.path === currentPath;
               return (
-                <Box key={entry.id} data-current={isCurrent ? "true" : undefined}>
+                <div key={entry.id} data-current={isCurrent ? "true" : undefined}>
                   <HistoryEntry
                     entry={entry}
                     isCurrent={isCurrent}
                     onClick={() => handleNavigate(entry)}
                   />
-                </Box>
+                </div>
               );
             })
           )}
-        </Box>
-      </Box>
-    </Box>
+        </div>
+      </section>
+    </div>
   );
 }

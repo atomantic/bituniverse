@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo } from "react";
-import { Box, Typography } from "./ui/Primitives";
+import { Icon } from "./Icons";
 import { DEEP_ZOOM_LEVELS, HIERARCHY_BY_VIEW, KEYS_PER_PLANET, KEYS_PER_STAR } from "../utils/keyspaceHierarchy";
 import { TOTAL_KEYS, KEYS_PER_GALAXY } from "../utils/constants";
 import { AGE_OF_UNIVERSE_SECONDS, formatCount, formatPow10, searchStats, superscript } from "../utils/bruteForce";
@@ -39,11 +39,11 @@ const QUANTITIES = [
 ];
 
 const FLAVOR_COLOR = {
-  social: "rgba(180, 180, 220, 0.55)",
-  world: "rgba(123, 255, 160, 0.6)",
-  cosmic: "rgba(180, 140, 255, 0.7)",
-  abstract: "rgba(255, 155, 61, 0.6)",
-  btc: "rgba(247, 147, 26, 0.85)",
+  social: "rgba(180, 184, 224, 0.58)",
+  world: "rgba(123, 255, 160, 0.65)",
+  cosmic: "rgba(186, 152, 255, 0.78)",
+  abstract: "rgba(255, 155, 61, 0.68)",
+  btc: "rgba(247, 147, 26, 0.92)",
   keyspace: "rgba(77, 244, 255, 0.95)",
 };
 
@@ -56,6 +56,7 @@ const EVERYONE = searchStats(
 
 const AXIS_MIN = 0;
 const AXIS_MAX = 130;
+const TICKS = [0, 20, 40, 60, 80, 100, 120];
 
 function barPercent(log10) {
   return Math.max(0, Math.min(100, ((log10 - AXIS_MIN) / (AXIS_MAX - AXIS_MIN)) * 100));
@@ -79,80 +80,29 @@ export default function ScaleComparison({ active, onClose, view }) {
 
   if (!active) return null;
 
-  const ticks = [0, 20, 40, 60, 80, 100, 120];
-
   const totalKeysLog = bigIntLog10(TOTAL_KEYS);
 
   return (
-    <Box
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="scale-comparison-title"
-      onClick={onClose}
-      sx={{
-        position: "absolute",
-        inset: 0,
-        zIndex: 100,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        background: "rgba(0, 0, 0, 0.7)",
-        backdropFilter: "blur(6px)",
-      }}
-    >
-      <Box
+    <div className="shade" onClick={onClose}>
+      <section
+        className="panel compare"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="scale-comparison-title"
         onClick={(e) => e.stopPropagation()}
-        sx={{
-          width: 720,
-          maxWidth: "92vw",
-          maxHeight: "88vh",
-          overflow: "auto",
-          background: "rgba(10, 6, 30, 0.96)",
-          border: "1px solid rgba(77, 244, 255, 0.2)",
-          borderRadius: "6px",
-          padding: "20px 24px",
-          boxShadow: "0 0 50px rgba(77, 244, 255, 0.1)",
-        }}
       >
-        {/* Header */}
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1.5 }}>
-          <Typography
-            component="h2"
-            id="scale-comparison-title"
-            sx={{ color: "var(--theme-secondary)", fontSize: "0.7rem", textTransform: "uppercase", letterSpacing: "0.18em", m: 0 }}
-          >
-            Scale Comparison
-          </Typography>
-          <Box
-            component="button"
-            type="button"
-            className="ui-esc-btn"
-            aria-label="Close Scale Comparison"
-            onClick={onClose}
-            sx={{
-              color: "var(--theme-accent)",
-              fontSize: "0.6rem",
-              cursor: "pointer",
-              background: "none",
-              border: "none",
-              padding: "2px 4px",
-              fontFamily: "inherit",
-            }}
-          >
-            ESC
-          </Box>
-        </Box>
+        <button type="button" className="circle dismiss" aria-label="Close Compare scales" onClick={onClose}>
+          <Icon name="close" />
+        </button>
+        <div className="kicker">Logarithmic scale</div>
+        <h2 id="scale-comparison-title">Compare scales</h2>
+        <p className="panel-lead">
+          Each 10 orders of magnitude is a 10-billion-fold jump. The cyan bar is the full SHA-256
+          keyspace ({totalKeysLog.toFixed(2)} orders of magnitude); the orange bar is every Bitcoin
+          address ever used.
+        </p>
 
-        {/* Subtitle */}
-        <Typography sx={{ color: "var(--theme-text)", fontSize: "0.62rem", opacity: 0.65, mb: 2, lineHeight: 1.55 }}>
-          Bars are logarithmic — each 10 orders of magnitude is a 10-billion-fold jump. The cyan
-          bar is the full SHA-256 keyspace ({totalKeysLog.toFixed(2)} orders of magnitude), the
-          orange bar is every Bitcoin address ever used. The chasm between them is why brute
-          force is impossible.
-        </Typography>
-
-        {/* Bars */}
-        <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
+        <div className="compare-chart">
           {rows.map((q) => (
             <ComparisonRow
               key={q.id}
@@ -167,114 +117,67 @@ export default function ScaleComparison({ active, onClose, view }) {
 
           {currentLog10 != null && (
             <ComparisonRow
-              label={`Your current view (${labelForView(view)})`}
+              label={`Current view (${labelForView(view)})`}
               note={currentLog10 === 0 ? "1 key" : `~${formatCount(10 ** currentLog10)} keys`}
               log10={currentLog10}
-              color="rgba(255, 224, 102, 0.9)"
+              color="rgba(255, 224, 102, 0.94)"
               isCurrent
               currentLog10={null}
             />
           )}
-        </Box>
 
-        {/* Axis */}
-        <Box sx={{ position: "relative", height: 24, mt: 1.5, borderTop: "1px solid rgba(77, 244, 255, 0.15)" }}>
-          {ticks.map((t) => (
-            <Box
-              key={t}
-              sx={{
-                position: "absolute",
-                left: `${barPercent(t)}%`,
-                top: 0,
-                transform: "translateX(-50%)",
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-              }}
-            >
-              <Box sx={{ width: 1, height: 4, background: "rgba(77, 244, 255, 0.35)" }} />
-              <Typography sx={{ color: "var(--theme-accent)", fontSize: "0.5rem", opacity: 0.6, mt: 0.25 }}>
-                {t === 0 ? "10⁰" : `10${superscript(t)}`}
-              </Typography>
-            </Box>
-          ))}
-        </Box>
+          <div className="compare-axis-row" aria-hidden="true">
+            <div className="compare-axis">
+              {TICKS.map((t) => (
+                <span key={t} className="compare-tick" style={{ left: `${barPercent(t)}%` }}>
+                  {t === 0 ? "10⁰" : `10${superscript(t)}`}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
 
-        {/* Footnote */}
-        <Box sx={{ mt: 2, pt: 1.5, borderTop: "1px solid rgba(77, 244, 255, 0.1)" }}>
-          <Typography sx={{ color: "var(--theme-accent)", fontSize: "0.55rem", opacity: 0.55, lineHeight: 1.6 }}>
-            Even if every person on Earth had checked a billion keys per second since the Big
-            Bang, together they would have tried just 1 key in every {formatPow10(EVERYONE.logShort)}.
-            Bitcoin's security rests entirely on this absurd emptiness.
-          </Typography>
-        </Box>
-      </Box>
-    </Box>
+        <p className="compare-footnote">
+          Even if every person on Earth had checked a billion keys per second since the Big Bang,
+          together they would have tried just 1 key in every {formatPow10(EVERYONE.logShort)}.
+          Bitcoin&apos;s security rests entirely on this absurd emptiness.
+        </p>
+      </section>
+    </div>
   );
 }
 
 function ComparisonRow({ label, note, log10, color, isKeyspace, isCurrent, currentLog10 }) {
   const pct = barPercent(log10);
   const showCurrentMarker = currentLog10 != null && Math.abs(currentLog10 - log10) < 0.4;
-  return (
-    <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, py: 0.4 }}>
-      {/* Label column */}
-      <Box sx={{ width: 220, flexShrink: 0, textAlign: "right" }}>
-        <Typography
-          sx={{
-            color: isKeyspace
-              ? "var(--theme-secondary)"
-              : isCurrent
-                ? "rgba(255, 224, 102, 0.95)"
-                : "var(--theme-text)",
-            fontSize: "0.6rem",
-            fontWeight: isKeyspace || isCurrent ? 600 : 400,
-            opacity: isKeyspace || isCurrent ? 0.95 : 0.78,
-            lineHeight: 1.25,
-          }}
-        >
-          {label}
-        </Typography>
-        <Typography sx={{ color: "var(--theme-accent)", fontSize: "0.5rem", opacity: 0.55, fontFamily: '"Roboto Mono", monospace' }}>
-          {note}
-        </Typography>
-      </Box>
+  const rowClass = isKeyspace
+    ? "compare-row keyspace"
+    : isCurrent
+      ? "compare-row current"
+      : "compare-row";
 
-      {/* Bar column */}
-      <Box sx={{ flex: 1, position: "relative", height: 14, background: "rgba(77, 244, 255, 0.04)", borderRadius: 1 }}>
-        <Box
-          sx={{
-            position: "absolute",
-            left: 0,
-            top: 0,
-            bottom: 0,
+  return (
+    <div className={rowClass}>
+      <span className="compare-label">{label}</span>
+      <span className="compare-note">{note}</span>
+      <div className="compare-bar-track">
+        <div
+          className="compare-bar-fill"
+          style={{
             width: `${pct}%`,
             background: color,
-            borderRadius: 1,
             boxShadow: isKeyspace
-              ? "0 0 10px rgba(77, 244, 255, 0.5)"
+              ? "0 0 12px rgba(77, 244, 255, 0.55)"
               : isCurrent
-                ? "0 0 8px rgba(255, 224, 102, 0.5)"
+                ? "0 0 10px rgba(255, 224, 102, 0.5)"
                 : "none",
-            transition: "width 0.2s ease",
           }}
         />
         {showCurrentMarker && (
-          <Box
-            sx={{
-              position: "absolute",
-              left: `${barPercent(currentLog10)}%`,
-              top: -3,
-              bottom: -3,
-              width: 2,
-              transform: "translateX(-50%)",
-              background: "rgba(255, 224, 102, 0.9)",
-              boxShadow: "0 0 4px rgba(255, 224, 102, 0.7)",
-            }}
-          />
+          <div className="compare-marker" style={{ left: `${barPercent(currentLog10)}%` }} />
         )}
-      </Box>
-    </Box>
+      </div>
+    </div>
   );
 }
 
