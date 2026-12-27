@@ -24,11 +24,13 @@ module.exports = {
     },
     {
       name: 'bituniverse-ui',
-      // Vite dev server. `npm exec --no` fails if vite is not installed
-      // instead of downloading it, and --host lets tailnet clients reach it.
-      script: 'npm',
+      // Run the installed Vite CLI directly via Node. PM2 must not infer
+      // npm's shebang interpreter, which can point to a retired Node version
+      // after a package manager upgrade. Missing Vite fails without downloading.
+      script: 'node_modules/vite/bin/vite.js',
       cwd: `${__dirname}/client`,
-      args: `exec --no -- vite --host --port ${PORTS.UI} --strictPort`,
+      interpreter: 'node',
+      args: `--host --port ${PORTS.UI} --strictPort`,
       env: {
         NODE_ENV: 'development',
         PORT: PORTS.UI
