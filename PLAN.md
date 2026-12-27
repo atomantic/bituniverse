@@ -25,6 +25,9 @@ The v1.0 (Explorable Universe) and v2.0 (Educational Depth) milestones from GOAL
 
 ## Future / Ideas
 
+- **Cinematic transitions between adjacent scales** — Extend the existing eased camera arrivals into a continuous flight across neighboring scenes. Show the actual change in scale during the transition and fade the label on arrival. Try a subtle dolly zoom, with about 1.5 seconds for most steps and up to 2.5 seconds from Galaxy to Star System. Provide a keyboard skip and honor reduced motion.
+- **Resume a guided tour after refresh** — Save the current stop in the tour link so a reload can resume there. Use the same scale transitions for the tour and manual exploration.
+
 - Multi-language narration for Guided Tour — broaden classroom reach
 - Embed mode (`/embed?...`) — minimal-chrome iframe for blog posts and presentations
 - WebGPU renderer path — `@webgpu/types` is already in deps; explore a Three.js WebGPU pipeline for higher particle counts on capable browsers
