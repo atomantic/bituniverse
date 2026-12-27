@@ -1,4 +1,4 @@
-import React, { useRef, useMemo, useCallback, useEffect } from "react";
+import React, { useRef, useMemo, useCallback, useEffect, useLayoutEffect } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { OrbitControls } from "../components/3d/ScenePrimitives";
@@ -176,6 +176,69 @@ function SculptedTerrain({ seedVal, cfg, theme }) {
         <meshStandardMaterial color="#090b16" roughness={0.95} metalness={0.25} />
       </mesh>
     </group>
+  );
+}
+
+const FLOWER_COLORS = ["#ff6688", "#ffdd44", "#aa66ff", "#ff8844", "#ffffff"];
+
+function WoodlandGroundCover({ seedVal, cfg }) {
+  const grassRef = useRef();
+  const flowerRef = useRef();
+  const { grass, flowers } = useMemo(() => {
+    const random = createSeededRandom(`ground-cover:${seedVal}`);
+    const grass = [];
+    const flowers = [];
+    for (let i = 0; i < 320; i++) {
+      const x = (random() - 0.5) * (cfg.slabW - 2.2);
+      const z = (random() - 0.5) * (cfg.slabD - 2.2);
+      const y = sampleHeight(x, z, seedVal, cfg);
+      if (y < cfg.streamY + 0.35) continue;
+
+      const scale = 0.65 + random() * 0.7;
+      const rotation = random() * Math.PI * 2;
+      grass.push({ x, y: y + 0.16 * scale, z, scale, rotation });
+      if (random() < 0.15) {
+        const color = FLOWER_COLORS[Math.floor(random() * FLOWER_COLORS.length)];
+        flowers.push({ x, y: y + 0.31 * scale, z, scale, rotation, color });
+      }
+    }
+    return { grass, flowers };
+  }, [seedVal, cfg]);
+
+  useLayoutEffect(() => {
+    const transform = new THREE.Object3D();
+    const color = new THREE.Color();
+    for (const [mesh, plants] of [[grassRef.current, grass], [flowerRef.current, flowers]]) {
+      if (!mesh) continue;
+      plants.forEach((plant, index) => {
+        transform.position.set(plant.x, plant.y, plant.z);
+        transform.rotation.y = plant.rotation;
+        transform.scale.setScalar(plant.scale);
+        transform.updateMatrix();
+        mesh.setMatrixAt(index, transform.matrix);
+        if (plant.color) mesh.setColorAt(index, color.set(plant.color));
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      mesh.computeBoundingSphere();
+    }
+  }, [grass, flowers]);
+
+  return (
+    <>
+      {grass.length > 0 && (
+        <instancedMesh ref={grassRef} args={[undefined, undefined, grass.length]}>
+          <coneGeometry args={[0.09, 0.34, 3]} />
+          <meshStandardMaterial color="#4d9e50" roughness={0.9} />
+        </instancedMesh>
+      )}
+      {flowers.length > 0 && (
+        <instancedMesh ref={flowerRef} args={[undefined, undefined, flowers.length]}>
+          <sphereGeometry args={[0.07, 5, 5]} />
+          <meshStandardMaterial roughness={0.65} />
+        </instancedMesh>
+      )}
+    </>
   );
 }
 
@@ -724,6 +787,9 @@ export default function TerrainTileView({
       <SculptedTerrain seedVal={seedVal} cfg={cfg} theme={theme} />
       <ValleyStream cfg={cfg} theme={theme} />
       <EnvironmentalProps seedVal={seedVal} cfg={cfg} theme={theme} />
+      {cfg.propMode === "valley" && theme.featureType === "forest" && (
+        <WoodlandGroundCover seedVal={seedVal} cfg={cfg} />
+      )}
       <FloatingMotes seedVal={seedVal} cfg={cfg} theme={theme} />
       <SurveyGrid
         seedVal={seedVal}
