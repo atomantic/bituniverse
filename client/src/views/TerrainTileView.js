@@ -1,4 +1,4 @@
-import React, { useRef, useMemo, useCallback, useEffect } from "react";
+import React, { useRef, useMemo, useCallback, useEffect, useLayoutEffect } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { OrbitControls } from "../components/3d/ScenePrimitives";
@@ -14,6 +14,7 @@ import {
   getSoftParticleTexture,
 } from "../utils/sceneKit";
 import { isDragEvent, useHoverPick } from "../utils/sceneInteraction";
+import { buildWoodlandGroundCover } from "../utils/woodlandGroundCover";
 import {
   liquidSurfaceVertexShader,
   liquidSurfaceFragmentShader,
@@ -175,7 +176,55 @@ function SculptedTerrain({ seedVal, cfg, theme }) {
       <mesh geometry={baseGeo}>
         <meshStandardMaterial color="#090b16" roughness={0.95} metalness={0.25} />
       </mesh>
+      {cfg.propMode === "valley" && theme.featureType === "forest" && (
+        <WoodlandGroundCover seedVal={seedVal} cfg={cfg} terrainGeometry={terrainGeo} />
+      )}
     </group>
+  );
+}
+
+function WoodlandGroundCover({ seedVal, cfg, terrainGeometry }) {
+  const grassRef = useRef();
+  const flowerRef = useRef();
+  const { grass, flowers } = useMemo(
+    () => buildWoodlandGroundCover(seedVal, cfg, terrainGeometry),
+    [seedVal, cfg, terrainGeometry]
+  );
+
+  useLayoutEffect(() => {
+    const transform = new THREE.Object3D();
+    const color = new THREE.Color();
+    for (const [mesh, plants] of [[grassRef.current, grass], [flowerRef.current, flowers]]) {
+      if (!mesh) continue;
+      plants.forEach((plant, index) => {
+        transform.position.set(plant.x, plant.y, plant.z);
+        transform.rotation.y = plant.rotation;
+        transform.scale.setScalar(plant.scale);
+        transform.updateMatrix();
+        mesh.setMatrixAt(index, transform.matrix);
+        if (plant.color) mesh.setColorAt(index, color.set(plant.color));
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      mesh.computeBoundingSphere();
+    }
+  }, [grass, flowers]);
+
+  return (
+    <>
+      {grass.length > 0 && (
+        <instancedMesh ref={grassRef} args={[undefined, undefined, grass.length]}>
+          <coneGeometry args={[0.09, 0.34, 3]} />
+          <meshStandardMaterial color="#4d9e50" roughness={0.9} />
+        </instancedMesh>
+      )}
+      {flowers.length > 0 && (
+        <instancedMesh ref={flowerRef} args={[undefined, undefined, flowers.length]}>
+          <sphereGeometry args={[0.07, 5, 5]} />
+          <meshStandardMaterial roughness={0.65} />
+        </instancedMesh>
+      )}
+    </>
   );
 }
 
