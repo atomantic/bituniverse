@@ -14,6 +14,7 @@ import {
   getSoftParticleTexture,
 } from "../utils/sceneKit";
 import { isDragEvent, useHoverPick } from "../utils/sceneInteraction";
+import { buildWoodlandGroundCover } from "../utils/woodlandGroundCover";
 import {
   liquidSurfaceVertexShader,
   liquidSurfaceFragmentShader,
@@ -175,35 +176,20 @@ function SculptedTerrain({ seedVal, cfg, theme }) {
       <mesh geometry={baseGeo}>
         <meshStandardMaterial color="#090b16" roughness={0.95} metalness={0.25} />
       </mesh>
+      {cfg.propMode === "valley" && theme.featureType === "forest" && (
+        <WoodlandGroundCover seedVal={seedVal} cfg={cfg} terrainGeometry={terrainGeo} />
+      )}
     </group>
   );
 }
 
-const FLOWER_COLORS = ["#ff6688", "#ffdd44", "#aa66ff", "#ff8844", "#ffffff"];
-
-function WoodlandGroundCover({ seedVal, cfg }) {
+function WoodlandGroundCover({ seedVal, cfg, terrainGeometry }) {
   const grassRef = useRef();
   const flowerRef = useRef();
-  const { grass, flowers } = useMemo(() => {
-    const random = createSeededRandom(`ground-cover:${seedVal}`);
-    const grass = [];
-    const flowers = [];
-    for (let i = 0; i < 320; i++) {
-      const x = (random() - 0.5) * (cfg.slabW - 2.2);
-      const z = (random() - 0.5) * (cfg.slabD - 2.2);
-      const y = sampleHeight(x, z, seedVal, cfg);
-      if (y < cfg.streamY + 0.35) continue;
-
-      const scale = 0.65 + random() * 0.7;
-      const rotation = random() * Math.PI * 2;
-      grass.push({ x, y: y + 0.16 * scale, z, scale, rotation });
-      if (random() < 0.15) {
-        const color = FLOWER_COLORS[Math.floor(random() * FLOWER_COLORS.length)];
-        flowers.push({ x, y: y + 0.31 * scale, z, scale, rotation, color });
-      }
-    }
-    return { grass, flowers };
-  }, [seedVal, cfg]);
+  const { grass, flowers } = useMemo(
+    () => buildWoodlandGroundCover(seedVal, cfg, terrainGeometry),
+    [seedVal, cfg, terrainGeometry]
+  );
 
   useLayoutEffect(() => {
     const transform = new THREE.Object3D();
@@ -787,9 +773,6 @@ export default function TerrainTileView({
       <SculptedTerrain seedVal={seedVal} cfg={cfg} theme={theme} />
       <ValleyStream cfg={cfg} theme={theme} />
       <EnvironmentalProps seedVal={seedVal} cfg={cfg} theme={theme} />
-      {cfg.propMode === "valley" && theme.featureType === "forest" && (
-        <WoodlandGroundCover seedVal={seedVal} cfg={cfg} />
-      )}
       <FloatingMotes seedVal={seedVal} cfg={cfg} theme={theme} />
       <SurveyGrid
         seedVal={seedVal}
