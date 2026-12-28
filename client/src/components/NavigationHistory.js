@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from "react";
 import { Icon } from "./Icons";
 import { HIERARCHY_BY_VIEW } from "../utils/keyspaceHierarchy";
+import { splitLocationLabel } from "../utils/locationLabel";
 import { useNavigate } from "../utils/router";
 
 function formatTimeAgo(ts) {
@@ -22,6 +23,7 @@ function depthForView(view) {
 
 function HistoryEntry({ entry, isCurrent, onClick }) {
   const depth = Math.min(depthForView(entry.view), 6);
+  const { title, parentPath } = splitLocationLabel(entry.label);
 
   return (
     <button
@@ -36,7 +38,8 @@ function HistoryEntry({ entry, isCurrent, onClick }) {
         <Icon name={iconForView(entry.view)} size={16} />
       </span>
       <span className="list-main">
-        <span className="list-title">{entry.label}</span>
+        <span className="list-title">{title}</span>
+        {parentPath && <span className="list-sub">{parentPath}</span>}
       </span>
       <span className="list-meta">{formatTimeAgo(entry.timestamp)}</span>
     </button>
