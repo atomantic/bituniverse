@@ -23,6 +23,7 @@ import AutoExplore from "./components/AutoExplore";
 import Bookmarks from "./components/Bookmarks";
 import ScaleComparison from "./components/ScaleComparison";
 import ControlsOverlay from "./components/ControlsOverlay";
+import CanvasErrorBoundary from "./components/CanvasErrorBoundary";
 import Explorer, { Tools, shortcuts } from "./components/Explorer";
 import Inspector from "./components/Inspector";
 import { TOUR_TARGET } from "./components/GuidedTour";
@@ -477,32 +478,34 @@ export default function Scene({ view = "galaxy" }) {
 
   return (
     <div className="stage">
-      <Canvas
-        camera={{ ...CAMERA, near: 0.05 }}
-        dpr={[1, 1.6]}
-        gl={{ antialias: false, logarithmicDepthBuffer: true }}
-        style={{
-          position: "absolute",
-          inset: 0,
-          isolation: "isolate",
-          pointerEvents: canvasInteractive ? "auto" : "none",
-        }}
-      >
-        <color attach="background" args={[FOG.color]} />
-        <fog attach="fog" args={[FOG.color, FOG.near, FOG.far]} />
-        <SceneContent
-          view={view}
-          playing={tourPlaying || auto}
-          interactive={canvasInteractive}
-          focusedPlanetId={view === "solarSystem" && canvasInteractive ? focusedPlanetId : null}
-          onGalaxyConfig={setConfig}
-          onStarHover={setStar}
-          onPlanetHover={setPlanet}
-          onDeepHover={setChild}
-          onBitFlip={handleBitFlip}
-          inspectedBit={view === "quark" && panel === "info" ? inspectedBit : null}
-        />
-      </Canvas>
+      <CanvasErrorBoundary>
+        <Canvas
+          camera={{ ...CAMERA, near: 0.05 }}
+          dpr={[1, 1.6]}
+          gl={{ antialias: false, logarithmicDepthBuffer: true }}
+          style={{
+            position: "absolute",
+            inset: 0,
+            isolation: "isolate",
+            pointerEvents: canvasInteractive ? "auto" : "none",
+          }}
+        >
+          <color attach="background" args={[FOG.color]} />
+          <fog attach="fog" args={[FOG.color, FOG.near, FOG.far]} />
+          <SceneContent
+            view={view}
+            playing={tourPlaying || auto}
+            interactive={canvasInteractive}
+            focusedPlanetId={view === "solarSystem" && canvasInteractive ? focusedPlanetId : null}
+            onGalaxyConfig={setConfig}
+            onStarHover={setStar}
+            onPlanetHover={setPlanet}
+            onDeepHover={setChild}
+            onBitFlip={handleBitFlip}
+            inspectedBit={view === "quark" && panel === "info" ? inspectedBit : null}
+          />
+        </Canvas>
+      </CanvasErrorBoundary>
       <div key={view} className="arrival" />
       <Explorer
         {...{ index, range, title, detail, move, step, random, show, auto, onCamera }}
