@@ -103,7 +103,6 @@ function OrbitingPlanet({ planet, isSelected, isHovered, onHover, onUnhover, onC
       <ProceduralPlanet
         radius={planet.size}
         seed={planet.seed}
-        color={planet.color}
         type={planet.type}
         planetTypeConfig={planet.planetTypeConfig}
         lightPos={STAR_ORIGIN}

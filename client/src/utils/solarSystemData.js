@@ -1,4 +1,4 @@
-import { getRandomPlanetType, generatePlanetColor } from "../config/planetTypes";
+import { getRandomPlanetType } from "../config/planetTypes";
 import { starTypes } from "../config/starDistributions";
 import { generateGalaxyName } from "./galaxyNames";
 import { generatePlanetName } from "./planetStats";
@@ -46,7 +46,6 @@ export function generateSystemPlanets(galaxyId, starId) {
     const rotationOffset = rand() * Math.PI * 2;
     const [minSize, maxSize] = planetType.sizeRange;
     const size = (minSize + rand() * (maxSize - minSize)) * 0.42;
-    const color = generatePlanetColor(planetType, planetSeed);
     const orbitTilt = (rand() - 0.5) * 0.16;
     const orbitRoll = (rand() - 0.5) * 0.12;
     const moonCount = planetType.id <= 1 ? 2 : rand() > 0.62 ? 1 : 0;
@@ -59,10 +58,7 @@ export function generateSystemPlanets(galaxyId, starId) {
       color: mIdx === 0 ? "#b8c4d4" : "#d4bfa8",
     }));
 
-    const accentHex =
-      typeof planetType.atmosphereColor?.getHexString === "function"
-        ? "#" + planetType.atmosphereColor.getHexString()
-        : "#" + color.getHexString();
+    const accentHex = "#" + planetType.atmosphereColor.getHexString();
 
     planets.push({
       id: i,
@@ -76,8 +72,7 @@ export function generateSystemPlanets(galaxyId, starId) {
       rotationSpeed,
       orbitalSpeed,
       rotationOffset,
-      color: color.getHex(),
-      colorHex: "#" + color.getHexString(),
+      colorHex: "#" + planetType.colorPalette.mid.getHexString(),
       accentHex,
       seed: planetSeed,
       hasAtmosphere: planetType.hasAtmosphere,

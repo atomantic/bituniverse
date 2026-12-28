@@ -6,11 +6,6 @@ export const PLANET_TYPES = {
     id: 0,
     name: "Gas Giant",
     sizeRange: [8, 12],
-    colorRange: {
-      hue: [30, 90], // Yellow to green
-      saturation: [0.5, 0.9],
-      value: [0.4, 0.8],
-    },
     colorPalette: {
       low: new THREE.Color("#C4A265"),
       mid: new THREE.Color("#D4B896"),
@@ -29,11 +24,6 @@ export const PLANET_TYPES = {
     id: 1,
     name: "Ice Giant",
     sizeRange: [6, 8],
-    colorRange: {
-      hue: [180, 240], // Blue to cyan
-      saturation: [0.5, 0.9],
-      value: [0.4, 0.8],
-    },
     colorPalette: {
       low: new THREE.Color("#3A6B8C"),
       mid: new THREE.Color("#6BA3C4"),
@@ -53,11 +43,6 @@ export const PLANET_TYPES = {
     id: 2,
     name: "Rocky Planet",
     sizeRange: [3, 5],
-    colorRange: {
-      hue: [0, 60], // Red to yellow
-      saturation: [0.4, 0.8],
-      value: [0.3, 0.7],
-    },
     colorPalette: {
       low: new THREE.Color("#5A4030"),
       mid: new THREE.Color("#8B7355"),
@@ -75,11 +60,6 @@ export const PLANET_TYPES = {
     id: 3,
     name: "Desert Planet",
     sizeRange: [3.5, 5.5],
-    colorRange: {
-      hue: [30, 60], // Orange to yellow
-      saturation: [0.6, 0.9],
-      value: [0.4, 0.8],
-    },
     colorPalette: {
       low: new THREE.Color("#8B6914"),
       mid: new THREE.Color("#C4A035"),
@@ -98,11 +78,6 @@ export const PLANET_TYPES = {
     id: 4,
     name: "Ice Planet",
     sizeRange: [3.2, 5.2],
-    colorRange: {
-      hue: [180, 220], // Light blue to cyan
-      saturation: [0.4, 0.8],
-      value: [0.5, 0.9],
-    },
     colorPalette: {
       low: new THREE.Color("#4A7A8C"),
       mid: new THREE.Color("#A0D0E0"),
@@ -121,11 +96,6 @@ export const PLANET_TYPES = {
     id: 5,
     name: "Ocean Planet",
     sizeRange: [3.4, 5.4],
-    colorRange: {
-      hue: [200, 240], // Blue to deep blue
-      saturation: [0.5, 0.9],
-      value: [0.3, 0.7],
-    },
     colorPalette: {
       low: new THREE.Color("#1A3A5C"),
       mid: new THREE.Color("#2E8B8B"),
@@ -144,11 +114,6 @@ export const PLANET_TYPES = {
     id: 6,
     name: "Paradise Planet",
     sizeRange: [3.2, 5.2],
-    colorRange: {
-      hue: [100, 160], // Green to blue-green
-      saturation: [0.5, 0.9],
-      value: [0.4, 0.8],
-    },
     colorPalette: {
       low: new THREE.Color("#1A5C3A"),
       mid: new THREE.Color("#4CAF50"),
@@ -168,11 +133,6 @@ export const PLANET_TYPES = {
     id: 7,
     name: "Dwarf Planet",
     sizeRange: [1.5, 2.5],
-    colorRange: {
-      hue: [0, 360],
-      saturation: [0.3, 0.7],
-      value: [0.2, 0.6],
-    },
     colorPalette: {
       low: new THREE.Color("#3A3A3A"),
       mid: new THREE.Color("#6B6B6B"),
@@ -191,11 +151,6 @@ export const PLANET_TYPES = {
     id: 8,
     name: "Toxic Planet",
     sizeRange: [3.4, 5.4],
-    colorRange: {
-      hue: [80, 120], // Yellow-green to green
-      saturation: [0.7, 1.0],
-      value: [0.3, 0.7],
-    },
     colorPalette: {
       low: new THREE.Color("#2A4A10"),
       mid: new THREE.Color("#6B8B23"),
@@ -214,11 +169,6 @@ export const PLANET_TYPES = {
     id: 9,
     name: "Lava Planet",
     sizeRange: [3.2, 5.2],
-    colorRange: {
-      hue: [0, 30], // Red to orange
-      saturation: [0.8, 1.0],
-      value: [0.4, 0.8],
-    },
     colorPalette: {
       low: new THREE.Color("#1A0A00"),
       mid: new THREE.Color("#CC3300"),
@@ -252,19 +202,4 @@ export function getRandomPlanetType(seed) {
   const hash = hashString(seed);
   const planetTypes = Object.values(PLANET_TYPES);
   return planetTypes[hash % planetTypes.length];
-}
-
-export function generatePlanetColor(planetType, seed) {
-  const hash = hashString(seed);
-  const [minHue, maxHue] = planetType.colorRange.hue;
-  const [minSat, maxSat] = planetType.colorRange.saturation;
-  const [minVal, maxVal] = planetType.colorRange.value;
-
-  // Use different parts of the hash for different color components
-  const hue = minHue + ((hash % 1000) / 1000) * (maxHue - minHue);
-  const saturation =
-    minSat + (((hash >> 10) % 1000) / 1000) * (maxSat - minSat);
-  const value = minVal + (((hash >> 20) % 1000) / 1000) * (maxVal - minVal);
-
-  return new THREE.Color().setHSL(hue, saturation, value);
 }
