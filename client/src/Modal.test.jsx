@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { vi } from "vitest";
 import { Modal } from "./Scene";
 
-it("ignores a drag onto the backdrop and dismisses on a direct backdrop click", () => {
+it("ignores drags across the panel edge and dismisses on a direct backdrop click", () => {
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
   const close = vi.fn();
@@ -29,21 +29,29 @@ it("ignores a drag onto the backdrop and dismisses on a direct backdrop click", 
     });
     const shade = host.querySelector(".shade");
     const input = host.querySelector("input");
-    const pointerDown = (target) => target.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    const pointer = (type, target) => target.dispatchEvent(new PointerEvent(type, { bubbles: true }));
 
     input.setSelectionRange(0, input.value.length);
-    pointerDown(input);
+    pointer("pointerdown", input);
+    pointer("pointerup", shade);
     shade.click(); // The click is retargeted to the common ancestor after release.
     expect(close).not.toHaveBeenCalled();
     expect(input.value).toBe("location text");
     expect(input.selectionStart).toBe(0);
     expect(input.selectionEnd).toBe(input.value.length);
 
-    pointerDown(input);
+    pointer("pointerdown", shade);
+    pointer("pointerup", input);
+    shade.click();
+    expect(close).not.toHaveBeenCalled();
+
+    pointer("pointerdown", input);
+    pointer("pointerup", input);
     input.click();
     expect(panelClick).toHaveBeenCalledOnce();
 
-    pointerDown(shade);
+    pointer("pointerdown", shade);
+    pointer("pointerup", shade);
     shade.click();
     expect(close).toHaveBeenCalledOnce();
   } finally {
