@@ -6,12 +6,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "setup": "npm i -g nodemon concurrently && npm i && cd client && npm i",
+    "setup": "npm ci --prefix client",
     "test": "npm run test:server && npm test --prefix client",
     "test:server": "node --test server/index.test.js ecosystem.config.test.cjs",
-    "dev:server": "nodemon --config nodemon.json server/index.js",
+    "dev:server": "node --watch server/index.js",
     "dev:client": "cd client && npm start",
-    "dev": "concurrently \"npm run dev:server\" \"npm run dev:client\"",
+    "dev": "npm run dev:client",
     "start": "node server/index.js",
     "portos:update": "npm ci && npm ci --prefix client"
   },
