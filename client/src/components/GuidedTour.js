@@ -115,11 +115,6 @@ export default function GuidedTour({
   const startedAtRef = useRef(null);
   const prevIndexRef = useRef(index);
 
-  if (prevIndexRef.current !== index) {
-    prevIndexRef.current = index;
-    remainingRef.current = TOUR_STEP_MS;
-  }
-
   const meta = describeTourStep(index, { range, label, hex, custom, paused });
   const { last } = meta;
 
@@ -134,6 +129,10 @@ export default function GuidedTour({
   }, []);
 
   useEffect(() => {
+    if (prevIndexRef.current !== index) {
+      prevIndexRef.current = index;
+      remainingRef.current = TOUR_STEP_MS;
+    }
     if (paused || last || hidden) return undefined;
     const wait = Math.max(remainingRef.current, MIN_RESUME_MS);
     startedAtRef.current = performance.now();
