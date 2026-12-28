@@ -200,16 +200,17 @@ describe("BloomComposer", () => {
     expect(composer.renderer).toBe(threeState.gl);
     expect(composer.renderTarget).toBeInstanceOf(THREE.WebGLRenderTarget);
     expect(composer.renderTarget.texture.type).toBe(THREE.HalfFloatType);
-    expect(composer.renderTarget.samples).toBe(8);
+    expect(composer.renderTarget.samples).toBe(4);
+    expect(outputPass.needsSwap).toBe(false);
     expect(renderPass.scene).toBe(threeState.scene);
     expect(renderPass.camera).toBe(threeState.camera);
     expect(composer.passes).toEqual([renderPass, bloomPass, outputPass]);
   });
 
   it("clamps multisampling to maxSamples on WebGL2 and disables it on WebGL1", () => {
-    threeState.gl.capabilities = { isWebGL2: true, maxSamples: 4 };
+    threeState.gl.capabilities = { isWebGL2: true, maxSamples: 2 };
     renderComponent(BloomComposer, {});
-    expect(composerInstances[0].renderTarget.samples).toBe(4);
+    expect(composerInstances[0].renderTarget.samples).toBe(2);
     unmountComponent();
 
     resetHooks();

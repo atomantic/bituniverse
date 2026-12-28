@@ -6,7 +6,7 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 
-const DEFAULT_MULTISAMPLING = 8;
+const DEFAULT_MULTISAMPLING = 4;
 
 function resolvePixelRatio(dpr, gl) {
   if (typeof dpr === "number" && dpr > 0) return dpr;
@@ -90,6 +90,7 @@ export default function BloomComposer({
       initThreshold
     );
     const outputPass = new OutputPass();
+    outputPass.needsSwap = false;
 
     composer.addPass(renderPass);
     composer.addPass(bloomPass);
