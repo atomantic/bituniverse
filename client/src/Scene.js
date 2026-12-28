@@ -109,6 +109,10 @@ function SceneContent({
   }, [camera, size, view, galaxy]);
 
   useEffect(() => {
+    if (galaxy) {
+      controlsRef.current?.target.set(0, 0, 0);
+      controlsRef.current?.update?.();
+    }
     const command = ({ detail }) => {
       flight.current = null;
       if (detail === "in" || detail === "out") {
