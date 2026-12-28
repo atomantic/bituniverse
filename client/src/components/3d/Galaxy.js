@@ -28,6 +28,7 @@ import {
   deepFieldGalaxiesVertexShader,
   deepFieldGalaxiesFragmentShader,
 } from "../../shaders/GalaxyShaders";
+import { motionDelta } from "../../utils/sceneKit";
 
 // Fast Box-Muller Gaussian sample using a deterministic PRNG
 function seededGaussian(rng) {
@@ -1029,10 +1030,7 @@ export class Galaxy {
   // Live 60fps Per-Frame Animation & Uniform Sync
   // -------------------------------------------------------------------------
   update(delta, camera) {
-    const reduced =
-      typeof window !== "undefined" &&
-      Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
-    const dt = reduced ? 0 : Math.min(delta || 0.016, 0.05);
+    const dt = motionDelta(Math.min(delta || 0.016, 0.05));
     this.time += dt;
     // Point sprites are sized in pixels, so match the projected disk as
     // the camera zooms out on a narrow screen.

@@ -5,7 +5,12 @@ import { OrbitControls } from "../components/3d/ScenePrimitives";
 import SceneCallout from "../components/3d/SceneCallout";
 import { useParams, useNavigate } from "../utils/router";
 import { hashString } from "../config/planetTypes";
-import { CameraArrival, createSeededRandom } from "../utils/sceneKit";
+import {
+  CameraArrival,
+  createSeededRandom,
+  motionDelta,
+  motionTime,
+} from "../utils/sceneKit";
 import { isDragEvent, useHoverPick } from "../utils/sceneInteraction";
 import {
   quantumFieldVertexShader,
@@ -132,7 +137,7 @@ function ElectronDensityShell() {
   useEffect(() => () => mat.dispose(), [mat]);
 
   useFrame(({ clock }) => {
-    mat.uniforms.time.value = clock.getElapsedTime();
+    mat.uniforms.time.value = motionTime(clock);
   });
 
   return (
@@ -247,10 +252,10 @@ function MolecularAssembly({ seedVal, interactive = true, onAtomHover, onAtomCli
 
   useFrame(({ clock }, delta) => {
     if (groupRef.current) {
-      groupRef.current.rotation.y += delta * 0.08;
+      groupRef.current.rotation.y += motionDelta(delta) * 0.08;
     }
     if (haloRef.current) {
-      haloRef.current.rotation.z = clock.getElapsedTime() * 1.8;
+      haloRef.current.rotation.z = motionTime(clock) * 1.8;
     }
   });
 

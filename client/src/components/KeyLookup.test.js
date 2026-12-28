@@ -62,4 +62,16 @@ describe("KeyLookup helpers and avalanche behavior", () => {
     expect(HEX_EXAMPLES.length).toBe(4);
     expect(html).toContain('type="submit"');
   });
+
+  // Regression for #127: autoFocus runs before Modal's showModal(), which then moves
+  // focus to Close. Focus must be applied by an effect, not the autofocus attribute.
+  it("does not rely on the autofocus attribute for the phrase field", () => {
+    const html = renderToStaticMarkup(
+      <StaticRouter location="/galaxy/0">
+        <KeyLookup active onClose={() => {}} />
+      </StaticRouter>
+    );
+    expect(html).toContain('aria-label="Public text"');
+    expect(html).not.toMatch(/autofocus/i);
+  });
 });
