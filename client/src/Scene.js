@@ -316,8 +316,11 @@ export function Modal({ children, close, label }) {
       onPointerDownCapture={(event) => {
         pressedShade.current = event.target.classList?.contains("shade");
       }}
+      onPointerUpCapture={(event) => {
+        pressedShade.current = pressedShade.current && event.target.classList?.contains("shade");
+      }}
       onClickCapture={(event) => {
-        // A drag out of the panel can dispatch its click on the common ancestor.
+        // A drag across the panel edge can dispatch its click on the common ancestor.
         if (event.target.classList?.contains("shade") && !pressedShade.current) {
           event.stopPropagation();
         }
