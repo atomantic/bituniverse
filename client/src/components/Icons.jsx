@@ -36,6 +36,18 @@ const shapes = {
   ),
   plus: <path d="M5 12h14M12 5v14" />,
   minus: <path d="M5 12h14" />,
+  rotateLeft: (
+    <>
+      <path d="M9 4 4 8l5 4" />
+      <path d="M4 8h9a6 6 0 1 1 0 12H8" />
+    </>
+  ),
+  rotateRight: (
+    <>
+      <path d="m15 4 5 4-5 4" />
+      <path d="M20 8h-9a6 6 0 1 0 0 12h5" />
+    </>
+  ),
   check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
   edit: <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" />,
   reset: <path d="M3 4v6h6M3.5 10A8.5 8.5 0 1 1 5 17" />,

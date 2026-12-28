@@ -105,6 +105,7 @@ npm run build --prefix client
 |-----|--------|
 | `Tab` to the zoom rail | Focus the current level. Browse with `←` `→`, jump to either end with `Home` / `End`, then press `Enter` or `Space` to visit the focused level. |
 | `←` `→` | Step between siblings at the current zoom level (including consecutive Bitcoin keys at depth 12) |
+| `Shift` + `←` `↑` `↓` `→` | Rotate the 3D camera around the current view |
 | `Enter` / `Space` / `Click` | Zoom into hovered selection (or step down one level) |
 | `Esc` / `Backspace` | Ascend one level |
 | `j` | Jump to a random galaxy across the full 256-bit keyspace |
