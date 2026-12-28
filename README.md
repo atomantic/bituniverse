@@ -70,12 +70,7 @@ There are one trillion full galaxy intervals and one small remainder. Whole-numb
 ### Docker
 
 ```bash
-mkdir -p ~/.bituniverse
-
-docker run --rm --name bituniverse \
-  -p 3233:3233 \
-  -v ~/.bituniverse:/app/server/data \
-  ghcr.io/atomantic/bituniverse:latest
+docker compose up --build
 
 open http://localhost:3233
 ```
@@ -85,12 +80,15 @@ open http://localhost:3233
 Requires Node.js (see [`.nvmrc`](./.nvmrc)).
 
 ```bash
-# Install dependencies for server and client
+# Install client dependencies
 npm run setup
 
-# Start Express API (port 3233) + Vite dev server (port 3218)
+# Start the Vite development server on port 3218
 npm run dev
 ```
+
+`npm start` serves a production build on port 3233. Use `npm run dev:server` to
+run the static server while working on the server.
 
 Run tests or build for production:
 
@@ -140,7 +138,7 @@ bituniverse/
 │       ├── utils/           # BigInt keyspace hierarchy, Bitcoin key metrics & camera rig
 │       └── config/          # Render settings, star distributions & 10 planet biomes
 ├── docs/                    # README demo video/GIF and scale showcase stills
-├── server/                  # Express.js static & API server
+├── server/                  # Node.js static file server (node:http)
 └── Dockerfile               # Multi-stage production container build
 ```
 

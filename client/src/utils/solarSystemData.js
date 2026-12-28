@@ -1,4 +1,4 @@
-import { getRandomPlanetType, generatePlanetColor } from "../config/planetTypes";
+import { getRandomPlanetType } from "../config/planetTypes";
 import { starTypes } from "../config/starDistributions";
 import { generateGalaxyName } from "./galaxyNames";
 import { generatePlanetName } from "./planetStats";
@@ -27,72 +27,70 @@ export function getStarTelemetry(starId) {
   };
 }
 
+// Keep the legacy concatenation so existing coordinates retain their planet identities.
+export function planetSeed(galaxyId, starId, planetId) {
+  return `${galaxyId}${starId}${planetId}`;
+}
+
 /**
- * Generate the 10 deterministic planets orbiting a given (galaxyId, starId) star.
- * Preserves the exact Mulberry32 sequence used by SolarSystemView so coordinates and
- * visuals remain 100% reproducible.
+ * Describe one planet using the original Star System random sequence.
+ */
+export function describePlanet(galaxyId, starId, planetId) {
+  const seed = planetSeed(galaxyId, starId, planetId);
+  const rand = createSeededRandom(`${galaxyId}:${starId}:p${planetId}`);
+  const planetType = getRandomPlanetType(seed);
+  const baseDistance = 18 + planetId * 13.5 + rand() * 5.5;
+  const rotationSpeed = 0.14 + rand() * 0.25;
+  const orbitalSpeed = 0.28 / Math.pow(baseDistance / 18, 0.75);
+  const rotationOffset = rand() * Math.PI * 2;
+  const [minSize, maxSize] = planetType.sizeRange;
+  const size = (minSize + rand() * (maxSize - minSize)) * 0.42;
+  const orbitTilt = (rand() - 0.5) * 0.16;
+  const orbitRoll = (rand() - 0.5) * 0.12;
+  const moonCount = planetType.id <= 1 ? 2 : rand() > 0.62 ? 1 : 0;
+  const moons = Array.from({ length: moonCount }, (_, mIdx) => ({
+    radius: size * (0.16 + rand() * 0.1),
+    distance: size * (1.8 + mIdx * 0.9 + (planetType.hasRings ? 1.1 : 0)),
+    speed: 0.7 + rand() * 0.8,
+    offset: rand() * Math.PI * 2,
+    tilt: (rand() - 0.5) * 0.4,
+    color: mIdx === 0 ? "#b8c4d4" : "#d4bfa8",
+  }));
+
+  const accentHex = "#" + planetType.atmosphereColor.getHexString();
+
+  return {
+    id: Number(planetId),
+    type: planetType.id,
+    name: planetType.name,
+    proceduralName: generatePlanetName(seed),
+    distance: baseDistance,
+    orbitTilt,
+    orbitRoll,
+    size,
+    rotationSpeed,
+    orbitalSpeed,
+    rotationOffset,
+    colorHex: "#" + planetType.colorPalette.mid.getHexString(),
+    accentHex,
+    seed,
+    hasAtmosphere: planetType.hasAtmosphere,
+    atmosphereOpacity: planetType.atmosphereOpacity,
+    atmosphereColor: planetType.atmosphereColor,
+    hasRings: Boolean(planetType.hasRings),
+    metalness: planetType.metalness,
+    roughness: planetType.roughness,
+    terrainExaggeration: planetType.terrainExaggeration,
+    planetTypeConfig: planetType,
+    moons,
+  };
+}
+
+/**
+ * Generate the 10 deterministic planets orbiting a given star.
  */
 export function generateSystemPlanets(galaxyId, starId) {
-  const planets = [];
-  const baseSeed = `${galaxyId}:${starId}`;
-
-  for (let i = 0; i < 10; i++) {
-    const planetSeed = `${galaxyId}${starId}${i}`;
-    const rand = createSeededRandom(`${baseSeed}:p${i}`);
-    const planetType = getRandomPlanetType(planetSeed);
-    const baseDistance = 18 + i * 13.5 + rand() * 5.5;
-    const rotationSpeed = 0.14 + rand() * 0.25;
-    const orbitalSpeed = 0.28 / Math.pow(baseDistance / 18, 0.75);
-    const rotationOffset = rand() * Math.PI * 2;
-    const [minSize, maxSize] = planetType.sizeRange;
-    const size = (minSize + rand() * (maxSize - minSize)) * 0.42;
-    const color = generatePlanetColor(planetType, planetSeed);
-    const orbitTilt = (rand() - 0.5) * 0.16;
-    const orbitRoll = (rand() - 0.5) * 0.12;
-    const moonCount = planetType.id <= 1 ? 2 : rand() > 0.62 ? 1 : 0;
-    const moons = Array.from({ length: moonCount }, (_, mIdx) => ({
-      radius: size * (0.16 + rand() * 0.1),
-      distance: size * (1.8 + mIdx * 0.9 + (planetType.hasRings ? 1.1 : 0)),
-      speed: 0.7 + rand() * 0.8,
-      offset: rand() * Math.PI * 2,
-      tilt: (rand() - 0.5) * 0.4,
-      color: mIdx === 0 ? "#b8c4d4" : "#d4bfa8",
-    }));
-
-    const accentHex =
-      typeof planetType.atmosphereColor?.getHexString === "function"
-        ? "#" + planetType.atmosphereColor.getHexString()
-        : "#" + color.getHexString();
-
-    planets.push({
-      id: i,
-      type: planetType.id,
-      name: planetType.name,
-      proceduralName: generatePlanetName(planetSeed),
-      distance: baseDistance,
-      orbitTilt,
-      orbitRoll,
-      size,
-      rotationSpeed,
-      orbitalSpeed,
-      rotationOffset,
-      color: color.getHex(),
-      colorHex: "#" + color.getHexString(),
-      accentHex,
-      seed: planetSeed,
-      hasAtmosphere: planetType.hasAtmosphere,
-      atmosphereOpacity: planetType.atmosphereOpacity,
-      atmosphereColor: planetType.atmosphereColor,
-      hasRings: Boolean(planetType.hasRings),
-      metalness: planetType.metalness,
-      roughness: planetType.roughness,
-      terrainExaggeration: planetType.terrainExaggeration,
-      planetTypeConfig: planetType,
-      moons,
-    });
-  }
-
-  return planets;
+  return Array.from({ length: 10 }, (_, planetId) => describePlanet(galaxyId, starId, planetId));
 }
 
 /**
@@ -153,9 +151,9 @@ export function describeLocationContext(index, params = {}, { config = null, sta
     };
   }
 
-  const planetSeed = `${galaxyId}${starId}${planetId}`;
-  const planetType = getRandomPlanetType(planetSeed);
-  const planetName = generatePlanetName(planetSeed);
+  const seed = planetSeed(galaxyId, starId, planetId);
+  const planetType = getRandomPlanetType(seed);
+  const planetName = generatePlanetName(seed);
   const biome = getPlanetBiomeTheme(planetType.id);
 
   if (index === 2) {

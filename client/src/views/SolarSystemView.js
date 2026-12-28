@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useMemo } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState, useMemo } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls } from "../components/3d/ScenePrimitives";
 import SceneCallout from "../components/3d/SceneCallout";
@@ -14,13 +14,21 @@ import {
   starCoronaVertexShader,
   starCoronaFragmentShader,
 } from "../shaders/CosmicShaders";
-import { CameraArrival, RESET_CAMERA_EVENT, createSeededRandom } from "../utils/sceneKit";
+import {
+  CameraArrival,
+  RESET_CAMERA_EVENT,
+  createSeededRandom,
+  motionDelta,
+  motionTime,
+  prefersReducedMotion,
+} from "../utils/sceneKit";
 import {
   PLANET_ORBITAL_RATE,
   computePlanetFrameCamera,
   generateSystemPlanets,
   getStarTelemetry,
 } from "../utils/solarSystemData";
+import { DEFAULT_HOVER_THROTTLE_MS, isPointerInViewport } from "../utils/sceneInteraction";
 
 const STAR_ORIGIN = [0, 0, 0];
 
@@ -50,7 +58,7 @@ function PlanetMoons({ moons }) {
   const groupRefs = useRef([]);
 
   useFrame(({ clock }) => {
-    const t = clock.getElapsedTime();
+    const t = motionTime(clock);
     moons.forEach((m, idx) => {
       const ref = groupRefs.current[idx];
       if (!ref) return;
@@ -82,7 +90,7 @@ function OrbitingPlanet({ planet, isSelected, isHovered, onHover, onUnhover, onC
 
   useFrame(({ clock }) => {
     if (!groupRef.current) return;
-    const elapsed = clock.getElapsedTime();
+    const elapsed = motionTime(clock);
     const angle = -(planet.rotationOffset + planet.orbitalSpeed * elapsed * PLANET_ORBITAL_RATE);
     groupRef.current.position.set(Math.cos(angle) * planet.distance, 0, Math.sin(angle) * planet.distance);
   });
@@ -96,7 +104,6 @@ function OrbitingPlanet({ planet, isSelected, isHovered, onHover, onUnhover, onC
       <ProceduralPlanet
         radius={planet.size}
         seed={planet.seed}
-        color={planet.color}
         type={planet.type}
         planetTypeConfig={planet.planetTypeConfig}
         lightPos={STAR_ORIGIN}
@@ -171,7 +178,7 @@ function AsteroidBelt({ seed, starColor }) {
     return { geometry: geo, material: mat, transforms: list, colors: cols };
   }, [seed, starColor]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!meshRef.current) return;
     const dummy = new THREE.Object3D();
     for (let i = 0; i < count; i++) {
@@ -197,7 +204,7 @@ function AsteroidBelt({ seed, starColor }) {
 
   useFrame((_, delta) => {
     if (groupRef.current) {
-      groupRef.current.rotation.y += delta * 0.012;
+      groupRef.current.rotation.y += motionDelta(delta) * 0.012;
     }
   });
 
@@ -298,7 +305,7 @@ function LivingStar({ starColor, seed, isHovered, onHover, onUnhover, onClick })
   );
 
   useFrame(({ clock }, delta) => {
-    const t = clock.getElapsedTime();
+    const t = motionTime(clock);
     photosphereMat.uniforms.time.value = t;
     photosphereMat.uniforms.boost.value = THREE.MathUtils.lerp(
       photosphereMat.uniforms.boost.value,
@@ -307,8 +314,8 @@ function LivingStar({ starColor, seed, isHovered, onHover, onUnhover, onClick })
     );
     innerCoronaMat.uniforms.time.value = t;
     outerCoronaMat.uniforms.time.value = t * 0.75;
-    if (starRef.current) starRef.current.rotation.y += delta * 0.06;
-    if (flareGroupRef.current) flareGroupRef.current.rotation.y += delta * 0.08;
+    if (starRef.current) starRef.current.rotation.y += motionDelta(delta) * 0.06;
+    if (flareGroupRef.current) flareGroupRef.current.rotation.y += motionDelta(delta) * 0.08;
   });
 
   return (
@@ -390,9 +397,9 @@ function PlanetFocusRig({ planet, controlsRef }) {
       flightRef.current = null;
       return;
     }
-    const [tx, ty, tz] = computePlanetFrameCamera(planet, clock.getElapsedTime());
+    const [tx, ty, tz] = computePlanetFrameCamera(planet, motionTime(clock));
     const to = new THREE.Vector3(tx, ty, tz);
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+    if (prefersReducedMotion()) {
       flightRef.current = null;
       camera.position.copy(to);
       if (controlsRef?.current) {
@@ -433,6 +440,7 @@ function SolarSystem({
   onStarHover,
 }) {
   const controlsRef = useRef();
+  const lastPickRef = useRef(0);
   const navigate = useNavigate();
   const [hoveredPlanet, setHoveredPlanet] = useState(null);
   const [hoveredStar, setHoveredStar] = useState(false);
@@ -447,6 +455,14 @@ function SolarSystem({
     [planets, focusedPlanetId]
   );
   const activePlanet = interactive ? focusedPlanet ?? hoveredPlanet : null;
+
+  useFrame(({ events, pointer }) => {
+    if (!interactive || !isPointerInViewport(pointer)) return;
+    const now = performance.now();
+    if (now - lastPickRef.current < DEFAULT_HOVER_THROTTLE_MS) return;
+    lastPickRef.current = now;
+    events.update?.();
+  });
 
   // Immediately report star telemetry to HUD on mount / star change
   useEffect(() => {

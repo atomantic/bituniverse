@@ -23,6 +23,7 @@ import AutoExplore from "./components/AutoExplore";
 import Bookmarks from "./components/Bookmarks";
 import ScaleComparison from "./components/ScaleComparison";
 import ControlsOverlay from "./components/ControlsOverlay";
+import CanvasErrorBoundary from "./components/CanvasErrorBoundary";
 import Explorer, { Tools, shortcuts } from "./components/Explorer";
 import Inspector from "./components/Inspector";
 import { TOUR_TARGET } from "./components/GuidedTour";
@@ -39,11 +40,14 @@ import {
   STARS_PER_GALAXY,
   keyToLocation,
 } from "./utils/keyspaceHierarchy";
-import { RESET_CAMERA_EVENT } from "./utils/sceneKit";
-import { describeLocationContext, generateSystemPlanets } from "./utils/solarSystemData";
+import { RESET_CAMERA_EVENT, prefersReducedMotion } from "./utils/sceneKit";
+import { describeLocationContext, generateSystemPlanets, planetSeed } from "./utils/solarSystemData";
 import "./explorer.css";
 
 export const CAMERA_EVENT = "bituniverse:camera";
+export function formatDocumentTitle(title) {
+  return title ? `${title} • BitUniverse` : "BitUniverse • Bitcoin Keyspace Explorer";
+}
 function onCamera(command) {
   window.dispatchEvent(new CustomEvent(CAMERA_EVENT, { detail: command }));
 }
@@ -110,7 +114,7 @@ function SceneContent({
       }[detail];
       if (!end) return;
       const to = new THREE.Vector3(...end);
-      if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      if (prefersReducedMotion()) {
         camera.position.copy(to);
         if (controlsRef.current) {
           controlsRef.current.target.set(0, 0, 0);
@@ -130,7 +134,7 @@ function SceneContent({
   }, [camera, galaxy, galaxyId]);
 
   useFrame((_, dt) => {
-    if (playing && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (playing && !prefersReducedMotion()) {
       const turn = Math.min(dt, 0.06) * (galaxy ? 0.064 : 0.105);
       const { x, z } = camera.position;
       camera.position.x = x * Math.cos(turn) + z * Math.sin(turn);
@@ -313,7 +317,7 @@ export default function Scene({ view = "galaxy" }) {
     index === 0
       ? generateGalaxyName(params.galaxyId)
       : index === 2
-        ? generatePlanetName(params.galaxyId + params.starId + params.planetId)
+        ? generatePlanetName(planetSeed(params.galaxyId, params.starId, params.planetId))
         : index === 11
           ? range.start.toString(16).padStart(64, "0").slice(-8).toUpperCase()
           : levels[index].name + " " + Number(params[levels[index].paramName]).toLocaleString("en-US");
@@ -322,6 +326,12 @@ export default function Scene({ view = "galaxy" }) {
     .slice(0, index + 1)
     .map((l, i) => (i === 0 ? generateGalaxyName(params.galaxyId) : l.name + " " + params[l.paramName]))
     .join(" › ");
+
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.title = formatDocumentTitle(title);
+    }
+  }, [title]);
 
   useEffect(() => {
     if (range.path !== pathname) {
@@ -477,32 +487,34 @@ export default function Scene({ view = "galaxy" }) {
 
   return (
     <div className="stage">
-      <Canvas
-        camera={{ ...CAMERA, near: 0.05 }}
-        dpr={[1, 1.6]}
-        gl={{ antialias: false, logarithmicDepthBuffer: true }}
-        style={{
-          position: "absolute",
-          inset: 0,
-          isolation: "isolate",
-          pointerEvents: canvasInteractive ? "auto" : "none",
-        }}
-      >
-        <color attach="background" args={[FOG.color]} />
-        <fog attach="fog" args={[FOG.color, FOG.near, FOG.far]} />
-        <SceneContent
-          view={view}
-          playing={tourPlaying || auto}
-          interactive={canvasInteractive}
-          focusedPlanetId={view === "solarSystem" && canvasInteractive ? focusedPlanetId : null}
-          onGalaxyConfig={setConfig}
-          onStarHover={setStar}
-          onPlanetHover={setPlanet}
-          onDeepHover={setChild}
-          onBitFlip={handleBitFlip}
-          inspectedBit={view === "quark" && panel === "info" ? inspectedBit : null}
-        />
-      </Canvas>
+      <CanvasErrorBoundary>
+        <Canvas
+          camera={{ ...CAMERA, near: 0.05 }}
+          dpr={[1, 1.6]}
+          gl={{ antialias: false, logarithmicDepthBuffer: true }}
+          style={{
+            position: "absolute",
+            inset: 0,
+            isolation: "isolate",
+            pointerEvents: canvasInteractive ? "auto" : "none",
+          }}
+        >
+          <color attach="background" args={[FOG.color]} />
+          <fog attach="fog" args={[FOG.color, FOG.near, FOG.far]} />
+          <SceneContent
+            view={view}
+            playing={tourPlaying || auto}
+            interactive={canvasInteractive}
+            focusedPlanetId={view === "solarSystem" && canvasInteractive ? focusedPlanetId : null}
+            onGalaxyConfig={setConfig}
+            onStarHover={setStar}
+            onPlanetHover={setPlanet}
+            onDeepHover={setChild}
+            onBitFlip={handleBitFlip}
+            inspectedBit={view === "quark" && panel === "info" ? inspectedBit : null}
+          />
+        </Canvas>
+      </CanvasErrorBoundary>
       <div key={view} className="arrival" />
       <Explorer
         {...{ index, range, title, detail, move, step, random, show, auto, onCamera }}

@@ -124,7 +124,15 @@ export default function KeyLookup({ active, onClose, onTrace, onTarget }) {
   const [baseline, setBaseline] = useState(null); // { text, hex }
   const [depth, setDepth] = useState("quark");
   const lastValidRef = useRef(null);
+  const inputRef = useRef(null);
   const navigate = useNavigate();
+
+  // Focus the field after the parent Modal has called showModal(). Passive effects
+  // run after all layout effects in a commit, so this lands after the dialog opens
+  // (autoFocus ran earlier and was overridden by showModal's focus on Close).
+  useEffect(() => {
+    if (active) inputRef.current?.focus();
+  }, [active, phrase]);
 
   // Reset state cleanly when modal closes
   useEffect(() => {
@@ -233,6 +241,7 @@ export default function KeyLookup({ active, onClose, onTrace, onTarget }) {
       setHashError(false);
     }
     setText(baseline.text);
+    inputRef.current?.focus();
   };
 
   const handleOneStepExperiment = () => {
@@ -304,7 +313,7 @@ export default function KeyLookup({ active, onClose, onTrace, onTarget }) {
         <div className="entry">
           <input
             key={String(phrase)}
-            autoFocus
+            ref={inputRef}
             autoComplete="off"
             spellCheck="false"
             aria-label={phrase ? "Public text" : "Hex value"}
@@ -350,7 +359,7 @@ export default function KeyLookup({ active, onClose, onTrace, onTarget }) {
                   {example.label}
                 </button>
               ))}
-          {target && !isPending && (
+          {target && (
             <button
               type="button"
               className="chip lookup-tweak"

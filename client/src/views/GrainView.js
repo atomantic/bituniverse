@@ -1,14 +1,18 @@
-import React, { useRef, useMemo, useCallback, useEffect } from "react";
+import React, { useRef, useMemo, useCallback, useEffect, useLayoutEffect } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { OrbitControls } from "../components/3d/ScenePrimitives";
 import SceneCallout from "../components/3d/SceneCallout";
 import { useParams, useNavigate } from "../utils/router";
 import { hashString } from "../config/planetTypes";
-import { CameraArrival } from "../utils/sceneKit";
+import {
+  CameraArrival,
+  motionDelta,
+  motionTime,
+} from "../utils/sceneKit";
 import { isDragEvent, useHoverPick } from "../utils/sceneInteraction";
 
-// 9^3 = 729 crystal lattice sites (matches VISIBLE_MOLECULES in keyspaceHierarchy.js)
+// 9^3 = 729 crystal lattice sites (matches VISIBLE_ATOMS in keyspaceHierarchy.js)
 const GRID_DIM = 9;
 const NODE_COUNT = GRID_DIM * GRID_DIM * GRID_DIM;
 const SPACING = 2.25;
@@ -26,7 +30,7 @@ function QuartzGrainShell() {
 
   useFrame((_, delta) => {
     if (shellRef.current) {
-      shellRef.current.rotation.y += delta * 0.035;
+      shellRef.current.rotation.y += motionDelta(delta) * 0.035;
     }
   });
 
@@ -143,7 +147,7 @@ function CrystalLattice({ seedVal, interactive = true, onMoleculeHover, onMolecu
   );
   const dummy = useMemo(() => new THREE.Object3D(), []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!meshRef.current) return;
     for (let i = 0; i < NODE_COUNT; i++) {
       const n = nodes[i];
@@ -184,7 +188,7 @@ function CrystalLattice({ seedVal, interactive = true, onMoleculeHover, onMolecu
   }, [hoveredIdx, nodes]);
 
   useFrame(({ clock }) => {
-    const t = clock.getElapsedTime();
+    const t = motionTime(clock);
     if (meshRef.current) {
       // Subtle harmonic phonon vibration wave rippling through the crystal lattice
       for (let i = 0; i < NODE_COUNT; i++) {

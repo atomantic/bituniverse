@@ -1,18 +1,20 @@
-import React, { useRef, useMemo, useState, useCallback, useEffect } from "react";
+import React, { useRef, useMemo, useState, useCallback, useEffect, useLayoutEffect } from "react";
 import * as THREE from "three";
-import { useFrame, useThree } from "@react-three/fiber";
+import { useFrame } from "@react-three/fiber";
 import { OrbitControls } from "../components/3d/ScenePrimitives";
 import SceneCallout from "../components/3d/SceneCallout";
 import { useParams, useNavigate, useLocation } from "../utils/router";
 import { hashString } from "../config/planetTypes";
 import { computeHexKey } from "../utils/keyspaceHierarchy";
 import { hexToBits } from "../utils/bitcoinKeyUtils";
-import { CameraArrival, createSeededRandom } from "../utils/sceneKit";
 import {
-  DEFAULT_HOVER_THROTTLE_MS,
-  isDragEvent,
-  isPointerInViewport,
-} from "../utils/sceneInteraction";
+  CameraArrival,
+  createSeededRandom,
+  motionDelta,
+  motionTime,
+  prefersReducedMotion,
+} from "../utils/sceneKit";
+import { isDragEvent, useHoverPick } from "../utils/sceneInteraction";
 import {
   flipHexBit,
   formatBitCallout,
@@ -26,88 +28,8 @@ import {
 // Matches VISIBLE_STRINGS = 500 in keyspaceHierarchy.js
 const STRING_COUNT = 500;
 
-function useQuarkHoverPick(bitMeshRef, siblingMeshRef, { interactive, onSiblingHover }) {
-  const { raycaster, pointer, camera, gl, events } = useThree();
-  const [target, setTarget] = useState(null);
-  const targetRef = useRef(null);
-  const draggingRef = useRef(false);
-  const lastCheckRef = useRef(-Infinity);
-  const interactiveRef = useRef(interactive);
-  const onSiblingHoverRef = useRef(onSiblingHover);
-  interactiveRef.current = interactive;
-  onSiblingHoverRef.current = onSiblingHover;
-
-  const commit = useCallback((next) => {
-    const prev = targetRef.current;
-    if (prev?.kind === next?.kind && prev?.index === next?.index) return;
-    targetRef.current = next;
-    setTarget(next);
-    const prevSibling = prev?.kind === "sibling" ? prev.index : null;
-    const nextSibling = next?.kind === "sibling" ? next.index : null;
-    if (prevSibling !== nextSibling) {
-      onSiblingHoverRef.current?.(nextSibling);
-    }
-    if (typeof document !== "undefined") {
-      document.body.style.cursor = next ? "pointer" : "default";
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!interactive) commit(null);
-  }, [interactive, commit]);
-
-  useEffect(() => {
-    const targetEl = events?.connected || gl.domElement;
-    if (!targetEl) return undefined;
-
-    const handleDown = (event) => {
-      if (event.button === 0) draggingRef.current = true;
-    };
-    const handleUp = () => {
-      draggingRef.current = false;
-    };
-
-    targetEl.addEventListener("pointerdown", handleDown);
-    window.addEventListener("pointerup", handleUp);
-    window.addEventListener("pointercancel", handleUp);
-    return () => {
-      targetEl.removeEventListener("pointerdown", handleDown);
-      window.removeEventListener("pointerup", handleUp);
-      window.removeEventListener("pointercancel", handleUp);
-      draggingRef.current = false;
-    };
-  }, [events, gl]);
-
-  useEffect(
-    () => () => {
-      if (targetRef.current && typeof document !== "undefined") {
-        document.body.style.cursor = "default";
-      }
-    },
-    []
-  );
-
-  useFrame(() => {
-    if (!interactiveRef.current || !isPointerInViewport(pointer)) {
-      commit(null);
-      return;
-    }
-    if (draggingRef.current) return;
-
-    const now = performance.now();
-    if (now - lastCheckRef.current < DEFAULT_HOVER_THROTTLE_MS) return;
-    lastCheckRef.current = now;
-
-    raycaster.setFromCamera(pointer, camera);
-    const closest = pickClosestTarget(raycaster, [
-      { kind: "bit", object: bitMeshRef.current },
-      { kind: "sibling", object: siblingMeshRef.current },
-    ]);
-    commit(closest ? { kind: closest.kind, index: closest.index } : null);
-  });
-
-  return target;
-}
+// Reserve 0–255 for bits so both target types use stable numeric hover values.
+const SIBLING_HOVER_OFFSET = 256;
 
 // Parametric (p=3, q=8) Calabi-Yau Torus Knot curve point
 function torusKnotPoint(t, R = 3.4, r = 1.15, p = 3, q = 8) {
@@ -198,7 +120,7 @@ function BitcoinKeySingularity({
     }
   }, [bits]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!bitMeshRef.current) return;
     const colOneA = new THREE.Color("#ff61d8");
     const colOneB = new THREE.Color("#ffd166");
@@ -237,14 +159,12 @@ function BitcoinKeySingularity({
   );
 
   useFrame(({ clock }, delta) => {
-    const reduced =
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const t = clock.getElapsedTime();
+    const reduced = prefersReducedMotion();
+    const t = motionTime(clock);
     clockTimeRef.current = t;
-    coreFieldMat.uniforms.time.value = reduced ? 0 : t;
+    coreFieldMat.uniforms.time.value = t;
     if (!reduced && groupRef.current) {
-      groupRef.current.rotation.y += delta * 0.22;
+      groupRef.current.rotation.y += motionDelta(delta) * 0.22;
       groupRef.current.rotation.z = Math.sin(t * 0.45) * 0.12;
     }
     if (!reduced && coreRingRef.current) {
@@ -467,7 +387,7 @@ function SiblingKeyField({
   );
   const dummy = useMemo(() => new THREE.Object3D(), []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!meshRef.current) return;
     nodes.forEach((n, i) => {
       dummy.position.copy(n.pos);
@@ -511,11 +431,8 @@ function SiblingKeyField({
   }, [hoveredIdx, nodes, activeStringId]);
 
   useFrame((_, delta) => {
-    const reduced =
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (!reduced && groupRef.current) {
-      groupRef.current.rotation.y -= delta * 0.04;
+    if (groupRef.current) {
+      groupRef.current.rotation.y -= motionDelta(delta) * 0.04;
     }
   });
 
@@ -583,12 +500,24 @@ export default function QuarkView({
   } = params;
 
   const activeStringNum = parseInt(stringId ?? "0", 10) || 0;
-  const hoverTarget = useQuarkHoverPick(bitMeshRef, siblingMeshRef, {
-    interactive: interactive && inspectedBit === null,
-    onSiblingHover: onStringHover,
+  const picked = useHoverPick(bitMeshRef, {
+    pick: (raycaster) => {
+      const hit = pickClosestTarget(raycaster, [
+        { kind: "bit", object: bitMeshRef.current },
+        { kind: "sibling", object: siblingMeshRef.current },
+      ]);
+      return hit && (hit.kind === "bit" ? hit.index : SIBLING_HOVER_OFFSET + hit.index);
+    },
+    onHover: (hit) => {
+      onStringHover?.(hit !== null && hit >= SIBLING_HOVER_OFFSET ? hit - SIBLING_HOVER_OFFSET : null);
+    },
+    dynamic: true,
+    enabled: interactive && inspectedBit === null,
   });
-  const hoveredBit = hoverTarget?.kind === "bit" ? hoverTarget.index : null;
-  const hoveredSibling = hoverTarget?.kind === "sibling" ? hoverTarget.index : null;
+  const hoveredBit = picked !== null && picked < SIBLING_HOVER_OFFSET ? picked : null;
+  const hoveredSibling = picked !== null && picked >= SIBLING_HOVER_OFFSET
+    ? picked - SIBLING_HOVER_OFFSET
+    : null;
   const displayedStringId = hoveredSibling !== null ? hoveredSibling : activeStringNum;
 
   const currentHexKey = useMemo(

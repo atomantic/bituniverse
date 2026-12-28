@@ -4,6 +4,8 @@ import http from "node:http";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { Readable } from "node:stream";
+import { randomBytes } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 import { createAppServer } from "./index.js";
 
@@ -127,6 +129,84 @@ describe("createAppServer", () => {
     assert.ok(Number(res.headers["content-length"]) > 0);
     assert.ok(res.headers["last-modified"]);
     assert.match(res.body, /bituniverse-spa/);
+  });
+
+  it("logs stream failures with the request path and without query strings", async () => {
+    const originalCreateReadStream = fs.createReadStream;
+    const originalConsoleError = console.error;
+    const logged = [];
+    fs.createReadStream = () => {
+      const stream = new Readable({ read() {} });
+      queueMicrotask(() => stream.destroy(new Error("synthetic read failure")));
+      return stream;
+    };
+    console.error = (...args) => logged.push(args.join(" "));
+
+    try {
+      await assert.rejects(sendRequest(port, { path: "/index.html?token=private-value" }));
+    } finally {
+      fs.createReadStream = originalCreateReadStream;
+      console.error = originalConsoleError;
+    }
+
+    assert.equal(logged.length, 1);
+    assert.match(logged[0], /Request failed: GET \/index\.html: Error: synthetic read failure/);
+    assert.doesNotMatch(logged[0], /private-value|\?/);
+  });
+
+  it("does not log a client disconnect as a failure", async () => {
+    const originalCreateReadStream = fs.createReadStream;
+    const originalConsoleError = console.error;
+    const logged = [];
+    let markClosed;
+    // A file stream that sends one chunk and then stalls until it is destroyed.
+    // The chunk is random so gzip emits output before the stream ends.
+    fs.createReadStream = () => {
+      const stream = new Readable({ read() {} });
+      stream.push(randomBytes(1024 * 1024));
+      stream.once("close", markClosed);
+      return stream;
+    };
+    console.error = (...args) => logged.push(args.join(" "));
+
+    try {
+      for (const headers of [{}, { "Accept-Encoding": "gzip" }]) {
+        const closed = new Promise((resolve) => { markClosed = resolve; });
+        const req = http.get({ hostname: "127.0.0.1", port, path: "/assets/app.js", headers });
+        req.on("error", () => {});
+        req.on("response", () => req.destroy());
+        await closed;
+      }
+    } finally {
+      fs.createReadStream = originalCreateReadStream;
+      console.error = originalConsoleError;
+    }
+
+    assert.deepEqual(logged, []);
+  });
+
+  it("logs request handler failures and keeps the existing 500 response", async () => {
+    const originalStat = fs.promises.stat;
+    const originalConsoleError = console.error;
+    const logged = [];
+    fs.promises.stat = async () => {
+      throw new Error("synthetic stat failure");
+    };
+    console.error = (...args) => logged.push(args.join(" "));
+
+    let res;
+    try {
+      res = await sendRequest(port, { path: "/index.html?token=private-value" });
+    } finally {
+      fs.promises.stat = originalStat;
+      console.error = originalConsoleError;
+    }
+
+    assert.equal(res.status, 500);
+    assert.equal(res.body, "Internal Server Error");
+    assert.equal(logged.length, 1);
+    assert.match(logged[0], /Request failed: GET \/index\.html: Error: synthetic stat failure/);
+    assert.doesNotMatch(logged[0], /private-value|\?/);
   });
 
   it("serves static assets with expected MIME types and strips query strings", async () => {

@@ -3,6 +3,7 @@ import {
   PLANET_ORBITAL_RATE,
   computePlanetFrameCamera,
   describeLocationContext,
+  describePlanet,
   generateSystemPlanets,
   getStarTelemetry,
 } from "./solarSystemData";
@@ -22,7 +23,9 @@ describe("solarSystemData", () => {
     for (let i = 0; i < first.length; i++) {
       expect(first[i].proceduralName).toBe(second[i].proceduralName);
       expect(first[i].distance).toBe(second[i].distance);
-      expect(first[i].colorHex).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(first[i].colorHex).toBe(
+        `#${first[i].planetTypeConfig.colorPalette.mid.getHexString()}`
+      );
       expect(first[i].accentHex).toMatch(/^#[0-9a-f]{6}$/i);
       expect(first[i].proceduralName).toBe(generatePlanetName(`042${i}`));
       expect(first[i].name).toBe(getRandomPlanetType(`042${i}`).name);
@@ -30,6 +33,18 @@ describe("solarSystemData", () => {
         expect(first[i].distance).toBeGreaterThan(first[i - 1].distance);
       }
     }
+  });
+
+  it("shares planet descriptors between the star system and planet routes", () => {
+    const planets = generateSystemPlanets("0", "42");
+
+    for (let i = 0; i < planets.length; i++) {
+      expect(describePlanet("0", "42", i)).toEqual(planets[i]);
+      expect(describePlanet("0", "42", String(i))).toEqual(planets[i]);
+    }
+
+    expect(describePlanet("0", "42", "7").moons).toHaveLength(0);
+    expect(describePlanet("0", "42", "2").moons).toHaveLength(2);
   });
 
   it("derives star telemetry deterministically and handles invalid star IDs safely", () => {

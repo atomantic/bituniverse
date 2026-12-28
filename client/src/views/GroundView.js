@@ -1,4 +1,4 @@
-import React, { useRef, useMemo, useCallback, useEffect } from "react";
+import React, { useRef, useMemo, useCallback, useEffect, useLayoutEffect } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { OrbitControls } from "../components/3d/ScenePrimitives";
@@ -11,10 +11,12 @@ import {
   getPlanetBiomeTheme,
   createSeededRandom,
   getSoftParticleTexture,
+  motionTime,
 } from "../utils/sceneKit";
 import { isDragEvent, useHoverPick } from "../utils/sceneInteraction";
+import { planetSeed } from "../utils/solarSystemData";
 
-// Matches VISIBLE_GRAINS = 2000 in keyspaceHierarchy.js
+// Matches VISIBLE_MOLECULES = 2000 in keyspaceHierarchy.js
 const GRAIN_COUNT = 2000;
 const BED_SIZE = 18;
 const MINERAL_TYPES = ["Quartz Crystal", "Feldspar Shard", "Silica Grain", "Obsidian Micro-Facet", "Mica Flake"];
@@ -134,7 +136,7 @@ function MacroGrainField({ seedVal, theme, interactive = true, onGrainHover, onG
     return { geometry: geo, material: mat, grains: list };
   }, [seedVal, theme]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!meshRef.current) return;
     const dummy = new THREE.Object3D();
     for (let i = 0; i < GRAIN_COUNT; i++) {
@@ -178,7 +180,7 @@ function MacroGrainField({ seedVal, theme, interactive = true, onGrainHover, onG
 
   useFrame(({ clock }) => {
     if (ringRef.current) {
-      ringRef.current.rotation.z = clock.getElapsedTime() * 1.4;
+      ringRef.current.rotation.z = motionTime(clock) * 1.4;
     }
   });
 
@@ -244,7 +246,7 @@ function MacroDust({ seedVal, accent }) {
   useEffect(() => () => geo.dispose(), [geo]);
 
   useFrame(({ clock }) => {
-    if (ref.current) ref.current.rotation.y = clock.getElapsedTime() * 0.025;
+    if (ref.current) ref.current.rotation.y = motionTime(clock) * 0.025;
   });
 
   const spriteTex = useMemo(() => getSoftParticleTexture(), []);
@@ -270,10 +272,10 @@ export default function GroundView({ interactive = true, onGrainHover }) {
   const navigate = useNavigate();
   const controlsRef = useRef();
 
-  const planetSeed = `${galaxyId}${starId}${planetId}`;
-  const planetType = useMemo(() => getRandomPlanetType(planetSeed), [planetSeed]);
+  const seed = planetSeed(galaxyId, starId, planetId);
+  const planetType = useMemo(() => getRandomPlanetType(seed), [seed]);
   const theme = useMemo(() => getPlanetBiomeTheme(planetType.id), [planetType.id]);
-  const seedStr = `${planetSeed}:r${regionId}:s${sectorId}:a${areaId}:g${groundId}:gr${grainId}`;
+  const seedStr = `${seed}:r${regionId}:s${sectorId}:a${areaId}:g${groundId}:gr${grainId}`;
   const seedVal = useMemo(() => hashString(seedStr), [seedStr]);
 
   useEffect(() => () => { document.body.style.cursor = "default"; }, []);

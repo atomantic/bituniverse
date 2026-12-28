@@ -1,18 +1,23 @@
-import React, { useRef, useMemo, useCallback, useEffect } from "react";
+import React, { useRef, useMemo, useCallback, useEffect, useLayoutEffect } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { OrbitControls } from "../components/3d/ScenePrimitives";
 import SceneCallout from "../components/3d/SceneCallout";
 import { useParams, useNavigate } from "../utils/router";
 import { hashString } from "../config/planetTypes";
-import { CameraArrival, createSeededRandom } from "../utils/sceneKit";
+import {
+  CameraArrival,
+  createSeededRandom,
+  motionDelta,
+  motionTime,
+} from "../utils/sceneKit";
 import { isDragEvent, useHoverPick } from "../utils/sceneInteraction";
 import {
   quantumFieldVertexShader,
   quantumFieldFragmentShader,
 } from "../shaders/CosmicShaders";
 
-// Matches VISIBLE_QUARKS = 500 in keyspaceHierarchy.js
+// Matches VISIBLE_STRINGS = 500 in keyspaceHierarchy.js
 const QUARK_COUNT = 500;
 const NUCLEUS_RADIUS = 5.6;
 
@@ -50,7 +55,7 @@ function NuclearContainmentField() {
   useEffect(() => () => mat.dispose(), [mat]);
 
   useFrame(({ clock }) => {
-    mat.uniforms.time.value = clock.getElapsedTime();
+    mat.uniforms.time.value = motionTime(clock);
   });
 
   return (
@@ -138,7 +143,7 @@ function QuantumNucleus({ seedVal, interactive = true, onQuarkHover, onQuarkClic
   );
   const dummy = useMemo(() => new THREE.Object3D(), []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!meshRef.current) return;
     quarks.forEach((q, i) => {
       dummy.position.copy(q.pos);
@@ -178,9 +183,9 @@ function QuantumNucleus({ seedVal, interactive = true, onQuarkHover, onQuarkClic
   }, [hoveredIdx, quarks]);
 
   useFrame(({ clock }, delta) => {
-    const t = clock.getElapsedTime();
+    const t = motionTime(clock);
     if (groupRef.current) {
-      groupRef.current.rotation.y += delta * 0.14;
+      groupRef.current.rotation.y += motionDelta(delta) * 0.14;
       groupRef.current.rotation.x = Math.sin(t * 0.3) * 0.12;
     }
     if (meshRef.current) {
@@ -266,7 +271,7 @@ function QuantumElectronShells() {
   useEffect(() => () => orbitals.forEach((o) => o.geo.dispose()), [orbitals]);
 
   useFrame(({ clock }) => {
-    const t = clock.getElapsedTime();
+    const t = motionTime(clock);
     let eIdx = 0;
     orbitals.forEach((o) => {
       for (let k = 0; k < o.count; k++) {

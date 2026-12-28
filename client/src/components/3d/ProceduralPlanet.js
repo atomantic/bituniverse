@@ -2,7 +2,6 @@ import React, { useRef, useEffect, useMemo, forwardRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { PLANET_TYPES } from "../../config/planetTypes";
-import { MOEBIUS_PALETTE } from "../../shaders/ToonShader";
 import { isDragEvent } from "../../utils/sceneInteraction";
 import {
   planetSurfaceVertexShader,
@@ -14,6 +13,7 @@ import {
   planetRingVertexShader,
   planetRingFragmentShader,
 } from "../../shaders/CosmicShaders";
+import { motionDelta, motionTime } from "../../utils/sceneKit";
 
 function numericSeed(seed) {
   if (typeof seed === "number") return seed;
@@ -32,7 +32,7 @@ const ProceduralPlanet = forwardRef(
     {
       radius = 1,
       seed = 0,
-      color = MOEBIUS_PALETTE.planet1,
+      color = "#D8C3A5",
       type = PLANET_TYPES.ROCKY,
       planetTypeConfig,
       position = [0, 0, 0],
@@ -61,7 +61,7 @@ const ProceduralPlanet = forwardRef(
     const palette = typeConfig?.colorPalette;
     const hasRings = typeConfig?.hasRings ?? false;
     const resolvedAtmosphereColor =
-      atmosphereColor ?? typeConfig?.atmosphereColor ?? MOEBIUS_PALETTE.atmosphere;
+      atmosphereColor ?? typeConfig?.atmosphereColor ?? "#A9C4B5";
     const seedVal = useMemo(() => numericSeed(seed), [seed]);
 
     // Determine whether this planet type gets a cloud layer
@@ -178,8 +178,8 @@ const ProceduralPlanet = forwardRef(
     const axialTilt = useMemo(() => ((seedVal % 40) - 20) * (Math.PI / 180), [seedVal]);
 
     useFrame(({ clock }, delta) => {
-      const t = clock.getElapsedTime();
-      const dt = Math.min(delta, 0.05);
+      const t = motionTime(clock);
+      const dt = motionDelta(Math.min(delta, 0.05));
       planetMaterial.uniforms.time.value = t;
       planetMaterial.uniforms.hoverBoost.value = THREE.MathUtils.lerp(
         planetMaterial.uniforms.hoverBoost.value,

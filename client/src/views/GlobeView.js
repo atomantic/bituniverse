@@ -1,4 +1,4 @@
-import React, { useRef, useMemo, useCallback, useEffect } from "react";
+import React, { useRef, useMemo, useCallback, useEffect, useLayoutEffect } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { OrbitControls } from "../components/3d/ScenePrimitives";
@@ -12,8 +12,11 @@ import {
   getPlanetBiomeTheme,
   createSeededRandom,
   getSoftParticleTexture,
+  motionDelta,
+  motionTime,
 } from "../utils/sceneKit";
 import { isDragEvent, useHoverPick } from "../utils/sceneInteraction";
+import { planetSeed } from "../utils/solarSystemData";
 import {
   liquidSurfaceVertexShader,
   liquidSurfaceFragmentShader,
@@ -147,7 +150,7 @@ function AnimatedLiquid({ theme }) {
   useEffect(() => () => mat.dispose(), [mat]);
 
   useFrame(({ clock }) => {
-    mat.uniforms.time.value = clock.getElapsedTime();
+    mat.uniforms.time.value = motionTime(clock);
   });
 
   return (
@@ -213,7 +216,7 @@ function BiomeLandmarks({ seedVal, theme }) {
     return { geometry: geo, material: mat, instances: list };
   }, [seedVal, theme]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!meshRef.current) return;
     const dummy = new THREE.Object3D();
     instances.forEach((p, i) => {
@@ -262,7 +265,7 @@ function AtmosphericWisps({ seedVal, theme }) {
     if (!ptsRef.current) return;
     const pos = ptsRef.current.geometry.attributes.position;
     for (let i = 0; i < count; i++) {
-      let x = pos.getX(i) + delta * 0.65;
+      let x = pos.getX(i) + motionDelta(delta) * 0.65;
       if (x > SLAB_W * 0.55) x = -SLAB_W * 0.55;
       pos.setX(i, x);
     }
@@ -391,7 +394,7 @@ function SectorSurveyGrid({
 
   useFrame(({ clock }) => {
     if (beaconRef.current) {
-      beaconRef.current.position.y = 1.15 + Math.sin(clock.getElapsedTime() * 4) * 0.14;
+      beaconRef.current.position.y = 1.15 + Math.sin(motionTime(clock) * 4) * 0.14;
     }
   });
 
@@ -471,10 +474,10 @@ export default function GlobeView({ interactive = true, onSectorHover }) {
   const navigate = useNavigate();
   const controlsRef = useRef();
 
-  const planetSeed = `${galaxyId}${starId}${planetId}`;
-  const planetType = useMemo(() => getRandomPlanetType(planetSeed), [planetSeed]);
+  const seed = planetSeed(galaxyId, starId, planetId);
+  const planetType = useMemo(() => getRandomPlanetType(seed), [seed]);
   const theme = useMemo(() => getPlanetBiomeTheme(planetType.id), [planetType.id]);
-  const seedVal = useMemo(() => hashString(`${planetSeed}:r${regionId}`), [planetSeed, regionId]);
+  const seedVal = useMemo(() => hashString(`${seed}:r${regionId}`), [seed, regionId]);
 
   const handleSectorHover = useCallback(
     (idx) => {
@@ -512,7 +515,7 @@ export default function GlobeView({ interactive = true, onSectorHover }) {
         startOffset={[0, 14, 18]}
         target={[0, 0.4, 0]}
         controlsRef={controlsRef}
-        resetKey={`${planetSeed}-${regionId}`}
+        resetKey={`${seed}-${regionId}`}
       />
 
       <color attach="background" args={[theme.sky]} />

@@ -55,6 +55,11 @@ function isWithinDir(baseDir, targetPath) {
   return targetPath === baseDir || targetPath.startsWith(baseDir + path.sep);
 }
 
+function logRequestError(req, err) {
+  const requestTarget = (req.url || "/").split(/[?#]/, 1)[0];
+  console.error(`Request failed: ${req.method} ${requestTarget}: ${err?.stack || err}`);
+}
+
 async function resolveStaticFile(buildDir, requestPath) {
   try {
     const stats = await fs.promises.stat(requestPath);
@@ -140,6 +145,11 @@ function serveFile(req, res, filePath, stats) {
   }
 
   const stream = fs.createReadStream(filePath);
+  // pipeline also destroys the file stream when the client disconnects; by then
+  // the response is already destroyed, so only genuine read failures are logged.
+  stream.on("error", (err) => {
+    if (!res.destroyed) logRequestError(req, err);
+  });
   // pipeline destroys every stage on a read error or an early disconnect.
   pipeline(gzip ? [stream, createGzip(), res] : [stream, res], (err) => {
     if (err) res.destroy();
@@ -230,7 +240,8 @@ export function createAppServer({ buildDir = DEFAULT_BUILD_DIR, allowedOrigins }
       }
 
       serveFile(req, res, target.filePath, target.stats);
-    } catch {
+    } catch (err) {
+      logRequestError(req, err);
       if (!res.headersSent) {
         res.writeHead(500);
         res.end("Internal Server Error");
@@ -247,8 +258,14 @@ const isDirectRun =
 
 if (isDirectRun) {
   const PORT = process.env.PORT || 3233;
+  if (!fs.existsSync(path.join(DEFAULT_BUILD_DIR, "index.html"))) {
+    console.error("Client build not found. Run: npm run build --prefix client");
+  }
   const server = createAppServer();
-  server.listen(PORT, () => {
+  server.listen(PORT, process.env.HOST, () => {
     console.log(`🚀 bituniverse server listening on port ${PORT}`);
   });
+  for (const signal of ["SIGINT", "SIGTERM"]) {
+    process.on(signal, () => process.exit(0));
+  }
 }

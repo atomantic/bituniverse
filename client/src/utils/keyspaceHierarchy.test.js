@@ -236,6 +236,14 @@ describe("keyspaceHierarchy", () => {
     });
   });
 
+  it("counts the objects each scene draws as the visible sample", () => {
+    expect(HIERARCHY_BY_VIEW.ground.visible).toBe(200);
+    expect(HIERARCHY_BY_VIEW.grain.visible).toBe(2000);
+    expect(HIERARCHY_BY_VIEW.molecule.visible).toBe(729);
+    expect(HIERARCHY_BY_VIEW.atom.visible).toBe(500);
+    expect(HIERARCHY_BY_VIEW.quark.visible).toBe(500);
+  });
+
   describe("describeKeyDistance and compareHexKeys", () => {
     it("handles zero, single-key, negative, and full-universe distances", () => {
       expect(describeKeyDistance(0n).jumpText).toBe("0 Bitcoin keys");

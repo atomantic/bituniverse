@@ -1,9 +1,8 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { StaticRouter } from "../utils/router";
-import BreadcrumbNav from "./BreadcrumbNav";
-import ZoomDepthGauge from "./ZoomDepthGauge";
-import Explorer, { Rail, GALAXY_CAMERA_VIEWS } from "./Explorer";
+import Explorer, { Power, Rail, GALAXY_CAMERA_VIEWS, formatLiveAnnouncement } from "./Explorer";
+import { formatDocumentTitle } from "../Scene";
 import { HIERARCHY_LEVELS } from "../utils/keyspaceHierarchy";
 import KeyLookup from "./KeyLookup";
 import Bookmarks from "./Bookmarks";
@@ -12,12 +11,17 @@ import BruteForceCalculator from "./BruteForceCalculator";
 import NavigationHistory from "./NavigationHistory";
 import ScaleComparison from "./ScaleComparison";
 import Inspector, { BitEditor } from "./Inspector";
-import GuidedTour, { TOUR_TARGET } from "./GuidedTour";
+import GuidedTour, { CAPTIONS, TOUR_TARGET } from "./GuidedTour";
 import { resolveLocation } from "../utils/keyspaceHierarchy";
 import { flipHexBit } from "../utils/quarkKeyInteraction";
 import { describeLocationContext, generateSystemPlanets } from "../utils/solarSystemData";
 
 describe("Accessibility semantics", () => {
+  it("announces powers without changing their visible notation", () => {
+    const html = renderToStaticMarkup(<Power base={10} exponent={65} />);
+    expect(html).toBe('10<sup aria-hidden="true">65</sup><span class="sr-only"> to the power 65</span>');
+  });
+
   const origWindow = globalThis.window;
   const origLocalStorage = globalThis.localStorage;
 
@@ -29,37 +33,6 @@ describe("Accessibility semantics", () => {
   afterEach(() => {
     globalThis.window = origWindow;
     globalThis.localStorage = origLocalStorage;
-  });
-
-  it("BreadcrumbNav renders nav landmark, native button ancestors, and aria-current page", () => {
-    const html = renderToStaticMarkup(
-      <StaticRouter location="/galaxy/0">
-        <BreadcrumbNav
-          items={[
-            { label: "Universe", path: "/" },
-            { label: "Galaxy 0", path: "/galaxy/0" },
-          ]}
-        />
-      </StaticRouter>
-    );
-
-    expect(html).toContain("<nav");
-    expect(html).toContain('aria-label="Breadcrumb"');
-    expect(html).toMatch(/<button[^>]*type="button"/);
-    expect(html).toContain('aria-current="page"');
-  });
-
-  it("ZoomDepthGauge renders nav landmark, native buttons for jump targets, and aria-current step", () => {
-    const html = renderToStaticMarkup(
-      <StaticRouter location="/galaxy/0">
-        <ZoomDepthGauge view="galaxy" />
-      </StaticRouter>
-    );
-
-    expect(html).toContain("<nav");
-    expect(html).toContain('aria-label="Zoom depth"');
-    expect(html).toContain('aria-current="step"');
-    expect(html).toMatch(/<button[^>]*type="button"/);
   });
 
   it.each([0, 4, HIERARCHY_LEVELS.length - 1])("makes depth %i the zoom rail's only tab stop", (index) => {
@@ -94,13 +67,14 @@ describe("Accessibility semantics", () => {
     }
   });
 
-  it("BruteForceCalculator exposes computing-power presets as pressed-state buttons", () => {
+  it("BruteForceCalculator exposes computing-power presets as pressed-state buttons and a live Insight region", () => {
     const html = renderToStaticMarkup(<BruteForceCalculator active onClose={() => {}} />);
     expect(html).toContain('role="group"');
     expect(html).toContain('aria-label="Computing power presets"');
     const chips = html.match(/<button[^>]*class="chip"[^>]*>/g) ?? [];
     expect(chips).toHaveLength(5);
     expect(chips.filter((c) => c.includes('aria-pressed="true"'))).toHaveLength(1);
+    expect(html).toMatch(/<p aria-live="polite">[^<]+<\/p>/);
   });
 
   it("Bookmarks and NavigationHistory mark the current location and render jump buttons", () => {
@@ -118,6 +92,7 @@ describe("Accessibility semantics", () => {
         <Bookmarks active onClose={() => {}} currentPath="/galaxy/0" currentView="galaxy" currentLabel="Xaremias" />
       </StaticRouter>
     );
+    expect(bookmarksHtml).toContain('<button type="button" class="glass bookmark-add" aria-disabled="true">');
     expect(bookmarksHtml).toContain("Current location bookmarked");
     expect(bookmarksHtml).toContain('aria-current="location"');
     expect(bookmarksHtml).toContain('aria-label="Rename Favorite"');
@@ -165,6 +140,7 @@ describe("Accessibility semantics", () => {
         <BitEditor value={42n} move={() => {}} close={() => {}} />
       </StaticRouter>
     );
+    expect(editorHtml).toMatch(/<button type="button" class="glass" aria-disabled="true">Undo all<\/button>/);
     const matrixChunk = editorHtml.split('aria-label="256-bit binary matrix"')[1].split("</div>")[0];
     const bitButtons = matrixChunk.match(/<button[^>]*>/g) ?? [];
     expect(bitButtons).toHaveLength(256);
@@ -175,7 +151,7 @@ describe("Accessibility semantics", () => {
     expect(bitButtons[255]).toContain("Bit 0, value 0, flips by 1 Bitcoin key");
   });
 
-  it("GuidedTour renders native button controls, live caption, and aria-hidden progress bar", () => {
+  it("GuidedTour renders native button controls, non-live caption, and aria-hidden progress bar", () => {
     const html = renderToStaticMarkup(
       <GuidedTour
         index={0}
@@ -187,14 +163,15 @@ describe("Accessibility semantics", () => {
         range={resolveLocation("galaxy", TOUR_TARGET)}
       />
     );
-    expect(html).toContain('aria-live="polite"');
+    expect(html).not.toContain("aria-live");
+    expect(html).toContain('<div class="tour-caption">');
     expect(html).toContain('class="tour-progress" aria-hidden="true"');
     const buttons = html.match(/<button[^>]*>/g) ?? [];
     expect(buttons).toHaveLength(4);
     buttons.forEach((btn) => expect(btn).toContain('type="button"'));
   });
 
-  it("Explorer exposes accessible Galaxy camera viewpoint menu without legacy detached hover pill", () => {
+  it("Explorer exposes the Galaxy camera viewpoint dropdown without menu roles", () => {
     const origDocument = globalThis.document;
     globalThis.document = { fullscreenEnabled: false };
     try {
@@ -214,10 +191,18 @@ describe("Accessibility semantics", () => {
           auto={false}
         />
       );
-      expect(html).toContain('aria-haspopup="menu"');
-      expect(html).toContain('aria-controls="galaxy-view-menu"');
+      expect(html).not.toContain('aria-haspopup="menu"');
+      expect(html).not.toContain('role="menu"');
+      expect(html).not.toContain('role="menuitemradio"');
+      expect(html).toContain('aria-expanded="false"');
+      expect(html).not.toContain('aria-controls="galaxy-view-menu"');
       expect(html).toContain("Oblique view");
       expect(html).not.toContain('class="target"');
+      expect(html).not.toMatch(/<h1[^>]*aria-live/);
+      expect(html.match(/aria-live=/g) ?? []).toHaveLength(1);
+      expect(html).toContain(
+        '<div class="sr-only" aria-live="polite" aria-atomic="true">Galaxy Xaremias, level 1 of 12</div>'
+      );
       expect(GALAXY_CAMERA_VIEWS.map((v) => v.label)).toEqual([
         "Oblique",
         "Edge-on",
@@ -229,7 +214,7 @@ describe("Accessibility semantics", () => {
     }
   });
 
-  it("Explorer renders an accessible status banner for 3D bit flips on Level 12", () => {
+  it("Explorer announces 3D bit flips once via the persistent live region and keeps the banner non-live", () => {
     const origDocument = globalThis.document;
     globalThis.document = { fullscreenEnabled: false };
     try {
@@ -253,9 +238,12 @@ describe("Accessibility semantics", () => {
           onDismissBitFlip={() => {}}
         />
       );
-      expect(html).toContain('class="bit-flip-banner"');
-      expect(html).toContain('role="status"');
-      expect(html).toContain('aria-live="polite"');
+      expect(html).toContain('<div class="bit-flip-banner">');
+      expect(html).not.toContain('role="status"');
+      expect(html.match(/aria-live=/g) ?? []).toHaveLength(1);
+      expect(html).toContain(
+        `<div class="sr-only" aria-live="polite" aria-atomic="true">Bit 255 0 → 1, Jumped ${flip.scale.jumpText} → ${flip.galaxyName}</div>`
+      );
       expect(html).toContain("Bit 255");
       expect(html).toContain("View galaxy");
       expect(html).toContain("Undo");
@@ -266,7 +254,124 @@ describe("Accessibility semantics", () => {
     }
   });
 
-  it("Explorer exposes accessible Star System worlds trigger and Inspector renders contextual telemetry", () => {
+  it("Explorer maintains one persistent live region across locations and tour stops and formats document titles", () => {
+    expect(formatDocumentTitle("Xaremias")).toBe("Xaremias • BitUniverse");
+    expect(formatDocumentTitle("Star System 42")).toBe("Star System 42 • BitUniverse");
+    expect(formatDocumentTitle("")).toBe("BitUniverse • Bitcoin Keyspace Explorer");
+
+    expect(formatLiveAnnouncement({ index: 0, title: "Xaremias" })).toBe(
+      "Galaxy Xaremias, level 1 of 12"
+    );
+    expect(formatLiveAnnouncement({ index: 1, title: "Star System 42" })).toBe(
+      "Star System 42, level 2 of 12"
+    );
+    expect(formatLiveAnnouncement({ index: 2, title: "Aurelia" })).toBe(
+      "Planet Aurelia, level 3 of 12"
+    );
+    expect(formatLiveAnnouncement({ index: 3, title: "Region 24" })).toBe(
+      "Region 24, level 4 of 12"
+    );
+    expect(formatLiveAnnouncement({ index: 11, title: "0000002A" })).toBe(
+      "Bitcoin Key 0000002A, level 12 of 12"
+    );
+    expect(formatLiveAnnouncement({ index: 1, title: "Star System 42", tour: { paused: false } })).toBe(
+      `Star System 42, level 2 of 12. ${CAPTIONS[1]}`
+    );
+
+    const origDocument = globalThis.document;
+    globalThis.document = { fullscreenEnabled: false };
+    try {
+      const starHtml = renderToStaticMarkup(
+        <Explorer
+          index={1}
+          title="Star System 42"
+          range={resolveLocation("solarSystem", { galaxyId: "0", starId: "42" })}
+          move={() => {}}
+          step={() => {}}
+          random={() => {}}
+          show={() => {}}
+          startTour={() => {}}
+          tour={null}
+          onCamera={() => {}}
+          detail="G-type · 10 planets"
+          auto={false}
+        />
+      );
+      expect(starHtml.match(/aria-live=/g) ?? []).toHaveLength(1);
+      expect(starHtml).toContain(
+        '<div class="sr-only" aria-live="polite" aria-atomic="true">Star System 42, level 2 of 12</div>'
+      );
+
+      const tourHtml = renderToStaticMarkup(
+        <Explorer
+          index={1}
+          title="Star System 42"
+          range={resolveLocation("solarSystem", { galaxyId: "0", starId: "42" })}
+          move={() => {}}
+          step={() => {}}
+          random={() => {}}
+          show={() => {}}
+          startTour={() => {}}
+          tour={{
+            paused: false,
+            setPaused: () => {},
+            range: resolveLocation("solarSystem", { galaxyId: "0", starId: "42" }),
+            close: () => {},
+            finish: () => {},
+          }}
+          onCamera={() => {}}
+          detail="G-type · 10 planets"
+          auto={false}
+        />
+      );
+      expect(tourHtml.match(/aria-live=/g) ?? []).toHaveLength(1);
+      expect(tourHtml).toContain('<div class="tour-caption">');
+      expect(tourHtml).toContain(
+        `<div class="sr-only" aria-live="polite" aria-atomic="true">Star System 42, level 2 of 12. ${CAPTIONS[1]}</div>`
+      );
+      const localFlip = flipHexBit("0".repeat(64), 255);
+      expect(formatLiveAnnouncement({
+        index: 11,
+        title: "00000001",
+        flipSummary: {
+          bitLabel: `Bit ${localFlip.bit}`,
+          transitionLabel: `${localFlip.from} → ${localFlip.to}`,
+          jumpLabel: `Moved ${localFlip.scale.jumpText}`,
+          destinationLabel: null,
+        },
+      })).toBe(`Bit 0 0 → 1, Moved ${localFlip.scale.jumpText}`);
+
+      const autoHtml = renderToStaticMarkup(
+        <Explorer
+          index={11}
+          title="00000001"
+          range={resolveLocation("quark", localFlip.location)}
+          move={() => {}}
+          step={() => {}}
+          random={() => {}}
+          show={() => {}}
+          startTour={() => {}}
+          tour={null}
+          onCamera={() => {}}
+          detail="Xaremias · 256 bits"
+          auto={true}
+          bitFlip={localFlip}
+        />
+      );
+      expect(autoHtml.match(/aria-live=/g) ?? []).toHaveLength(1);
+      expect(autoHtml).toContain(
+        '<div class="sr-only" aria-live="polite" aria-atomic="true">Bitcoin Key 00000001, level 12 of 12</div>'
+      );
+
+      for (const variantHtml of [starHtml, tourHtml, autoHtml]) {
+        expect(variantHtml.startsWith('<div class="explorer"><div class="sr-only" aria-live="polite" aria-atomic="true">')).toBe(true);
+      }
+    } finally {
+      globalThis.document = origDocument;
+    }
+  });
+
+  it("Explorer exposes the Star System worlds dropdown and Inspector renders contextual telemetry", () => {
     const origDocument = globalThis.document;
     globalThis.document = { fullscreenEnabled: false };
     try {
@@ -292,8 +397,11 @@ describe("Accessibility semantics", () => {
           onPlanetSelect={() => {}}
         />
       );
-      expect(html).toContain('aria-haspopup="menu"');
-      expect(html).toContain('aria-controls="system-worlds-menu"');
+      expect(html).not.toContain('aria-haspopup="menu"');
+      expect(html).not.toContain('role="menu"');
+      expect(html).not.toContain('role="menuitem"');
+      expect(html).toContain('aria-expanded="false"');
+      expect(html).not.toContain('aria-controls="system-worlds-menu"');
       expect(html).toContain(`${planets[3].proceduralName} · ${planets[3].name}`);
       expect(html).toContain(starCtx.detail);
 

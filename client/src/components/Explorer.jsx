@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { HIERARCHY_LEVELS as levels } from "../utils/keyspaceHierarchy";
 import { BIT_ONE_ACCENT, BIT_ZERO_ACCENT, formatBitFlipSummary } from "../utils/quarkKeyInteraction";
 import { Icon, Mark } from "./Icons";
-import GuidedTour from "./GuidedTour";
+import GuidedTour, { CAPTIONS } from "./GuidedTour";
 import useSoundscape from "../utils/useSoundscape";
 
 export const shortcuts = {
@@ -106,11 +106,20 @@ export function Tools({ show }) {
   );
 }
 
+export function Power({ base, exponent }) {
+  return (
+    <>
+      {base}<sup aria-hidden="true">{exponent}</sup>
+      <span className="sr-only"> to the power {exponent}</span>
+    </>
+  );
+}
+
 function Quantity({ count }) {
   if (count === 1n)
     return (
       <>
-        1 of 2<sup>256</sup> possible values
+        1 of <Power base={2} exponent={256} /> possible values
       </>
     );
   const exp = count.toString().length - 1;
@@ -120,12 +129,29 @@ function Quantity({ count }) {
         count.toLocaleString("en-US")
       ) : (
         <>
-          ~10<sup>{exp}</sup>
+          ~<Power base={10} exponent={exp} />
         </>
       )}{" "}
       possible keys
     </>
   );
+}
+
+export function formatLiveAnnouncement({ index, title, tour = null, flipSummary = null, auto = false }) {
+  const level = levels[index];
+  if (!level) return "";
+  const safeTitle = title ?? "";
+  const hasPrefix = safeTitle === level.name || safeTitle.startsWith(`${level.name} `);
+  const locationName = !safeTitle ? level.name : hasPrefix ? safeTitle : `${level.name} ${safeTitle}`;
+  const location = `${locationName}, level ${level.depth} of ${levels.length}`;
+  if (tour) {
+    const caption = CAPTIONS[index];
+    return caption ? `${location}. ${caption}` : location;
+  }
+  if (flipSummary && !auto) {
+    return `${flipSummary.bitLabel} ${flipSummary.transitionLabel}, ${flipSummary.jumpLabel}${flipSummary.destinationLabel ? ` → ${flipSummary.destinationLabel}` : ""}`;
+  }
+  return location;
 }
 
 export default function Explorer({
@@ -157,6 +183,15 @@ export default function Explorer({
   const angleTriggerRef = useRef(null);
   const worldsTriggerRef = useRef(null);
   const worldsMenuRef = useRef(null);
+  const primaryRef = useRef(null);
+  const tourOrAutoActive = Boolean(tour || auto);
+  const wasTourOrAutoActive = useRef(tourOrAutoActive);
+  useEffect(() => {
+    if (wasTourOrAutoActive.current && !tourOrAutoActive && document.activeElement === document.body) {
+      primaryRef.current?.focus({ preventScroll: true });
+    }
+    wasTourOrAutoActive.current = tourOrAutoActive;
+  }, [tourOrAutoActive]);
   useEffect(() => {
     setAngles(false);
     setAngle("Oblique");
@@ -217,8 +252,12 @@ export default function Explorer({
   const action = next ? "Enter " + (next.id === "quark" ? next.name : next.name.toLowerCase()) : "Inspect bits";
   const flipSummary = index === 11 && bitFlip ? formatBitFlipSummary(bitFlip) : null;
   const flipAccent = bitFlip?.to === 1 ? BIT_ONE_ACCENT : BIT_ZERO_ACCENT;
+  const announcement = formatLiveAnnouncement({ index, title, tour, flipSummary, auto });
   return (
     <div className="explorer">
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {announcement}
+      </div>
       <header>
         <button className="brand" aria-label="BitUniverse home" onClick={() => move(0)}>
           <Mark />
@@ -280,6 +319,10 @@ export default function Explorer({
                 if (!e.currentTarget.contains(e.relatedTarget)) setAngles(false);
               }}
               onKeyDown={(e) => {
+                if (angles && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }
                 if (angles && e.key === "Escape") {
                   e.preventDefault();
                   e.stopPropagation();
@@ -293,29 +336,28 @@ export default function Explorer({
                 type="button"
                 className="glass"
                 onClick={() => setAngles(!angles)}
-                aria-haspopup="menu"
                 aria-expanded={angles}
-                aria-controls="galaxy-view-menu"
+                aria-controls={angles ? "galaxy-view-menu" : undefined}
               >
                 <Icon name="planet" size={17} />
                 {angle} view
                 <Icon name="down" size={14} />
               </button>
               {angles && (
-                <div id="galaxy-view-menu" role="menu" aria-label="Galaxy camera viewpoints">
+                <div id="galaxy-view-menu" role="group" aria-label="Galaxy camera viewpoints">
                   {GALAXY_CAMERA_VIEWS.map((view) => {
                     const active = angle === view.label;
                     return (
                       <button
                         key={view.command}
                         type="button"
-                        role="menuitemradio"
-                        aria-checked={active}
+                        aria-pressed={active}
                         className={active ? "active" : undefined}
                         onClick={() => {
                           setAngle(view.label);
                           setAngles(false);
                           onCamera(view.command);
+                          angleTriggerRef.current?.focus({ preventScroll: true });
                         }}
                       >
                         <span>{view.label}</span>
@@ -337,6 +379,10 @@ export default function Explorer({
                 }
               }}
               onKeyDown={(e) => {
+                if (worldsOpen && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }
                 if (worldsOpen && e.key === "Escape") {
                   e.preventDefault();
                   e.stopPropagation();
@@ -355,9 +401,8 @@ export default function Explorer({
                   setWorldsOpen(nextOpen);
                   if (!nextOpen) onPlanetFocus?.(null);
                 }}
-                aria-haspopup="menu"
                 aria-expanded={worldsOpen}
-                aria-controls="system-worlds-menu"
+                aria-controls={worldsOpen ? "system-worlds-menu" : undefined}
               >
                 <Icon name="planet" size={17} />
                 {focusedPlanet
@@ -370,7 +415,7 @@ export default function Explorer({
                   id="system-worlds-menu"
                   ref={worldsMenuRef}
                   className="worlds-menu"
-                  role="menu"
+                  role="group"
                   aria-label="Planets in this star system"
                   onMouseLeave={() => {
                     if (!worldsMenuRef.current?.contains(document.activeElement)) {
@@ -384,7 +429,6 @@ export default function Explorer({
                       <button
                         key={p.id}
                         type="button"
-                        role="menuitem"
                         className={active ? "world-item active" : "world-item"}
                         onMouseEnter={() => onPlanetFocus?.(p.id)}
                         onFocus={() => onPlanetFocus?.(p.id)}
@@ -393,6 +437,7 @@ export default function Explorer({
                           setWorldsOpen(false);
                           onPlanetFocus?.(null);
                           onPlanetSelect?.(p.id);
+                          primaryRef.current?.focus({ preventScroll: true });
                         }}
                       >
                         <span
@@ -419,7 +464,7 @@ export default function Explorer({
             </div>
           )}
           {flipSummary && (
-            <div className="bit-flip-banner" role="status" aria-live="polite">
+            <div className="bit-flip-banner">
               <div className="bit-flip-main">
                 <span
                   className="bit-flip-dot"
@@ -479,16 +524,9 @@ export default function Explorer({
               <i /> {level.name} <span>/</span> {String(level.depth).padStart(2, "0")} of 12
             </div>
             <div className="name">
-              <h1 key={title} aria-live="polite">
+              <h1 key={title}>
                 {title}
               </h1>
-              {!tour && !auto && (
-                <div className="siblings">
-                  <Button name="left" label={"Previous " + level.name} onClick={() => step(-1)} />
-                  <Button name="right" label={"Next " + level.name} onClick={() => step(1)} />
-                  {index === 0 && <Button name="shuffle" label="Random galaxy" onClick={random} />}
-                </div>
-              )}
             </div>
             <button className="details" onClick={() => show("info")} disabled={!!tour || auto}>
               {detail && (
@@ -509,15 +547,29 @@ export default function Explorer({
             <GuidedTour index={index} move={move} {...tour} />
           ) : (
             !auto && (
-              <div className="actions descent">
-                {index > 0 && (
+              <div className="actions descent" role="group" aria-label={level.name + " navigation"}>
+                <Button name="left" label={"Previous " + level.name} onClick={() => step(-1)} />
+                <Button name="right" label={"Next " + level.name} onClick={() => step(1)} />
+                {index === 0 ? (
+                  <Button name="shuffle" label="Random galaxy" onClick={random} />
+                ) : (
                   <Button
                     name="up"
                     label={"Back to " + levels[index - 1].name}
-                    onClick={() => move(index - 1)}
+                    onClick={(event) => {
+                      const { activeElement, body } = document;
+                      if (index === 1 && (activeElement === event.currentTarget || activeElement === body)) {
+                        primaryRef.current?.focus({ preventScroll: true });
+                      }
+                      move(index - 1);
+                    }}
                   />
                 )}
-                <button className="primary" onClick={() => (next ? move(index + 1) : show("info"))}>
+                <button
+                  ref={primaryRef}
+                  className="primary"
+                  onClick={() => (next ? move(index + 1) : show("info"))}
+                >
                   {action}
                   <Icon name={next ? "down" : "grid"} />
                 </button>
