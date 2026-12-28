@@ -37,9 +37,9 @@ export const VISIBLE_REGIONS = 49;       // 7x7 lat/lon zones on planet
 export const VISIBLE_SECTORS = 308;      // 22x14 hex grid on globe
 export const VISIBLE_AREAS = 200;        // 20x10 hex grid tiles
 export const VISIBLE_GROUNDS = 200;      // 20x10 hex grid tiles
-export const VISIBLE_GRAINS = 2000;      // instanced spheres
-export const VISIBLE_MOLECULES = 729;    // 9^3 crystal lattice
-export const VISIBLE_ATOMS = 500;        // molecular bond structure
+export const VISIBLE_GRAINS = 200;       // 20x10 grain-bed patches
+export const VISIBLE_MOLECULES = 2000;   // instanced mineral grains
+export const VISIBLE_ATOMS = 729;        // 9^3 crystal lattice
 export const VISIBLE_QUARKS = 500;       // Bohr model quarks
 export const VISIBLE_STRINGS = 500;      // gluon strings = SHA-256 keys
 

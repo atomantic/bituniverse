@@ -12,7 +12,7 @@ import {
 } from "../utils/sceneKit";
 import { isDragEvent, useHoverPick } from "../utils/sceneInteraction";
 
-// 9^3 = 729 crystal lattice sites (matches VISIBLE_MOLECULES in keyspaceHierarchy.js)
+// 9^3 = 729 crystal lattice sites (matches VISIBLE_ATOMS in keyspaceHierarchy.js)
 const GRID_DIM = 9;
 const NODE_COUNT = GRID_DIM * GRID_DIM * GRID_DIM;
 const SPACING = 2.25;
