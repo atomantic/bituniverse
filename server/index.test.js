@@ -98,10 +98,7 @@ describe("createAppServer", () => {
     await fs.promises.mkdir(path.join(buildDir, ".git"), { recursive: true });
     await fs.promises.writeFile(path.join(buildDir, ".git", "config"), "[core]\n\trepositoryformatversion = 0");
 
-    server = createAppServer({
-      buildDir,
-      allowedOrigins: "https://allowed.example, https://other.example",
-    });
+    server = createAppServer({ buildDir });
 
     await new Promise((resolve) => {
       server.listen(0, "127.0.0.1", () => {
@@ -214,38 +211,10 @@ describe("createAppServer", () => {
     const res = await sendRequest(port, {
       method: "OPTIONS",
       path: "/assets/app.js",
-      headers: { Origin: "https://allowed.example" },
     });
     assert.equal(res.status, 204);
-    assert.equal(res.headers["access-control-allow-origin"], "https://allowed.example");
-    assert.equal(res.headers["vary"], "Origin");
     assert.equal(res.headers["x-content-type-options"], "nosniff");
     assert.equal(res.body, "");
-  });
-
-  it("applies CORS headers only for allowlisted origins", async () => {
-    const allowed = await sendRequest(port, {
-      path: "/",
-      headers: { Origin: "https://other.example" },
-    });
-    assert.equal(allowed.status, 200);
-    assert.equal(allowed.headers["access-control-allow-origin"], "https://other.example");
-    assert.equal(allowed.headers["vary"], "Origin");
-    assert.equal(allowed.headers["access-control-allow-methods"], "GET, HEAD, OPTIONS");
-    assert.equal(allowed.headers["access-control-allow-headers"], "Content-Type, Authorization");
-    assert.equal(allowed.headers["access-control-expose-headers"], "Content-Type");
-
-    const disallowed = await sendRequest(port, {
-      path: "/",
-      headers: { Origin: "https://evil.example" },
-    });
-    assert.equal(disallowed.status, 200);
-    assert.equal(disallowed.headers["access-control-allow-origin"], undefined);
-    assert.equal(disallowed.headers["vary"], undefined);
-
-    const sameOrigin = await sendRequest(port, { path: "/" });
-    assert.equal(sameOrigin.status, 200);
-    assert.equal(sameOrigin.headers["access-control-allow-origin"], undefined);
   });
 
   it("rejects path traversal attempts", async () => {

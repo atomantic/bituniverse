@@ -241,7 +241,7 @@ function QuantumNucleus({ seedVal, interactive = true, onQuarkHover, onQuarkClic
             position={[0, 1.0, 0]}
             title={`Bitcoin Key #${hovered.idx} · ${hovered.flavor.name} (${hovered.flavor.qcd})`}
             subtitle={`Charge ${hovered.flavor.charge} · 1 key`}
-            action="Click to inspect"
+            action="Click to enter"
             accent={hovered.flavor.color}
           />
         </group>

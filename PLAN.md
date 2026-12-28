@@ -5,10 +5,6 @@ For completed work, see [DONE.md](./DONE.md).
 
 The v1.0 (Explorable Universe) and v2.0 (Educational Depth) milestones from GOALS.md are both shipped. The backlog now focuses on cleanup, polish, and the long-term vision (classrooms, conference talks, kiosks).
 
-## Next Up
-
-1. **Refresh README for v2.0 features** — README still only documents galaxy/star/planet routes. Add the deep-zoom routes and screenshots/GIFs of the educational overlays.
-
 ## Recently Completed (cleanup pass)
 
 - Dead code removed: `SurfaceView`, `SurfaceInfoPanel`, `Integrations.js`, `Configuration.js`, unused 3D components (`GalaxySystem`, `SolarSystem`, `CelestialBody`, `ConnectionLine`, `Star`), `CompositionShader`, `Footer`, legacy info panels, `createParticleTexture`.
@@ -30,4 +26,3 @@ The v1.0 (Explorable Universe) and v2.0 (Educational Depth) milestones from GOAL
 - Multi-language narration for Guided Tour — broaden classroom reach
 - Embed mode (`/embed?...`) — minimal-chrome iframe for blog posts and presentations
 - WebGPU renderer path — explore a Three.js WebGPU pipeline for higher particle counts on capable browsers
-- Sound design / ambient audio toggle — subtle drones tied to zoom depth for immersion
