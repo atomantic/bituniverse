@@ -276,12 +276,26 @@ export default function KeyLookup({ active, onClose, onTrace, onTarget }) {
 
   const jumpVerb = comparison?.scale.level.id === "galaxy" ? "Jumped" : "Moved";
   const baselineLabel = baseline ? formatComparisonLabel(baseline.text, phrase) : "";
+  const liveSummary =
+    target && bits
+      ? [
+          `${generateGalaxyName(target.galaxyId)}, Star ${target.starId}, Planet ${target.planetId}, Galaxy #${target.galaxyId.toLocaleString("en-US")}`,
+          !validSecp256k1 ? "Outside Bitcoin private key range" : null,
+          comparison
+            ? `${comparison.flippedBits}/256 bits (${comparison.flippedPercent}%), ${jumpVerb} ${comparison.scale.jumpText}${baselineLabel ? ` vs ${baselineLabel}` : ""}`
+            : null,
+        ]
+          .filter(Boolean)
+          .join(". ")
+      : hashError
+        ? "Hashing requires HTTPS or localhost. Hex lookup is still available."
+        : !phrase && text
+          ? "Use only digits and letters A–F, up to 64 digits."
+          : "";
 
   return (
     <div className="shade" onClick={onClose}>
       <form
-        role="dialog"
-        aria-modal="true"
         aria-labelledby="lookup-title"
         className="panel lookup"
         onSubmit={jump}
@@ -374,7 +388,10 @@ export default function KeyLookup({ active, onClose, onTrace, onTarget }) {
             </button>
           )}
         </div>
-        <div className={target ? "result lookup-card" : "result lookup-card empty"} aria-live="polite">
+        <div className="sr-only" aria-live="polite" aria-atomic="true">
+          {liveSummary}
+        </div>
+        <div className={target ? "result lookup-card" : "result lookup-card empty"}>
           {target && bits ? (
             <>
               <div className="lookup-dest">

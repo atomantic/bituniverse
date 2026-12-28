@@ -45,8 +45,6 @@ export default function BruteForceCalculator({ active, onClose }) {
     <div className="shade" onClick={onClose}>
       <section
         className="panel calc"
-        role="dialog"
-        aria-modal="true"
         aria-labelledby="brute-force-title"
         onClick={(e) => e.stopPropagation()}
       >

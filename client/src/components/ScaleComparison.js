@@ -86,8 +86,6 @@ export default function ScaleComparison({ active, onClose, view, onSelectLevel }
     <div className="shade" onClick={onClose}>
       <section
         className="panel compare"
-        role="dialog"
-        aria-modal="true"
         aria-labelledby="scale-comparison-title"
         onClick={(e) => e.stopPropagation()}
       >

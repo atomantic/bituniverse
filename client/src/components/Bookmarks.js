@@ -70,7 +70,7 @@ function BookmarkEntry({ bookmark, isCurrent, onNavigate, onDelete, onRename, re
     : parentPath;
 
   return (
-    <div className={isCurrent ? "list-row current" : "list-row"}>
+    <li className={isCurrent ? "list-row current" : "list-row"}>
       <span className="list-icon" aria-hidden="true">
         <Icon name={iconForView(bookmark.view)} size={16} />
       </span>
@@ -140,7 +140,7 @@ function BookmarkEntry({ bookmark, isCurrent, onNavigate, onDelete, onRename, re
         </button>
       </div>
       <span className="list-meta">{formatDate(bookmark.timestamp)}</span>
-    </div>
+    </li>
   );
 }
 
@@ -229,8 +229,6 @@ export default function Bookmarks({ active, onClose, currentPath, currentView, c
     <div className="shade" onClick={onClose}>
       <section
         className="panel list-panel"
-        role="dialog"
-        aria-modal="true"
         aria-labelledby="bookmarks-title"
         onClick={(e) => e.stopPropagation()}
       >
@@ -265,11 +263,13 @@ export default function Bookmarks({ active, onClose, currentPath, currentView, c
           </div>
         )}
 
-        <div className="list-scroll">
-          {bookmarks.length === 0 ? (
+        {bookmarks.length === 0 ? (
+          <div className="list-scroll">
             <p className="list-empty">No bookmarks yet. Save interesting locations to revisit later.</p>
-          ) : (
-            [...bookmarks].reverse().map((bookmark) => (
+          </div>
+        ) : (
+          <ul className="list-scroll">
+            {[...bookmarks].reverse().map((bookmark) => (
               <BookmarkEntry
                 key={bookmark.id}
                 bookmark={bookmark}
@@ -282,9 +282,9 @@ export default function Bookmarks({ active, onClose, currentPath, currentView, c
                 }}
                 onRename={handleRename}
               />
-            ))
-          )}
-        </div>
+            ))}
+          </ul>
+        )}
       </section>
     </div>
   );

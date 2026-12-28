@@ -34,8 +34,6 @@ export default function ShareOverlay({ active, onClose, view, destination = 0n }
     <div className="shade" onClick={onClose}>
       <section
         className="panel"
-        role="dialog"
-        aria-modal="true"
         aria-labelledby="share-title"
         onClick={(e) => e.stopPropagation()}
       >
