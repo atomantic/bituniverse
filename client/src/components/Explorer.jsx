@@ -106,11 +106,20 @@ export function Tools({ show }) {
   );
 }
 
+export function Power({ base, exponent }) {
+  return (
+    <>
+      {base}<sup aria-hidden="true">{exponent}</sup>
+      <span className="sr-only"> to the power {exponent}</span>
+    </>
+  );
+}
+
 function Quantity({ count }) {
   if (count === 1n)
     return (
       <>
-        1 of 2<sup>256</sup> possible values
+        1 of <Power base={2} exponent={256} /> possible values
       </>
     );
   const exp = count.toString().length - 1;
@@ -120,7 +129,7 @@ function Quantity({ count }) {
         count.toLocaleString("en-US")
       ) : (
         <>
-          ~10<sup>{exp}</sup>
+          ~<Power base={10} exponent={exp} />
         </>
       )}{" "}
       possible keys
