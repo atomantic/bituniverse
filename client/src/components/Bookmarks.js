@@ -239,7 +239,11 @@ export default function Bookmarks({ active, onClose, currentPath, currentView, c
           Saved coordinates <span>/</span> {saved ? `${bookmarks.length} saved` : "Storage unavailable"}
         </div>
         <h2 id="bookmarks-title">Bookmarks</h2>
-        <p className="panel-lead">Save locations to revisit across sessions. Select an entry to jump there.</p>
+        <p className="panel-lead">
+          Bookmarks are saved in this browser only. Safari can delete them after seven days of browser use
+          without interacting with this site. To keep a location, bookmark its page in your browser or copy
+          its link from Share location.
+        </p>
 
         <button
           type="button"
