@@ -4,6 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { OrbitControls } from "../components/3d/ScenePrimitives";
 import SceneCallout from "../components/3d/SceneCallout";
 import { useParams, useNavigate } from "../utils/router";
+import { buildHierarchyPath } from "../utils/keyspaceHierarchy";
 import { getRandomPlanetType, hashString } from "../config/planetTypes";
 import {
   CameraArrival,
@@ -22,15 +23,6 @@ import {
   liquidSurfaceFragmentShader,
 } from "../shaders/CosmicShaders";
 
-const ROUTE_BUILDERS = {
-  sector: (p, idx) =>
-    `/galaxy/${p.galaxyId}/star/${p.starId}/planet/${p.planetId}/region/${p.regionId}/sector/${p.sectorId}/area/${idx}`,
-  area: (p, idx) =>
-    `/galaxy/${p.galaxyId}/star/${p.starId}/planet/${p.planetId}/region/${p.regionId}/sector/${p.sectorId}/area/${p.areaId}/ground/${idx}`,
-  ground: (p, idx) =>
-    `/galaxy/${p.galaxyId}/star/${p.starId}/planet/${p.planetId}/region/${p.regionId}/sector/${p.sectorId}/area/${p.areaId}/ground/${p.groundId}/grain/${idx}`,
-};
-
 const SEED_BUILDERS = {
   sector: (p) => `${p.galaxyId}:${p.starId}:${p.planetId}:r${p.regionId}:s${p.sectorId}`,
   area: (p) => `${p.galaxyId}:${p.starId}:${p.planetId}:r${p.regionId}:s${p.sectorId}:a${p.areaId}`,
@@ -40,6 +32,8 @@ const SEED_BUILDERS = {
 // Distinct scale regimes so Sector -> Area -> Ground feel genuinely 10,000,000x closer at every step!
 const LEVEL_CONFIG = {
   sector: {
+    childViewId: "region",
+    childParam: "areaId",
     childLabel: "Area",
     keysText: "~10⁴⁰ keys",
     scaleUnit: "km",
@@ -56,6 +50,8 @@ const LEVEL_CONFIG = {
     featureNames: ["canyon floor", "terraced ridge", "basalt shelf", "mineral basin", "highland crest"],
   },
   area: {
+    childViewId: "area",
+    childParam: "groundId",
     childLabel: "Ground",
     keysText: "~10³³ keys",
     scaleUnit: "m",
@@ -72,6 +68,8 @@ const LEVEL_CONFIG = {
     featureNames: ["eroded gully", "sediment outcrop", "mineral seam", "scree slope", "weathered ledge"],
   },
   ground: {
+    childViewId: "ground",
+    childParam: "grainId",
     childLabel: "Grain",
     keysText: "~10²⁶ keys",
     scaleUnit: "mm",
@@ -736,10 +734,11 @@ export default function TerrainTileView({
 
   const handleChildClick = useCallback(
     (idx) => {
-      const buildRoute = ROUTE_BUILDERS[level];
-      if (buildRoute) navigate(buildRoute(params, idx));
+      if (LEVEL_CONFIG[level]) {
+        navigate(buildHierarchyPath(cfg.childViewId, { ...params, [cfg.childParam]: idx }));
+      }
     },
-    [navigate, params, level]
+    [navigate, params, level, cfg]
   );
 
   return (

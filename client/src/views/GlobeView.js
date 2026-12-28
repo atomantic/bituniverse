@@ -4,6 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { OrbitControls } from "../components/3d/ScenePrimitives";
 import SceneCallout from "../components/3d/SceneCallout";
 import { useParams, useNavigate } from "../utils/router";
+import { buildHierarchyPath } from "../utils/keyspaceHierarchy";
 import { getRandomPlanetType, hashString } from "../config/planetTypes";
 import {
   CameraArrival,
@@ -470,7 +471,8 @@ function SectorSurveyGrid({
 }
 
 export default function GlobeView({ interactive = true, onSectorHover }) {
-  const { galaxyId, starId, planetId, regionId } = useParams();
+  const params = useParams();
+  const { galaxyId, starId, planetId, regionId } = params;
   const navigate = useNavigate();
   const controlsRef = useRef();
 
@@ -490,9 +492,9 @@ export default function GlobeView({ interactive = true, onSectorHover }) {
 
   const handleSectorClick = useCallback(
     (idx) => {
-      navigate(`/galaxy/${galaxyId}/star/${starId}/planet/${planetId}/region/${regionId}/sector/${idx}`);
+      navigate(buildHierarchyPath("sector", { ...params, sectorId: idx }));
     },
-    [navigate, galaxyId, starId, planetId, regionId]
+    [navigate, params]
   );
 
   return (

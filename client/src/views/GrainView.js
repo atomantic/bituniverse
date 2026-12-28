@@ -4,6 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { OrbitControls } from "../components/3d/ScenePrimitives";
 import SceneCallout from "../components/3d/SceneCallout";
 import { useParams, useNavigate } from "../utils/router";
+import { buildHierarchyPath } from "../utils/keyspaceHierarchy";
 import { hashString } from "../config/planetTypes";
 import {
   CameraArrival,
@@ -251,11 +252,11 @@ function CrystalLattice({ seedVal, interactive = true, onMoleculeHover, onMolecu
 }
 
 export default function GrainView({ interactive = true, onMoleculeHover }) {
-  const { galaxyId, starId, planetId, regionId, sectorId, areaId, groundId, grainId, moleculeId } = useParams();
+  const params = useParams();
+  const { galaxyId, starId, planetId, regionId, sectorId, areaId, groundId, grainId, moleculeId } = params;
   const navigate = useNavigate();
   const controlsRef = useRef();
 
-  const base = `/galaxy/${galaxyId}/star/${starId}/planet/${planetId}/region/${regionId}/sector/${sectorId}/area/${areaId}/ground/${groundId}/grain/${grainId}/molecule/${moleculeId}`;
   const seedStr = `${galaxyId}:${starId}:${planetId}:r${regionId}:s${sectorId}:a${areaId}:g${groundId}:gr${grainId}:m${moleculeId}`;
   const seedVal = useMemo(() => hashString(seedStr), [seedStr]);
 
@@ -263,9 +264,9 @@ export default function GrainView({ interactive = true, onMoleculeHover }) {
 
   const handleMoleculeClick = useCallback(
     (idx) => {
-      navigate(`${base}/atom/${idx}`);
+      navigate(buildHierarchyPath("molecule", { ...params, atomId: idx }));
     },
-    [navigate, base]
+    [navigate, params]
   );
 
   return (

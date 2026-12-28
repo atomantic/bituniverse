@@ -4,6 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { OrbitControls } from "../components/3d/ScenePrimitives";
 import SceneCallout from "../components/3d/SceneCallout";
 import { useParams, useNavigate } from "../utils/router";
+import { buildHierarchyPath, VISIBLE_MOLECULES } from "../utils/keyspaceHierarchy";
 import { getRandomPlanetType, hashString } from "../config/planetTypes";
 import {
   CameraArrival,
@@ -16,8 +17,7 @@ import {
 import { isDragEvent, useHoverPick } from "../utils/sceneInteraction";
 import { planetSeed } from "../utils/solarSystemData";
 
-// Matches VISIBLE_MOLECULES = 2000 in keyspaceHierarchy.js
-const GRAIN_COUNT = 2000;
+const GRAIN_COUNT = VISIBLE_MOLECULES;
 const BED_SIZE = 18;
 const MINERAL_TYPES = ["Quartz Crystal", "Feldspar Shard", "Silica Grain", "Obsidian Micro-Facet", "Mica Flake"];
 
@@ -282,11 +282,9 @@ export default function GroundView({ interactive = true, onGrainHover }) {
 
   const handleGrainClick = useCallback(
     (idx) => {
-      navigate(
-        `/galaxy/${galaxyId}/star/${starId}/planet/${planetId}/region/${regionId}/sector/${sectorId}/area/${areaId}/ground/${groundId}/grain/${grainId}/molecule/${idx}`
-      );
+      navigate(buildHierarchyPath("grain", { ...params, moleculeId: idx }));
     },
-    [navigate, galaxyId, starId, planetId, regionId, sectorId, areaId, groundId, grainId]
+    [navigate, params]
   );
 
   return (

@@ -4,6 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { OrbitControls } from "../components/3d/ScenePrimitives";
 import SceneCallout from "../components/3d/SceneCallout";
 import { useParams, useNavigate } from "../utils/router";
+import { buildHierarchyPath } from "../utils/keyspaceHierarchy";
 import ProceduralPlanet from "../components/3d/ProceduralPlanet";
 import { ORBIT_CONTROLS } from "../config/renderConfig";
 import {
@@ -280,7 +281,8 @@ function OrbitingMoons({ planet, planetRadius }) {
 }
 
 export default function PlanetView({ interactive = true, onPlanetHover, onRegionHover }) {
-  const { galaxyId, starId, planetId } = useParams();
+  const params = useParams();
+  const { galaxyId, starId, planetId } = params;
   const navigate = useNavigate();
   const controlsRef = useRef();
 
@@ -312,9 +314,9 @@ export default function PlanetView({ interactive = true, onPlanetHover, onRegion
 
   const handleZoneClick = useCallback(
     (idx) => {
-      navigate(`/galaxy/${galaxyId}/star/${starId}/planet/${planetId}/region/${idx}`);
+      navigate(buildHierarchyPath("map", { ...params, regionId: idx }));
     },
-    [navigate, galaxyId, starId, planetId]
+    [navigate, params]
   );
 
   return (

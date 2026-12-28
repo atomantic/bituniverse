@@ -94,15 +94,6 @@ export function buildHierarchyPath(targetView, params = {}, options) {
   return buildPathToIndex(targetIdx, params, options);
 }
 
-/**
- * Build a navigation URL path up to a target URL segment (e.g. "star", "region", "string").
- * Looks up strictly by `urlSegment`.
- */
-export function buildHierarchyPathBySegment(targetSegment, params = {}, options) {
-  const targetIdx = HIERARCHY_LEVELS.findIndex((l) => l.urlSegment === targetSegment);
-  return buildPathToIndex(targetIdx, params, options);
-}
-
 // Random galaxy id across the full keyspace via BigInt — Math.random() above
 // 2^53 produces floats whose toString() is exponential ("4.2e+64"), which
 // parseInt would later mangle back to a tiny id.
@@ -126,32 +117,6 @@ export function toBigIntSafe(value) {
   if (value == null) return 0n;
   const s = String(value).trim();
   return /^\d+$/.test(s) ? BigInt(s) : 0n;
-}
-
-export function computeKeyStart(galaxyId, starId, planetId, regionId, sectorId, areaId, groundId, grainId, moleculeId, atomId, quarkId) {
-  let start = toBigIntSafe(galaxyId) * KEYS_PER_GALAXY;
-  start += toBigIntSafe(starId) * KEYS_PER_STAR;
-  start += toBigIntSafe(planetId) * KEYS_PER_PLANET;
-  if (regionId != null) start += toBigIntSafe(regionId) * KEYS_PER_REGION;
-  if (sectorId != null) start += toBigIntSafe(sectorId) * KEYS_PER_SECTOR;
-  if (areaId != null) start += toBigIntSafe(areaId) * KEYS_PER_AREA;
-  if (groundId != null) start += toBigIntSafe(groundId) * KEYS_PER_GROUND;
-  if (grainId != null) start += toBigIntSafe(grainId) * KEYS_PER_GRAIN;
-  if (moleculeId != null) start += toBigIntSafe(moleculeId) * KEYS_PER_MOLECULE;
-  if (atomId != null) start += toBigIntSafe(atomId) * KEYS_PER_ATOM;
-  if (quarkId != null) start += toBigIntSafe(quarkId) * KEYS_PER_QUARK;
-  return start;
-}
-
-export function computeHexKey(galaxyId, starId, planetId, regionId, sectorId, areaId, groundId, grainId, moleculeId, atomId, quarkId, offset = 0) {
-  const start = computeKeyStart(galaxyId, starId, planetId, regionId, sectorId, areaId, groundId, grainId, moleculeId, atomId, quarkId);
-  const key = start + toBigIntSafe(offset);
-  return key.toString(16).padStart(64, "0").toUpperCase();
-}
-
-export function formatKeysCount(keysPerUnit) {
-  const str = keysPerUnit.toString();
-  return `~10^${str.length - 1}`;
 }
 
 // Reverse-map a 256-bit hex key to its full hierarchy location
