@@ -1951,13 +1951,27 @@ header .actions {
   .explorer footer {
     padding-bottom: 6px;
   }
-  .angles,
-  .camera,
-  .identity .details {
+  .angles {
+    top: 62px;
+    /* Keep the open menu above the title and footer, which paint later. */
+    z-index: 1;
+  }
+  .angles.worlds .worlds-menu {
+    max-height: calc(100dvh - 116px);
+  }
+  .camera {
+    top: 62px;
+    transform: none;
+    flex-direction: row;
+  }
+  .camera .circle {
+    height: 30px;
+  }
+  .camera .circle:nth-child(3)::before {
     display: none;
   }
   .bit-flip-banner {
-    top: 52px;
+    top: 104px; /* below the camera row */
     padding: 5px 8px 5px 10px;
     font-size: 11.5px;
     max-width: calc(100vw - 2 * var(--pad));
@@ -2010,6 +2024,46 @@ header .actions {
   .stage .track button {
     gap: 2px;
     font-size: 11px;
+  }
+}
+@media (max-height: 580px) and (max-width: 480px) {
+  .readout {
+    display: block;
+  }
+}
+/* 320x256 (400% zoom): tighten the chrome so the title clears the top controls. */
+@media (max-height: 300px) {
+  .explorer header {
+    padding-block: 4px;
+  }
+  .angles,
+  .camera {
+    top: 48px;
+  }
+  /* During a tour or auto-explore the details button is inert; the tour needs its room. */
+  .identity .kicker,
+  .stage .identity .details:disabled {
+    display: none;
+  }
+  .identity .name {
+    margin: 0 0 2px;
+  }
+  .descent {
+    margin-bottom: 2px;
+  }
+  .tour {
+    gap: 4px;
+    margin-top: 2px;
+  }
+  .track {
+    padding: 0;
+  }
+  .track span {
+    width: 32px;
+    height: 32px;
+  }
+  .track button:not(:last-child)::after {
+    top: 16px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -2077,9 +2131,6 @@ header .actions {
   }
 }
 @media (max-height: 580px) {
-  .stage .identity .details {
-    display: none;
-  }
   .stage .auto-stop {
     top: 58px;
   }
