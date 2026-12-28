@@ -111,7 +111,7 @@ describe("App", () => {
       "galaxy", "solarSystem", "planet", "map", "sector", "region",
       "area", "ground", "grain", "molecule", "atom", "quark",
     ];
-    const leafPath = keyToLocation("2a").path;
+    const leafPath = "/galaxy/0/star/0/planet/0/region/0/sector/0/area/0/ground/0/grain/0/molecule/0/atom/0/quark/0/string/42";
     const stored = JSON.stringify(legacyViews.map((view, i) => ({
       id: i,
       view,
