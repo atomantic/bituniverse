@@ -70,12 +70,7 @@ There are one trillion full galaxy intervals and one small remainder. Whole-numb
 ### Docker
 
 ```bash
-mkdir -p ~/.bituniverse
-
-docker run --rm --name bituniverse \
-  -p 3233:3233 \
-  -v ~/.bituniverse:/app/server/data \
-  ghcr.io/atomantic/bituniverse:latest
+docker compose up --build
 
 open http://localhost:3233
 ```
