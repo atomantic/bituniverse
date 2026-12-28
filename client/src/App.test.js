@@ -147,6 +147,26 @@ describe("App", () => {
     expect(at()).toBe(last);
   });
 
+  it("stops auto-explore when choosing a level from the rail or clicking the logo", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    await open("/galaxy/0");
+    await press("a");
+    await click("Planet");
+    const planetPath = at();
+    expect(planetPath.split("/").length).toBe(7);
+    await wait(20000);
+    expect(at()).toBe(planetPath);
+
+    await press("a");
+    await wait(4000);
+    expect(at().split("/").length).toBe(5);
+    await click("BitUniverse home");
+    const galaxyPath = at();
+    expect(galaxyPath.split("/").length).toBe(3);
+    await wait(20000);
+    expect(at()).toBe(galaxyPath);
+  });
+
   it("jumps to a typed hex key and flips the chosen bit", async () => {
     await open("/galaxy/0");
     await press("f");

@@ -401,10 +401,11 @@ export default function Scene({ view = "galaxy" }) {
   const move = useCallback(
     (i) => {
       if (!levels[i]) return;
+      if (auto) show(null);
       const target = tour?.target || { ...trail.current, ...params };
       navigate(resolveLocation(levels[i].id, target).path, { replace: !!tour });
     },
-    [navigate, params, tour],
+    [auto, navigate, params, tour],
   );
   const step = (delta) => navigate(stepLocation(view, params, delta), { replace: true });
   const random = () => navigate("/galaxy/" + randomGalaxyId());
