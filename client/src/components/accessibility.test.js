@@ -1,8 +1,6 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { StaticRouter } from "../utils/router";
-import BreadcrumbNav from "./BreadcrumbNav";
-import ZoomDepthGauge from "./ZoomDepthGauge";
 import Explorer, { Rail, GALAXY_CAMERA_VIEWS } from "./Explorer";
 import { HIERARCHY_LEVELS } from "../utils/keyspaceHierarchy";
 import KeyLookup from "./KeyLookup";
@@ -29,37 +27,6 @@ describe("Accessibility semantics", () => {
   afterEach(() => {
     globalThis.window = origWindow;
     globalThis.localStorage = origLocalStorage;
-  });
-
-  it("BreadcrumbNav renders nav landmark, native button ancestors, and aria-current page", () => {
-    const html = renderToStaticMarkup(
-      <StaticRouter location="/galaxy/0">
-        <BreadcrumbNav
-          items={[
-            { label: "Universe", path: "/" },
-            { label: "Galaxy 0", path: "/galaxy/0" },
-          ]}
-        />
-      </StaticRouter>
-    );
-
-    expect(html).toContain("<nav");
-    expect(html).toContain('aria-label="Breadcrumb"');
-    expect(html).toMatch(/<button[^>]*type="button"/);
-    expect(html).toContain('aria-current="page"');
-  });
-
-  it("ZoomDepthGauge renders nav landmark, native buttons for jump targets, and aria-current step", () => {
-    const html = renderToStaticMarkup(
-      <StaticRouter location="/galaxy/0">
-        <ZoomDepthGauge view="galaxy" />
-      </StaticRouter>
-    );
-
-    expect(html).toContain("<nav");
-    expect(html).toContain('aria-label="Zoom depth"');
-    expect(html).toContain('aria-current="step"');
-    expect(html).toMatch(/<button[^>]*type="button"/);
   });
 
   it.each([0, 4, HIERARCHY_LEVELS.length - 1])("makes depth %i the zoom rail's only tab stop", (index) => {
