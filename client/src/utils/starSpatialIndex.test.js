@@ -49,6 +49,15 @@ describe("starSpatialIndex", () => {
     expect(pickStarInSpatialIndex(single, 5, 5, 15, 0, 0, 0, 1)).toBe(-1);
     expect(pickStarInSpatialIndex(single, 5, 5, 15, 0, 0, -1, 0)).toBe(-1);
     expect(pickStarInSpatialIndex(single, 5, 5, 15, 0, 0, -1, 0.5)).toBe(0);
+    expect(pickStarInSpatialIndex(single, NaN, 5, 15, 0, 0, -1, 0.5)).toBe(-1);
+    expect(pickStarInSpatialIndex(single, 5, 5, 15, 0, 0, -1, Infinity)).toBe(-1);
+    expect(pickStarInSpatialIndex(single, 5, 5, 15, 0, 0, -1, 0.5, { near: -1 })).toBe(-1);
+    expect(pickStarInSpatialIndex(single, 5, 5, 15, 0, 0, -1, 0.5, { near: 2, far: 1 })).toBe(-1);
+  });
+
+  it("keeps lowest-index tie breaking across cell traversal order and accepts infinite far", () => {
+    const index = buildStarSpatialIndex(new Float32Array([1, 0, 10, -1, 0, 10]));
+    expect(pickStarInSpatialIndex(index, 0, 0, 0, 0, 0, 2, 2)).toBe(0);
   });
 
   it("matches brute-force picking across oblique, edge-on, top-down, core, and miss rays", () => {
