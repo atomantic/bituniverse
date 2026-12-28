@@ -5,7 +5,7 @@ import React, {
   useMemo,
   useRef,
 } from "react";
-import { createSeededRandom } from "../../utils/sceneKit";
+import { createSeededRandom, prefersReducedMotion } from "../../utils/sceneKit";
 import { createRoot } from "react-dom/client";
 import * as THREE from "three";
 import { OrbitControls as ThreeOrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -150,7 +150,7 @@ export const Stars = forwardRef(function Stars(
   useEffect(() => () => material.dispose(), [material]);
 
   useFrame((state) => {
-    material.uniforms.time.value = state.clock.elapsedTime * speed;
+    material.uniforms.time.value = prefersReducedMotion() ? 0 : state.clock.elapsedTime * speed;
   });
 
   return <points ref={ref} geometry={geometry} material={material} />;

@@ -23,6 +23,27 @@ export function createSeededRandom(seed) {
 }
 
 /**
+ * True when the user asked the OS or browser to reduce motion. Read per call so
+ * a change applies without a reload.
+ */
+export function prefersReducedMotion() {
+  return (
+    typeof window !== "undefined" &&
+    Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)
+  );
+}
+
+/** Animation clock for scene loops: frozen at 0 under reduced motion. */
+export function motionTime(clock) {
+  return prefersReducedMotion() ? 0 : clock.getElapsedTime();
+}
+
+/** Animation step for scene loops: 0 under reduced motion. */
+export function motionDelta(delta) {
+  return prefersReducedMotion() ? 0 : delta;
+}
+
+/**
  * Smooth 2D value noise & fBm (true interpolated gradient/value noise,
  * NOT discontinuous white-noise sin-fract!) for organic terrain, ridges,
  * craters, rivers, and clouds.
@@ -312,7 +333,7 @@ export function CameraArrival({
     isManualResetRef.current = false;
     camera.up.set(0, 1, 0);
     const end = new THREE.Vector3(position[0], position[1], position[2]);
-    const start = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? end : fromCurrent
+    const start = prefersReducedMotion() ? end : fromCurrent
       ? camera.position.clone()
       : new THREE.Vector3(
           position[0] + startOffset[0],

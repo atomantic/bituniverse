@@ -12,6 +12,7 @@ import {
   getPlanetBiomeTheme,
   createSeededRandom,
   getSoftParticleTexture,
+  motionTime,
 } from "../utils/sceneKit";
 import { isDragEvent, useHoverPick } from "../utils/sceneInteraction";
 import { buildWoodlandGroundCover } from "../utils/woodlandGroundCover";
@@ -502,7 +503,7 @@ function ValleyStream({ cfg, theme }) {
   useEffect(() => () => mat.dispose(), [mat]);
 
   useFrame(({ clock }) => {
-    mat.uniforms.time.value = clock.getElapsedTime();
+    mat.uniforms.time.value = motionTime(clock);
   });
 
   if (!cfg.hasStream) return null;
@@ -534,7 +535,7 @@ function FloatingMotes({ seedVal, cfg, theme }) {
 
   useFrame(({ clock }) => {
     if (!ref.current) return;
-    ref.current.position.y = Math.sin(clock.getElapsedTime() * 0.7) * 0.25;
+    ref.current.position.y = Math.sin(motionTime(clock) * 0.7) * 0.25;
   });
 
   const spriteTex = useMemo(() => getSoftParticleTexture(), []);

@@ -11,7 +11,11 @@ import {
   hashString,
 } from "../config/planetTypes";
 import { ORBIT_CONTROLS } from "../config/renderConfig";
-import { CameraArrival, createSeededRandom } from "../utils/sceneKit";
+import {
+  CameraArrival,
+  createSeededRandom,
+  motionTime,
+} from "../utils/sceneKit";
 import { isDragEvent, useHoverPick } from "../utils/sceneInteraction";
 
 const LAT_DIVISIONS = 7;
@@ -145,7 +149,7 @@ function RegionScannerGrid({
 
   useFrame(({ clock }) => {
     if (scanRingRef.current) {
-      scanRingRef.current.rotation.z = clock.getElapsedTime() * 0.14;
+      scanRingRef.current.rotation.z = motionTime(clock) * 0.14;
     }
   });
 
@@ -250,7 +254,7 @@ function OrbitingMoons({ planetRadius, seed }) {
   }, [planetRadius, seed]);
 
   useFrame(({ clock }) => {
-    const t = clock.getElapsedTime();
+    const t = motionTime(clock);
     moons.forEach((m, idx) => {
       const mesh = moonRefs.current[idx];
       if (!mesh) return;

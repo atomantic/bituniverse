@@ -11,6 +11,7 @@ import {
   getPlanetBiomeTheme,
   createSeededRandom,
   getSoftParticleTexture,
+  motionTime,
 } from "../utils/sceneKit";
 import { isDragEvent, useHoverPick } from "../utils/sceneInteraction";
 
@@ -178,7 +179,7 @@ function MacroGrainField({ seedVal, theme, interactive = true, onGrainHover, onG
 
   useFrame(({ clock }) => {
     if (ringRef.current) {
-      ringRef.current.rotation.z = clock.getElapsedTime() * 1.4;
+      ringRef.current.rotation.z = motionTime(clock) * 1.4;
     }
   });
 
@@ -244,7 +245,7 @@ function MacroDust({ seedVal, accent }) {
   useEffect(() => () => geo.dispose(), [geo]);
 
   useFrame(({ clock }) => {
-    if (ref.current) ref.current.rotation.y = clock.getElapsedTime() * 0.025;
+    if (ref.current) ref.current.rotation.y = motionTime(clock) * 0.025;
   });
 
   const spriteTex = useMemo(() => getSoftParticleTexture(), []);
