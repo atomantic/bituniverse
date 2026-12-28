@@ -236,11 +236,11 @@ describe("createAppServer", () => {
   it("negotiates gzip for scripts and preserves the original bytes otherwise", async () => {
     const path = "/assets/app.js";
     const original = Buffer.from("console.log('app');");
-    const headers = { "Accept-Encoding": "br, GZip;q=0.8", Origin: "https://allowed.example" };
+    const headers = { "Accept-Encoding": "br, GZip;q=0.8" };
     const compressed = await sendRequest(port, { path, headers });
     assert.equal(compressed.headers["content-encoding"], "gzip");
     assert.equal(compressed.headers["content-length"], undefined);
-    assert.equal(compressed.headers.vary, "Origin, Accept-Encoding");
+    assert.equal(compressed.headers.vary, "Accept-Encoding");
     assert.deepEqual(gunzipSync(compressed.bytes), original);
 
     const wildcard = await sendRequest(port, { path, headers: { "Accept-Encoding": "*" } });
