@@ -35,9 +35,9 @@ describe("CosmicShaders planetary pipeline", () => {
     expect(planetRingFragmentShader).toContain("uniform vec3 planetCenter;");
   });
 
-  it("GlobeView memoizes and disposes the surveyor rim EdgesGeometry instead of allocating BoxGeometry in JSX", () => {
-    const globePath = path.resolve(import.meta.dirname, "../views/GlobeView.js");
-    const source = fs.readFileSync(globePath, "utf8");
+  it("RegionView memoizes and disposes the surveyor rim EdgesGeometry instead of allocating BoxGeometry in JSX", () => {
+    const regionPath = path.resolve(import.meta.dirname, "../views/RegionView.js");
+    const source = fs.readFileSync(regionPath, "utf8");
     expect(source).not.toMatch(/<edgesGeometry\s+args=\{\[new THREE\.BoxGeometry/);
     expect(source).toContain("rimEdgesGeo.dispose()");
   });

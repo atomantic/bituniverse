@@ -98,7 +98,7 @@ async function findChild(start) {
 }
 
 describe("Clicking in the 3D scenes", () => {
-  it.each(HIERARCHY_LEVELS.slice(0, -1).map((level, i) => [level.name, level.id, HIERARCHY_LEVELS[i + 1].urlSegment]))(
+  it.each(HIERARCHY_LEVELS.slice(0, -1).map((level, i) => [level.name, level.id, HIERARCHY_LEVELS[i + 1].id]))(
     "%s: a click opens a child, a drag from the same spot does not",
     async (_name, id, child) => {
       const start = resolveLocation(id, TOUR_TARGET).path;

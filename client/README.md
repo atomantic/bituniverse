@@ -26,7 +26,7 @@ src/
 │   ├── Explorer.jsx       # Main HUD & navigation shell
 │   ├── Inspector.jsx      # Location details & 256-bit key inspector
 │   └── *Overlay / Tools   # GuidedTour, KeyLookup, BruteForceCalculator, ScaleComparison, Bookmarks, NavigationHistory, ShareOverlay, ControlsOverlay, AutoExplore, CanvasErrorBoundary
-├── views/                 # Route-level 3D scale views (GalaxiesView, SolarSystemView, PlanetView, GlobeView, RegionView, ContinentView, TerrainTileView, AreaView, GroundView, GrainView, MoleculeView, AtomView, QuarkView)
+├── views/                 # Route-level 3D scale views (GalaxiesView, SolarSystemView, PlanetView, RegionView, TerrainTileView, GrainView, MoleculeView, AtomView, QuarkView, KeyView)
 ├── shaders/               # Custom GLSL shaders (CosmicShaders, GalaxyShaders)
 ├── config/
 │   ├── planetTypes.js     # Planet generation parameters

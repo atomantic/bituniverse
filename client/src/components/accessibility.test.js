@@ -50,7 +50,7 @@ describe("Accessibility semantics", () => {
   it("Panel overlays omit nested dialog roles while exposing labelled headings and native buttons, and Modal maps every panel label", () => {
     const dialogs = [
       <KeyLookup active onClose={() => {}} />,
-      <Bookmarks active onClose={() => {}} currentPath="/galaxy/0" currentView="galaxy" currentLabel="Galaxy 0" />,
+      <Bookmarks active onClose={() => {}} currentPath="/galaxy/0" currentLabel="Galaxy 0" />,
       <ShareOverlay active onClose={() => {}} view="galaxy" />,
       <BruteForceCalculator active onClose={() => {}} />,
       <NavigationHistory active onClose={() => {}} history={[]} currentPath="/galaxy/0" />,
@@ -103,7 +103,7 @@ describe("Accessibility semantics", () => {
     };
     const bookmarksHtml = renderToStaticMarkup(
       <StaticRouter location="/galaxy/0">
-        <Bookmarks active onClose={() => {}} currentPath="/galaxy/0" currentView="galaxy" currentLabel="Xaremias" />
+        <Bookmarks active onClose={() => {}} currentPath="/galaxy/0" currentLabel="Xaremias" />
       </StaticRouter>
     );
     expect(bookmarksHtml).toContain('<ul class="list-scroll">');
@@ -283,7 +283,7 @@ describe("Accessibility semantics", () => {
         <Explorer
           index={11}
           title="00000000"
-          range={resolveLocation("quark", flip.location)}
+          range={resolveLocation("string", flip.location)}
           move={() => {}}
           step={() => {}}
           random={() => {}}
@@ -345,7 +345,7 @@ describe("Accessibility semantics", () => {
         <Explorer
           index={1}
           title="Star System 42"
-          range={resolveLocation("solarSystem", { galaxyId: "0", starId: "42" })}
+          range={resolveLocation("star", { galaxyId: "0", starId: "42" })}
           move={() => {}}
           step={() => {}}
           random={() => {}}
@@ -366,7 +366,7 @@ describe("Accessibility semantics", () => {
         <Explorer
           index={1}
           title="Star System 42"
-          range={resolveLocation("solarSystem", { galaxyId: "0", starId: "42" })}
+          range={resolveLocation("star", { galaxyId: "0", starId: "42" })}
           move={() => {}}
           step={() => {}}
           random={() => {}}
@@ -375,7 +375,7 @@ describe("Accessibility semantics", () => {
           tour={{
             paused: false,
             setPaused: () => {},
-            range: resolveLocation("solarSystem", { galaxyId: "0", starId: "42" }),
+            range: resolveLocation("star", { galaxyId: "0", starId: "42" }),
             close: () => {},
             finish: () => {},
           }}
@@ -405,7 +405,7 @@ describe("Accessibility semantics", () => {
         <Explorer
           index={11}
           title="00000001"
-          range={resolveLocation("quark", localFlip.location)}
+          range={resolveLocation("string", localFlip.location)}
           move={() => {}}
           step={() => {}}
           random={() => {}}
@@ -441,7 +441,7 @@ describe("Accessibility semantics", () => {
         <Explorer
           index={1}
           title="Star System 42"
-          range={resolveLocation("solarSystem", { galaxyId: "0", starId: "42" })}
+          range={resolveLocation("star", { galaxyId: "0", starId: "42" })}
           move={() => {}}
           step={() => {}}
           random={() => {}}
@@ -470,7 +470,7 @@ describe("Accessibility semantics", () => {
       const regionInspector = renderToStaticMarkup(
         <StaticRouter location="/galaxy/0/star/42/planet/3/region/24">
           <Inspector
-            range={resolveLocation("map", regionParams)}
+            range={resolveLocation("region", regionParams)}
             index={3}
             title="Region 24"
             move={() => {}}
@@ -491,7 +491,7 @@ describe("Accessibility semantics", () => {
 
   it("ScaleComparison exposes an accessible 12-level scale toolbar with roving tabindex and live analogy spotlight", () => {
     const html = renderToStaticMarkup(
-      <ScaleComparison active onClose={() => {}} view="grain" onSelectLevel={() => {}} />
+      <ScaleComparison active onClose={() => {}} view="molecule" onSelectLevel={() => {}} />
     );
     expect(html).toContain('role="toolbar"');
     expect(html).toContain('aria-label="Inspect a BitUniverse scale"');

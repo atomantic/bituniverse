@@ -122,7 +122,7 @@ export default function KeyLookup({ active, onClose, onTrace, onTarget }) {
   const [resolved, setResolved] = useState(null); // { text, hex }
   const [hashError, setHashError] = useState(false);
   const [baseline, setBaseline] = useState(null); // { text, hex }
-  const [depth, setDepth] = useState("quark");
+  const [depth, setDepth] = useState("string");
   const lastValidRef = useRef(null);
   const inputRef = useRef(null);
   const navigate = useNavigate();

@@ -29,7 +29,7 @@ describe("Navigation through the full 256-bit space", () => {
         expect(target.path.startsWith(path)).toBe(true);
         parentEnd = start + count;
       }
-      expect(resolveLocation("quark", target).start).toBe(n);
+      expect(resolveLocation("string", target).start).toBe(n);
     }
   });
 
@@ -37,8 +37,8 @@ describe("Navigation through the full 256-bit space", () => {
     for (const next of [500n, 59921n, KEYS_PER_QUARK, KEYS_PER_GALAXY, TOTAL_KEYS]) {
       const current = decode(next - 1n);
       const following = decode(next % TOTAL_KEYS);
-      expect(stepLocation("quark", current, 1)).toBe(following.path);
-      expect(stepLocation("quark", following, -1)).toBe(current.path);
+      expect(stepLocation("string", current, 1)).toBe(following.path);
+      expect(stepLocation("string", following, -1)).toBe(current.path);
     }
   });
 
@@ -46,18 +46,18 @@ describe("Navigation through the full 256-bit space", () => {
     expect(resolveLocation("galaxy", { galaxyId: "-1" }).path).toBe("/galaxy/1000000000000");
     // Floor division leaves a small 1001st bucket in an ordinary galaxy.
     const huge = 10n ** 70n;
-    expect(resolveLocation("solarSystem", { starId: String(huge) }).ids.starId).toBe(String(huge % 1001n));
+    expect(resolveLocation("star", { starId: String(huge) }).ids.starId).toBe(String(huge % 1001n));
     expect(resolveLocation("planet", { galaxyId: "junk", planetId: "not-an-int" }).start).toBe(0n);
   });
 
   it("matches the SHA-256 test vector for public text and the shared tour route", async () => {
     const hex = await hashPhrase("abc");
     expect(hex).toBe("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
-    expect(resolveLocation("quark", keyToLocation(hex)).start.toString(16)).toBe(hex);
+    expect(resolveLocation("string", keyToLocation(hex)).start.toString(16)).toBe(hex);
   });
 
   it("moves the guided destination half a trillion galaxies when the high bit changes", () => {
-    const { start } = resolveLocation("quark", TOUR_TARGET);
+    const { start } = resolveLocation("string", TOUR_TARGET);
     expect(decode(start ^ (1n << 255n)).galaxyId).toBe(500000000000);
   });
 });

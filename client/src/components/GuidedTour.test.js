@@ -56,7 +56,7 @@ describe("GuidedTour helpers", () => {
     const maxLoc = keyToLocation((TOTAL_KEYS - 1n).toString(16));
     const lastGalaxy = resolveLocation("galaxy", maxLoc);
     expect(formatStepFactor(0, lastGalaxy)).toBe("Remainder galaxy");
-    const lastKey = resolveLocation("quark", maxLoc);
+    const lastKey = resolveLocation("string", maxLoc);
     expect(formatStepFactor(11, lastKey)).toBe(
       `÷ ${Number(lastKey.siblings).toLocaleString("en-US")}`,
     );
@@ -81,7 +81,7 @@ describe("GuidedTour helpers", () => {
     expect(paused.statusHint).toBe("Paused · Drag to orbit");
 
     const arrived = describeTourStep(11, {
-      range: resolveLocation("quark", TOUR_TARGET),
+      range: resolveLocation("string", TOUR_TARGET),
       paused: false,
     });
     expect(arrived.last).toBe(true);
@@ -123,7 +123,7 @@ describe("GuidedTour helpers", () => {
         close={() => {}}
         paused={false}
         setPaused={() => {}}
-        range={resolveLocation("quark", TOUR_TARGET)}
+        range={resolveLocation("string", TOUR_TARGET)}
       />,
     );
     expect(lastHtml).toContain("Arrived · Drag to orbit");

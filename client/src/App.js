@@ -8,7 +8,7 @@ import { HIERARCHY_LEVELS } from "./utils/keyspaceHierarchy";
 const routes = HIERARCHY_LEVELS.map(({ id }, i) => ({
   id,
   path: HIERARCHY_LEVELS.slice(0, i + 1)
-    .map((l) => `/${l.urlSegment}/:${l.paramName}`)
+    .map((l) => `/${l.id}/:${l.paramName}`)
     .join(""),
 }));
 

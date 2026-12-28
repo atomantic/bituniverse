@@ -149,17 +149,17 @@ export const EVERYONE_SEARCH_STATS = searchStats(
 
 const LEVEL_UNIT_SUBJECT = {
   galaxy: "One galaxy",
-  solarSystem: "One star system",
+  star: "One star system",
   planet: "One planet",
-  map: "One region",
+  region: "One region",
   sector: "One sector",
-  region: "One area",
-  area: "One ground patch",
-  ground: "One grain",
-  grain: "One molecule",
-  molecule: "One atom",
-  atom: "One quark",
-  quark: "One Bitcoin key",
+  area: "One area",
+  ground: "One ground patch",
+  grain: "One grain",
+  molecule: "One molecule",
+  atom: "One atom",
+  quark: "One quark",
+  string: "One Bitcoin key",
 };
 
 export function bigIntLog10(bn) {

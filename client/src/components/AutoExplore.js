@@ -12,9 +12,9 @@ import {
 
 const STEP_PAUSES = {
   galaxy: 4000,
-  solarSystem: 3500,
+  star: 3500,
   planet: 3500,
-  quark: 5000,
+  string: 5000,
 };
 
 // Steps the auto-explorer takes, with pause duration (ms) at each

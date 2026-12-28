@@ -6,15 +6,13 @@ import { OrbitControls, Stars } from "./components/3d/ScenePrimitives";
 import GalaxiesView from "./views/GalaxiesView";
 import SolarSystemView from "./views/SolarSystemView";
 import PlanetView from "./views/PlanetView";
-import GlobeView from "./views/GlobeView";
-import ContinentView from "./views/ContinentView";
 import RegionView from "./views/RegionView";
-import AreaView from "./views/AreaView";
-import GroundView from "./views/GroundView";
+import TerrainTileView from "./views/TerrainTileView";
 import GrainView from "./views/GrainView";
 import MoleculeView from "./views/MoleculeView";
 import AtomView from "./views/AtomView";
 import QuarkView from "./views/QuarkView";
+import KeyView from "./views/KeyView";
 import KeyLookup from "./components/KeyLookup";
 import ShareOverlay from "./components/ShareOverlay";
 import NavigationHistory from "./components/NavigationHistory";
@@ -184,16 +182,16 @@ function SceneContent({
 
       {/* Background starfield — clean distant cosmos on galaxy view so the hero galaxy pops */}
       {(view === "galaxy" ||
-        view === "solarSystem" ||
+        view === "star" ||
         view === "planet" ||
-        view === "grain" ||
         view === "molecule" ||
         view === "atom" ||
-        view === "quark") && (
+        view === "quark" ||
+        view === "string") && (
         <Stars
           radius={view === "galaxy" ? 65000 : 420}
           depth={view === "galaxy" ? 28000 : 50}
-          count={view === "galaxy" ? 14000 : view === "solarSystem" || view === "planet" ? 5000 : 1200}
+          count={view === "galaxy" ? 14000 : view === "star" || view === "planet" ? 5000 : 1200}
           factor={view === "galaxy" ? 2.4 : 3}
           saturation={0.75}
           speed={0.0006}
@@ -219,7 +217,7 @@ function SceneContent({
           onStarHover={onStarHover}
           onGalaxyConfig={onGalaxyConfig}
         />
-      ) : view === "solarSystem" ? (
+      ) : view === "star" ? (
         <SolarSystemView
           interactive={interactive}
           focusedPlanetId={focusedPlanetId}
@@ -230,28 +228,24 @@ function SceneContent({
         <PlanetView
           interactive={interactive}
           onPlanetHover={onPlanetHover}
-          onRegionHover={onDeepHover}
+          onChildHover={onDeepHover}
         />
-      ) : view === "map" ? (
-        <GlobeView interactive={interactive} onSectorHover={onDeepHover} />
-      ) : view === "sector" ? (
-        <ContinentView interactive={interactive} onChildHover={onDeepHover} />
       ) : view === "region" ? (
         <RegionView interactive={interactive} onChildHover={onDeepHover} />
-      ) : view === "area" ? (
-        <AreaView interactive={interactive} onChildHover={onDeepHover} />
-      ) : view === "ground" ? (
-        <GroundView interactive={interactive} onGrainHover={onDeepHover} />
+      ) : ["sector", "area", "ground"].includes(view) ? (
+        <TerrainTileView key={view} level={view} interactive={interactive} onChildHover={onDeepHover} />
       ) : view === "grain" ? (
-        <GrainView interactive={interactive} onMoleculeHover={onDeepHover} />
+        <GrainView interactive={interactive} onChildHover={onDeepHover} />
       ) : view === "molecule" ? (
-        <MoleculeView interactive={interactive} onAtomHover={onDeepHover} />
+        <MoleculeView interactive={interactive} onChildHover={onDeepHover} />
       ) : view === "atom" ? (
-        <AtomView interactive={interactive} onQuarkHover={onDeepHover} />
+        <AtomView interactive={interactive} onChildHover={onDeepHover} />
       ) : view === "quark" ? (
-        <QuarkView
+        <QuarkView interactive={interactive} onChildHover={onDeepHover} />
+      ) : view === "string" ? (
+        <KeyView
           interactive={interactive}
-          onStringHover={onDeepHover}
+          onChildHover={onDeepHover}
           onBitFlip={onBitFlip}
           inspectedBit={inspectedBit}
         />
@@ -261,31 +255,31 @@ function SceneContent({
         radius={
           view === "galaxy"
             ? BLOOM_PARAMS.bloomRadius
-            : view === "solarSystem"
+            : view === "star"
               ? 0.58
-              : ["planet", "map", "sector", "region", "area", "ground"].includes(view)
+              : ["planet", "region", "sector", "area", "ground", "grain"].includes(view)
                 ? 0.46
                 : 0.55
         }
         threshold={
           view === "galaxy"
             ? BLOOM_PARAMS.bloomThreshold
-            : view === "solarSystem"
+            : view === "star"
               ? 0.64
               : view === "planet"
                 ? 0.72
-                : ["map", "sector", "region", "area", "ground"].includes(view)
+                : ["region", "sector", "area", "ground", "grain"].includes(view)
                   ? 0.76
                   : 0.58
         }
         strength={
           view === "galaxy"
             ? BLOOM_PARAMS.bloomStrength
-            : view === "solarSystem"
+            : view === "star"
               ? 0.62
               : view === "planet"
                 ? 0.42
-                : ["map", "sector", "region", "area", "ground"].includes(view)
+                : ["region", "sector", "area", "ground", "grain"].includes(view)
                   ? 0.34
                   : 0.68
         }
@@ -438,7 +432,7 @@ export default function Scene({ view = "galaxy" }) {
       label: meta.label ?? null,
       hex:
         meta.hex ??
-        resolveLocation("quark", destination).start.toString(16).padStart(64, "0").toUpperCase(),
+        resolveLocation("string", destination).start.toString(16).padStart(64, "0").toUpperCase(),
       custom: Boolean(meta.custom),
     });
     setPaused(false);
@@ -557,13 +551,13 @@ export default function Scene({ view = "galaxy" }) {
             view={view}
             playing={tourPlaying || auto}
             interactive={canvasInteractive}
-            focusedPlanetId={view === "solarSystem" && canvasInteractive ? focusedPlanetId : null}
+            focusedPlanetId={view === "star" && canvasInteractive ? focusedPlanetId : null}
             onGalaxyConfig={setConfig}
             onStarHover={setStar}
             onPlanetHover={setPlanet}
             onDeepHover={setChild}
             onBitFlip={handleBitFlip}
-            inspectedBit={view === "quark" && panel === "info" ? inspectedBit : null}
+            inspectedBit={view === "string" && panel === "info" ? inspectedBit : null}
           />
         </Canvas>
       </CanvasErrorBoundary>
@@ -574,7 +568,7 @@ export default function Scene({ view = "galaxy" }) {
         focusedPlanetId={focusedPlanetId}
         onPlanetFocus={setFocusedPlanetId}
         onPlanetSelect={handlePlanetSelect}
-        bitFlip={view === "quark" && !panel ? bitFlip : null}
+        bitFlip={view === "string" && !panel ? bitFlip : null}
         onUndoBitFlip={handleUndoBitFlip}
         onDismissBitFlip={dismissBitFlip}
         startTour={() => trace(TOUR_TARGET)}
@@ -621,7 +615,7 @@ export default function Scene({ view = "galaxy" }) {
               active
               onClose={close}
               view={view}
-              destination={resolveLocation("quark", { ...trail.current, ...params }).start}
+              destination={resolveLocation("string", { ...trail.current, ...params }).start}
             />
           )}
           {panel === "history" && (
@@ -633,7 +627,6 @@ export default function Scene({ view = "galaxy" }) {
               active
               onClose={close}
               currentPath={pathname}
-              currentView={view}
               currentLabel={currentLabel}
             />
           )}

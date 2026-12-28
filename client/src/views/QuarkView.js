@@ -1,389 +1,142 @@
-import React, { useRef, useMemo, useState, useCallback, useEffect, useLayoutEffect } from "react";
+import React, { useRef, useMemo, useCallback, useEffect, useLayoutEffect } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { OrbitControls } from "../components/3d/ScenePrimitives";
 import SceneCallout from "../components/3d/SceneCallout";
-import { useParams, useNavigate, useLocation } from "../utils/router";
+import { useParams, useNavigate } from "../utils/router";
+import { buildHierarchyPath, VISIBLE_STRINGS } from "../utils/keyspaceHierarchy";
 import { hashString } from "../config/planetTypes";
-import { buildHierarchyPath, resolveLocation, VISIBLE_STRINGS } from "../utils/keyspaceHierarchy";
-import { hexToBits } from "../utils/bitcoinKeyUtils";
 import {
   CameraArrival,
   createSeededRandom,
   motionDelta,
   motionTime,
-  prefersReducedMotion,
 } from "../utils/sceneKit";
 import { isDragEvent, useHoverPick } from "../utils/sceneInteraction";
-import {
-  flipHexBit,
-  formatBitCallout,
-  pickClosestTarget,
-} from "../utils/quarkKeyInteraction";
 import {
   quantumFieldVertexShader,
   quantumFieldFragmentShader,
 } from "../shaders/CosmicShaders";
 
-const STRING_COUNT = VISIBLE_STRINGS;
+const QUARK_COUNT = VISIBLE_STRINGS;
+const NUCLEUS_RADIUS = 5.6;
 
-function formatHexKey(start) {
-  return start.toString(16).padStart(64, "0").toUpperCase();
-}
+const QUARK_FLAVORS = [
+  { name: "Up",      charge: "+⅔e", qcd: "Red",        color: "#ff385c" },
+  { name: "Down",    charge: "-⅓e", qcd: "Green",      color: "#38ff8c" },
+  { name: "Charm",   charge: "+⅔e", qcd: "Blue",       color: "#3898ff" },
+  { name: "Strange", charge: "-⅓e", qcd: "Anti-Red",   color: "#38f4ff" },
+  { name: "Top",     charge: "+⅔e", qcd: "Anti-Green", color: "#ff58e8" },
+  { name: "Bottom",  charge: "-⅓e", qcd: "Anti-Blue",  color: "#ffdf48" },
+];
 
-// Reserve 0–255 for bits so both target types use stable numeric hover values.
-const SIBLING_HOVER_OFFSET = 256;
-
-// Parametric (p=3, q=8) Calabi-Yau Torus Knot curve point
-function torusKnotPoint(t, R = 3.4, r = 1.15, p = 3, q = 8) {
-  const phi = t * Math.PI * 2;
-  const cosQ = Math.cos(q * phi);
-  const sinQ = Math.sin(q * phi);
-  const cosP = Math.cos(p * phi);
-  const sinP = Math.sin(p * phi);
-  const rad = R + r * cosQ;
-  return new THREE.Vector3(rad * cosP, r * sinQ * 1.45, rad * sinP);
-}
-
-// Centerpiece hero: The 256-Bit Harmonic Superstring Singularity representing THIS EXACT Bitcoin Key!
-function BitcoinKeySingularity({
-  hexKey,
-  bitMeshRef,
-  hoveredBit = null,
-  inspectedBit = null,
-  interactive = true,
-  onBitClick,
-}) {
-  const groupRef = useRef();
-  const coreRingRef = useRef();
-  const inspectRingRef = useRef();
-  const calloutAnchorRef = useRef();
-  const activeBit = inspectedBit ?? (interactive ? hoveredBit : null);
-  const activeBitRef = useRef(activeBit);
-  activeBitRef.current = activeBit;
-
-  const bits = useMemo(() => hexToBits(hexKey), [hexKey]);
-  const prevBitsRef = useRef(bits);
-  const clockTimeRef = useRef(0);
-  const flashRef = useRef({ indices: new Set(), at: -10 });
-
-  // Continuous vibrating superstring ribbon along the (3, 8) torus knot
-  const { ribbonGeo, bitPositions } = useMemo(() => {
-    const curvePts = [];
-    for (let i = 0; i < 256; i++) {
-      curvePts.push(torusKnotPoint(i / 256));
-    }
-    const curve = new THREE.CatmullRomCurve3(curvePts, true);
-    const tube = new THREE.TubeGeometry(curve, 320, 0.065, 10, true);
-    return { ribbonGeo: tube, bitPositions: curvePts };
-  }, []);
-
-  const bitGeo = useMemo(() => new THREE.OctahedronGeometry(0.18, 0), []);
-  const bitMat = useMemo(
-    () =>
-      new THREE.MeshBasicMaterial({
-        toneMapped: false,
-      }),
-    []
-  );
-
-  const coreFieldMat = useMemo(
+// Pulsing strong-force gluon containment shell around the hadron nucleus
+function NuclearContainmentField() {
+  const mat = useMemo(
     () =>
       new THREE.ShaderMaterial({
         vertexShader: quantumFieldVertexShader,
         fragmentShader: quantumFieldFragmentShader,
         uniforms: {
-          colorA: { value: new THREE.Color("#ff61d8") },
-          colorB: { value: new THREE.Color("#4df4ff") },
+          colorA: { value: new THREE.Color("#ff58b8") },
+          colorB: { value: new THREE.Color("#ff9b3d") },
           time: { value: 0 },
-          pulseAmp: { value: 0.18 },
-          opacity: { value: 0.34 },
+          pulseAmp: { value: 0.28 },
+          opacity: { value: 0.22 },
         },
         transparent: true,
-        side: THREE.DoubleSide,
+        side: THREE.BackSide,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       }),
     []
   );
 
-  const dummy = useMemo(() => new THREE.Object3D(), []);
+  useEffect(() => () => mat.dispose(), [mat]);
 
-  useEffect(() => {
-    const prev = prevBitsRef.current;
-    if (prev !== bits) {
-      const changed = new Set();
-      for (let i = 0; i < 256; i++) {
-        if (prev[i] !== bits[i]) changed.add(i);
-      }
-      if (changed.size > 0 && changed.size <= 32) {
-        flashRef.current = { indices: changed, at: clockTimeRef.current };
-      }
-      prevBitsRef.current = bits;
-    }
-  }, [bits]);
-
-  useLayoutEffect(() => {
-    if (!bitMeshRef.current) return;
-    const colOneA = new THREE.Color("#ff61d8");
-    const colOneB = new THREE.Color("#ffd166");
-    const colZero = new THREE.Color("#1f9de0");
-    const colInspect = new THREE.Color("#ffffff");
-
-    for (let i = 0; i < 256; i++) {
-      const bit = bits[i];
-      const isActive = i === activeBit;
-      const p = bitPositions[i];
-      const radialBoost = (bit === 1 ? 1.07 : 0.96) + (isActive ? 0.04 : 0);
-      dummy.position.set(p.x * radialBoost, p.y * radialBoost, p.z * radialBoost);
-      dummy.scale.setScalar(isActive ? 2.05 : bit === 1 ? 1.25 : 0.72);
-      dummy.updateMatrix();
-      bitMeshRef.current.setMatrixAt(i, dummy.matrix);
-
-      const c = isActive
-        ? colInspect
-        : bit === 1
-          ? colOneA.clone().lerp(colOneB, (i % 32) / 31)
-          : colZero;
-      bitMeshRef.current.setColorAt(i, c);
-    }
-    bitMeshRef.current.instanceMatrix.needsUpdate = true;
-    if (bitMeshRef.current.instanceColor) bitMeshRef.current.instanceColor.needsUpdate = true;
-  }, [bits, bitPositions, dummy, activeBit, bitMeshRef]);
-
-  useEffect(
-    () => () => {
-      ribbonGeo.dispose();
-      bitGeo.dispose();
-      bitMat.dispose();
-      coreFieldMat.dispose();
-    },
-    [ribbonGeo, bitGeo, bitMat, coreFieldMat]
-  );
-
-  useFrame(({ clock }, delta) => {
-    const reduced = prefersReducedMotion();
-    const t = motionTime(clock);
-    clockTimeRef.current = t;
-    coreFieldMat.uniforms.time.value = t;
-    if (!reduced && groupRef.current) {
-      groupRef.current.rotation.y += motionDelta(delta) * 0.22;
-      groupRef.current.rotation.z = Math.sin(t * 0.45) * 0.12;
-    }
-    if (!reduced && coreRingRef.current) {
-      coreRingRef.current.rotation.x = t * 0.6;
-      coreRingRef.current.rotation.y = -t * 0.45;
-    }
-    if (bitMeshRef.current) {
-      const targetBit = activeBitRef.current;
-      const flashAge = t - flashRef.current.at;
-      const flashStrength =
-        !reduced && flashAge >= 0 && flashAge < 0.55
-          ? Math.sin((1 - flashAge / 0.55) * Math.PI)
-          : 0;
-      let activePos = null;
-      // Harmonic standing-wave shimmer across the 256 bit nodes
-      for (let i = 0; i < 256; i++) {
-        const bit = bits[i];
-        const isActive = i === targetBit;
-        const isFlashing = flashStrength > 0 && flashRef.current.indices.has(i);
-        const p = bitPositions[i];
-        const wave = reduced ? 0 : Math.sin(t * 3.2 - i * 0.25) * 0.05;
-        const radialBoost = (bit === 1 ? 1.07 : 0.96) + wave + (isActive ? 0.04 : 0);
-        const px = p.x * radialBoost;
-        const py = p.y * radialBoost;
-        const pz = p.z * radialBoost;
-        dummy.position.set(px, py, pz);
-        let pulse =
-          bit === 1
-            ? reduced
-              ? 1.25
-              : 1.18 + Math.sin(t * 4.0 + i * 0.3) * 0.22
-            : 0.72;
-        if (isFlashing) pulse += flashStrength * 0.75;
-        if (isActive) {
-          pulse = Math.max(pulse, 2.05);
-          activePos = [px, py, pz];
-        }
-        dummy.scale.setScalar(pulse);
-        dummy.rotation.set(reduced ? i * 0.1 : t + i * 0.1, reduced ? 0 : t * 0.8, 0);
-        dummy.updateMatrix();
-        bitMeshRef.current.setMatrixAt(i, dummy.matrix);
-      }
-      bitMeshRef.current.instanceMatrix.needsUpdate = true;
-
-      if (inspectRingRef.current) {
-        if (activePos) {
-          inspectRingRef.current.visible = true;
-          inspectRingRef.current.position.set(activePos[0], activePos[1], activePos[2]);
-          if (!reduced) {
-            inspectRingRef.current.rotation.x = t * 1.9;
-            inspectRingRef.current.rotation.y = t * 1.3;
-          }
-        } else {
-          inspectRingRef.current.visible = false;
-        }
-      }
-
-      if (calloutAnchorRef.current && activePos) {
-        calloutAnchorRef.current.position.set(activePos[0], activePos[1], activePos[2]);
-      }
-    }
+  useFrame(({ clock }) => {
+    mat.uniforms.time.value = motionTime(clock);
   });
 
-  const show3dCallout = interactive && hoveredBit !== null && inspectedBit === null;
-  const callout = show3dCallout ? formatBitCallout(hoveredBit, bits[hoveredBit]) : null;
-  const initialCalloutPos = useMemo(() => {
-    if (hoveredBit === null || !bitPositions[hoveredBit]) return [0, 0, 0];
-    const p = bitPositions[hoveredBit];
-    const boost = bits[hoveredBit] === 1 ? 1.11 : 1.0;
-    return [p.x * boost, p.y * boost, p.z * boost];
-  }, [hoveredBit, bitPositions, bits]);
-
   return (
-    <group ref={groupRef}>
-      {/* Glowing harmonic superstring filament */}
-      <mesh geometry={ribbonGeo}>
-        <meshBasicMaterial
-          color="#4df4ff"
-          transparent
-          opacity={0.45}
-          blending={THREE.AdditiveBlending}
-          depthWrite={false}
-          toneMapped={false}
-        />
-      </mesh>
-
-      {/* 256 individual interactive bit crystals encoding this exact SHA-256 / Bitcoin private key */}
-      <instancedMesh
-        ref={bitMeshRef}
-        args={[bitGeo, bitMat, 256]}
-        onClick={(e) => {
-          if (!interactive || isDragEvent(e)) return;
-          e.stopPropagation();
-          if (e.instanceId != null) onBitClick?.(e.instanceId);
-        }}
-      />
-
-      {/* Luminous dual-ring targeting reticle locked to whichever bit is hovered in 3D or focused in the Bit Inspector */}
-      <group ref={inspectRingRef} visible={false}>
-        <mesh>
-          <torusGeometry args={[0.56, 0.04, 10, 32]} />
-          <meshBasicMaterial
-            color="#e7dfff"
-            transparent
-            opacity={0.95}
-            blending={THREE.AdditiveBlending}
-            depthWrite={false}
-            toneMapped={false}
-          />
-        </mesh>
-        <mesh rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[0.56, 0.032, 10, 32]} />
-          <meshBasicMaterial
-            color="#4df4ff"
-            transparent
-            opacity={0.8}
-            blending={THREE.AdditiveBlending}
-            depthWrite={false}
-            toneMapped={false}
-          />
-        </mesh>
-      </group>
-
-      {callout && (
-        <group ref={calloutAnchorRef} position={initialCalloutPos}>
-          <SceneCallout
-            position={[0, 0, 0]}
-            placement="above"
-            title={callout.title}
-            subtitle={callout.subtitle}
-            action={callout.action}
-            accent={callout.accent}
-          />
-        </group>
-      )}
-
-      {/* Central Planck Singularity energy core */}
-      <mesh material={coreFieldMat}>
-        <sphereGeometry args={[1.65, 40, 40]} />
-      </mesh>
-      <mesh>
-        <sphereGeometry args={[0.55, 24, 24]} />
-        <meshBasicMaterial color="#fff2ff" toneMapped={false} />
-      </mesh>
-
-      {/* Gyroscopic cryptographic containment rings */}
-      <group ref={coreRingRef}>
-        <mesh rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[5.4, 0.025, 8, 96]} />
-          <meshBasicMaterial color="#ff61d8" transparent opacity={0.35} blending={THREE.AdditiveBlending} depthWrite={false} />
-        </mesh>
-        <mesh rotation={[0, Math.PI / 3, Math.PI / 4]}>
-          <torusGeometry args={[5.7, 0.02, 8, 96]} />
-          <meshBasicMaterial color="#4df4ff" transparent opacity={0.28} blending={THREE.AdditiveBlending} depthWrite={false} />
-        </mesh>
-      </group>
-    </group>
+    <mesh material={mat}>
+      <sphereGeometry args={[NUCLEUS_RADIUS + 1.15, 48, 48]} />
+    </mesh>
   );
 }
 
-// Surrounding Quantum Foam of 500 interactive sibling Bitcoin private keys inside this Quark
-function SiblingKeyField({
-  seedVal,
-  activeStringId,
-  meshRef,
-  hoveredIdx = null,
-  interactive = true,
-  onStringSelect,
-}) {
+// 500 QCD quarks clustered into nucleon triplets with shimmering gluon exchange lines
+function QuantumNucleus({ seedVal, interactive = true, onChildHover, onQuarkClick }) {
+  const meshRef = useRef();
   const groupRef = useRef();
+  const reticleRef = useRef();
+  const hoveredIdx = useHoverPick(meshRef, {
+    extractHit: (hit) => hit.instanceId ?? null,
+    onHover: onChildHover,
+    dynamic: true,
+    resetKey: seedVal,
+    enabled: interactive,
+  });
 
-  const { nodes, fluxGeo } = useMemo(() => {
-    const rand = createSeededRandom(`quarkStrings:${seedVal}`);
+  const { quarks, gluonGeo } = useMemo(() => {
+    const rand = createSeededRandom(`atom:${seedVal}`);
     const list = [];
-    const fluxPts = [];
+    const gluonPts = [];
 
-    for (let i = 0; i < STRING_COUNT; i++) {
-      // Arrange 500 sibling keys in an expansive double-spiral toroidal quantum manifold around the central key
-      const t = i / STRING_COUNT;
-      const majorAngle = t * Math.PI * 12 + (rand() - 0.5) * 0.35;
-      const minorAngle = t * Math.PI * 2 + rand() * Math.PI * 2;
-      const majorR = 13.0 + (rand() - 0.5) * 6.4;
-      const minorR = 2.6 + rand() * 3.4;
-      const x = (majorR + minorR * Math.cos(minorAngle)) * Math.cos(majorAngle);
-      const y = minorR * Math.sin(minorAngle) * 1.15;
-      const z = (majorR + minorR * Math.cos(minorAngle)) * Math.sin(majorAngle);
-      const c = new THREE.Color().setHSL(0.52 + t * 0.35, 0.95, 0.62);
-      list.push({
-        idx: i,
-        pos: new THREE.Vector3(x, y, z),
-        color: c,
-        phase: rand() * Math.PI * 2,
-      });
+    // Group quarks into nucleon triplet clusters so the nucleus looks physically structured
+    const nucleonCount = Math.ceil(QUARK_COUNT / 3);
+    let idx = 0;
+    for (let n = 0; n < nucleonCount && idx < QUARK_COUNT; n++) {
+      // Fibonacci-like spherical packing for nucleon centers
+      const u = rand();
+      const v = rand();
+      const theta = u * Math.PI * 2;
+      const phi = Math.acos(2 * v - 1);
+      const r = Math.cbrt(rand()) * (NUCLEUS_RADIUS - 0.8);
+      const cx = r * Math.sin(phi) * Math.cos(theta);
+      const cy = r * Math.sin(phi) * Math.sin(theta);
+      const cz = r * Math.cos(phi);
+
+      const triplet = [];
+      for (let q = 0; q < 3 && idx < QUARK_COUNT; q++) {
+        const qa = (q / 3) * Math.PI * 2 + rand() * 0.5;
+        const qr = 0.42 + rand() * 0.25;
+        const pos = new THREE.Vector3(
+          cx + Math.cos(qa) * qr,
+          cy + (rand() - 0.5) * 0.5,
+          cz + Math.sin(qa) * qr
+        );
+        const flavor = QUARK_FLAVORS[(idx + Math.floor(rand() * 2)) % QUARK_FLAVORS.length];
+        const item = {
+          idx,
+          pos,
+          flavor,
+          color: new THREE.Color(flavor.color),
+          phase: rand() * Math.PI * 2,
+          freq: 2.2 + rand() * 3.0,
+        };
+        list.push(item);
+        triplet.push(pos);
+        idx++;
+      }
+      // Strong-force gluon triangle inside each nucleon
+      if (triplet.length === 3) {
+        gluonPts.push(triplet[0], triplet[1], triplet[1], triplet[2], triplet[2], triplet[0]);
+      }
     }
 
-    // Connect nearby quantum foam strings with shimmering flux filaments
-    for (let i = 0; i < STRING_COUNT - 1; i++) {
-      if (list[i].pos.distanceTo(list[i + 1].pos) < 5.5) {
-        fluxPts.push(list[i].pos, list[i + 1].pos);
-      }
-      if (i + 7 < STRING_COUNT && list[i].pos.distanceTo(list[i + 7].pos) < 6.0) {
-        fluxPts.push(list[i].pos, list[i + 7].pos);
-      }
-    }
-
-    return { nodes: list, fluxGeo: new THREE.BufferGeometry().setFromPoints(fluxPts) };
+    const gGeo = new THREE.BufferGeometry().setFromPoints(gluonPts);
+    return { quarks: list, gluonGeo: gGeo };
   }, [seedVal]);
 
-  const geo = useMemo(() => new THREE.OctahedronGeometry(0.13, 0), []);
-  const mat = useMemo(
+  const quarkGeo = useMemo(() => new THREE.IcosahedronGeometry(0.24, 1), []);
+  const quarkMat = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
         roughness: 0.15,
         metalness: 0.35,
-        emissive: new THREE.Color("#180c30"),
-        emissiveIntensity: 0.75,
+        emissive: new THREE.Color("#221030"),
+        emissiveIntensity: 0.8,
         toneMapped: false,
       }),
     []
@@ -392,25 +145,24 @@ function SiblingKeyField({
 
   useLayoutEffect(() => {
     if (!meshRef.current) return;
-    nodes.forEach((n, i) => {
-      dummy.position.copy(n.pos);
-      const isSelected = i === activeStringId;
-      dummy.scale.setScalar(isSelected ? 2.1 : 1.0);
+    quarks.forEach((q, i) => {
+      dummy.position.copy(q.pos);
+      dummy.scale.setScalar(1);
       dummy.updateMatrix();
       meshRef.current.setMatrixAt(i, dummy.matrix);
-      meshRef.current.setColorAt(i, isSelected ? new THREE.Color("#ffd166") : n.color);
+      meshRef.current.setColorAt(i, q.color);
     });
     meshRef.current.instanceMatrix.needsUpdate = true;
     if (meshRef.current.instanceColor) meshRef.current.instanceColor.needsUpdate = true;
-  }, [nodes, activeStringId, dummy]);
+  }, [quarks, dummy]);
 
   useEffect(
     () => () => {
-      geo.dispose();
-      mat.dispose();
-      fluxGeo.dispose();
+      quarkGeo.dispose();
+      quarkMat.dispose();
+      gluonGeo.dispose();
     },
-    [geo, mat, fluxGeo]
+    [quarkGeo, quarkMat, gluonGeo]
   );
 
   const prevHoverRef = useRef(null);
@@ -420,143 +172,178 @@ function SiblingKeyField({
       return;
     }
     const prev = prevHoverRef.current;
-    if (prev !== null && prev !== hoveredIdx && nodes[prev]) {
-      meshRef.current.setColorAt(
-        prev,
-        prev === activeStringId ? new THREE.Color("#ffd166") : nodes[prev].color
-      );
+    if (prev !== null && prev !== hoveredIdx && quarks[prev]) {
+      meshRef.current.setColorAt(prev, quarks[prev].color);
     }
-    if (hoveredIdx !== null && nodes[hoveredIdx]) {
+    if (hoveredIdx !== null && quarks[hoveredIdx]) {
       meshRef.current.setColorAt(hoveredIdx, new THREE.Color("#ffffff"));
     }
     prevHoverRef.current = hoveredIdx;
     meshRef.current.instanceColor.needsUpdate = true;
-  }, [hoveredIdx, nodes, activeStringId]);
+  }, [hoveredIdx, quarks]);
 
-  useFrame((_, delta) => {
+  useFrame(({ clock }, delta) => {
+    const t = motionTime(clock);
     if (groupRef.current) {
-      groupRef.current.rotation.y -= motionDelta(delta) * 0.04;
+      groupRef.current.rotation.y += motionDelta(delta) * 0.14;
+      groupRef.current.rotation.x = Math.sin(t * 0.3) * 0.12;
+    }
+    if (meshRef.current) {
+      // Zero-point quantum jitter inside the nucleus
+      for (let i = 0; i < QUARK_COUNT; i++) {
+        const q = quarks[i];
+        const jx = Math.sin(t * q.freq + q.phase) * 0.08;
+        const jy = Math.cos(t * (q.freq * 1.1) + q.phase) * 0.08;
+        const jz = Math.sin(t * (q.freq * 0.9) - q.phase) * 0.08;
+        dummy.position.set(q.pos.x + jx, q.pos.y + jy, q.pos.z + jz);
+        dummy.scale.setScalar(i === hoveredIdx ? 1.65 : 0.9 + 0.18 * Math.sin(t * 3 + q.phase));
+        dummy.updateMatrix();
+        meshRef.current.setMatrixAt(i, dummy.matrix);
+      }
+      meshRef.current.instanceMatrix.needsUpdate = true;
+    }
+    if (reticleRef.current) {
+      reticleRef.current.rotation.z = t * 2.2;
     }
   });
 
-  const hovered = hoveredIdx !== null ? nodes[hoveredIdx] : null;
+  const hovered = hoveredIdx !== null ? quarks[hoveredIdx] : null;
 
   return (
     <group ref={groupRef}>
       <instancedMesh
         ref={meshRef}
-        args={[geo, mat, STRING_COUNT]}
+        args={[quarkGeo, quarkMat, QUARK_COUNT]}
         onClick={(e) => {
           if (!interactive || isDragEvent(e)) return;
           e.stopPropagation();
-          if (e.instanceId != null) onStringSelect?.(e.instanceId);
+          if (e.instanceId != null) onQuarkClick?.(e.instanceId);
         }}
       />
-      <lineSegments geometry={fluxGeo}>
+      <lineSegments geometry={gluonGeo}>
         <lineBasicMaterial
-          color="#ff61d8"
+          color="#ff9b54"
           transparent
-          opacity={0.14}
+          opacity={0.28}
           blending={THREE.AdditiveBlending}
           depthWrite={false}
         />
       </lineSegments>
+      <NuclearContainmentField />
 
       {hovered && (
-        <SceneCallout
-          position={[hovered.pos.x, hovered.pos.y + 0.85, hovered.pos.z]}
-          title={`Bitcoin Key #${hovered.idx.toLocaleString("en-US")}`}
-          subtitle="1 of 2²⁵⁶ keys"
-          action="Click to focus"
-          accent="#ff7ee2"
-        />
+        <group position={hovered.pos}>
+          <mesh ref={reticleRef}>
+            <torusGeometry args={[0.58, 0.035, 10, 32]} />
+            <meshBasicMaterial color="#4df4ff" toneMapped={false} />
+          </mesh>
+          <SceneCallout
+            position={[0, 1.0, 0]}
+            title={`Bitcoin Key #${hovered.idx} · ${hovered.flavor.name} (${hovered.flavor.qcd})`}
+            subtitle={`Charge ${hovered.flavor.charge} · 1 key`}
+            action="Click to enter"
+            accent={hovered.flavor.color}
+          />
+        </group>
       )}
     </group>
   );
 }
 
-export default function QuarkView({
-  interactive = true,
-  onStringHover,
-  onBitFlip,
-  inspectedBit = null,
-}) {
+// High-velocity orbiting electron wavepackets + luminous orbital rings + harmonic wavefunction shell
+function QuantumElectronShells() {
+  const electronRefs = useRef([]);
+
+  const orbitals = useMemo(() => {
+    const configs = [
+      { rx: 10.5, rz: 10.5, rot: [0.35, 0.2, 0.1], color: "#4df4ff", speed: 1.65, count: 2 },
+      { rx: 12.2, rz: 10.8, rot: [1.15, -0.4, 0.65], color: "#68b5ff", speed: -1.35, count: 2 },
+      { rx: 13.8, rz: 12.4, rot: [-0.85, 0.9, -0.45], color: "#b488ff", speed: 1.1, count: 2 },
+      { rx: 15.2, rz: 13.6, rot: [0.6, 1.4, -0.95], color: "#ff61d8", speed: -0.92, count: 2 },
+    ];
+    return configs.map((cfg) => {
+      const curve = new THREE.EllipseCurve(0, 0, cfg.rx, cfg.rz, 0, Math.PI * 2, false, 0);
+      const pts = curve.getPoints(128).map((p) => new THREE.Vector3(p.x, 0, p.y));
+      return { ...cfg, geo: new THREE.BufferGeometry().setFromPoints(pts) };
+    });
+  }, []);
+
+  useEffect(() => () => orbitals.forEach((o) => o.geo.dispose()), [orbitals]);
+
+  useFrame(({ clock }) => {
+    const t = motionTime(clock);
+    let eIdx = 0;
+    orbitals.forEach((o) => {
+      for (let k = 0; k < o.count; k++) {
+        const mesh = electronRefs.current[eIdx++];
+        if (!mesh) continue;
+        const a = t * o.speed + (k * Math.PI * 2) / o.count;
+        mesh.position.set(Math.cos(a) * o.rx, 0, Math.sin(a) * o.rz);
+      }
+    });
+  });
+
+  let refCounter = 0;
+  return (
+    <>
+      {orbitals.map((o, idx) => (
+        <group key={idx} rotation={o.rot}>
+          <line geometry={o.geo}>
+            <lineBasicMaterial
+              color={o.color}
+              transparent
+              opacity={0.28}
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+            />
+          </line>
+          {Array.from({ length: o.count }).map((_, k) => {
+            const myRef = refCounter++;
+            return (
+              <group
+                key={k}
+                ref={(el) => {
+                  electronRefs.current[myRef] = el;
+                }}
+              >
+                <mesh>
+                  <sphereGeometry args={[0.24, 16, 16]} />
+                  <meshBasicMaterial color={o.color} toneMapped={false} />
+                </mesh>
+                <mesh>
+                  <sphereGeometry args={[0.58, 12, 12]} />
+                  <meshBasicMaterial
+                    color={o.color}
+                    transparent
+                    opacity={0.28}
+                    blending={THREE.AdditiveBlending}
+                    depthWrite={false}
+                    toneMapped={false}
+                  />
+                </mesh>
+              </group>
+            );
+          })}
+        </group>
+      ))}
+    </>
+  );
+}
+
+export default function QuarkView({ interactive = true, onChildHover }) {
   const params = useParams();
-  const { pathname } = useLocation();
+  const { galaxyId, starId, planetId, regionId, sectorId, areaId, groundId, grainId, moleculeId, atomId, quarkId } = params;
   const navigate = useNavigate();
   const controlsRef = useRef();
-  const bitMeshRef = useRef();
-  const siblingMeshRef = useRef();
-  const {
-    galaxyId,
-    starId,
-    planetId,
-    regionId,
-    sectorId,
-    areaId,
-    groundId,
-    grainId,
-    moleculeId,
-    atomId,
-    quarkId,
-    stringId,
-  } = params;
-
-  const activeStringNum = parseInt(stringId ?? "0", 10) || 0;
-  const picked = useHoverPick(bitMeshRef, {
-    pick: (raycaster) => {
-      const hit = pickClosestTarget(raycaster, [
-        { kind: "bit", object: bitMeshRef.current },
-        { kind: "sibling", object: siblingMeshRef.current },
-      ]);
-      return hit && (hit.kind === "bit" ? hit.index : SIBLING_HOVER_OFFSET + hit.index);
-    },
-    onHover: (hit) => {
-      onStringHover?.(hit !== null && hit >= SIBLING_HOVER_OFFSET ? hit - SIBLING_HOVER_OFFSET : null);
-    },
-    dynamic: true,
-    enabled: interactive && inspectedBit === null,
-  });
-  const hoveredBit = picked !== null && picked < SIBLING_HOVER_OFFSET ? picked : null;
-  const hoveredSibling = picked !== null && picked >= SIBLING_HOVER_OFFSET
-    ? picked - SIBLING_HOVER_OFFSET
-    : null;
-
-  const currentHexKey = useMemo(
-    () => formatHexKey(resolveLocation("quark", { ...params, stringId }).start),
-    [params, stringId]
-  );
-
-  const activeHexKey = useMemo(
-    () =>
-      hoveredSibling !== null
-        ? formatHexKey(resolveLocation("quark", { ...params, stringId: hoveredSibling }).start)
-        : currentHexKey,
-    [hoveredSibling, currentHexKey, params]
-  );
 
   const seedStr = `${galaxyId}:${starId}:${planetId}:r${regionId}:s${sectorId}:a${areaId}:g${groundId}:gr${grainId}:m${moleculeId}:a${atomId}:q${quarkId}`;
   const seedVal = useMemo(() => hashString(seedStr), [seedStr]);
 
   useEffect(() => () => { document.body.style.cursor = "default"; }, []);
 
-  const handleBitClick = useCallback(
-    (cellIndex) => {
-      const result = flipHexBit(currentHexKey, cellIndex);
-      if (!result) return;
-      onBitFlip?.({
-        ...result,
-        prevPath: pathname,
-        nextPath: result.location.path,
-      });
-      navigate(result.location.path);
-    },
-    [currentHexKey, pathname, navigate, onBitFlip]
-  );
-
-  const handleStringSelect = useCallback(
+  const handleQuarkClick = useCallback(
     (idx) => {
-      navigate(buildHierarchyPath("quark", { ...params, stringId: idx }));
+      navigate(buildHierarchyPath("string", { ...params, stringId: idx }));
     },
     [navigate, params]
   );
@@ -565,8 +352,8 @@ export default function QuarkView({
     <>
       <OrbitControls
         ref={controlsRef}
-        minDistance={4.5}
-        maxDistance={38}
+        minDistance={6}
+        maxDistance={46}
         target={[0, 0, 0]}
         enableZoom
         enablePan
@@ -575,37 +362,28 @@ export default function QuarkView({
         dampingFactor={0.06}
       />
       <CameraArrival
-        position={[0, 5.5, 16.5]}
-        startOffset={[0, 8, 15]}
+        position={[0, 7, 23]}
+        startOffset={[0, 10, 18]}
         target={[0, 0, 0]}
         controlsRef={controlsRef}
-        resetKey="quark"
+        resetKey={seedStr}
       />
 
-      <color attach="background" args={["#03010a"]} />
-      <fog attach="fog" args={["#03010a", 26, 70]} />
+      <color attach="background" args={["#04020d"]} />
+      <fog attach="fog" args={["#04020d", 32, 85]} />
 
-      <ambientLight intensity={0.28} color="#a088ff" />
-      <pointLight position={[0, 0, 0]} intensity={3.0} color="#ff61d8" distance={30} />
-      <pointLight position={[12, 8, 12]} intensity={1.4} color="#4df4ff" distance={45} />
-      <pointLight position={[-10, -8, -10]} intensity={1.0} color="#ffd166" distance={40} />
+      <ambientLight intensity={0.28} color="#9e7bff" />
+      <pointLight position={[0, 0, 0]} intensity={2.8} color="#ff6a33" distance={34} />
+      <pointLight position={[14, 10, 14]} intensity={1.3} color="#4df4ff" distance={45} />
+      <pointLight position={[-12, -8, -10]} intensity={1.0} color="#ff61d8" distance={40} />
 
-      <BitcoinKeySingularity
-        hexKey={activeHexKey}
-        bitMeshRef={bitMeshRef}
-        hoveredBit={hoveredBit}
-        inspectedBit={inspectedBit}
-        interactive={interactive}
-        onBitClick={handleBitClick}
-      />
-      <SiblingKeyField
+      <QuantumNucleus
         seedVal={seedVal}
-        activeStringId={activeStringNum}
-        meshRef={siblingMeshRef}
-        hoveredIdx={hoveredSibling}
         interactive={interactive}
-        onStringSelect={handleStringSelect}
+        onChildHover={onChildHover}
+        onQuarkClick={handleQuarkClick}
       />
+      <QuantumElectronShells />
     </>
   );
 }
