@@ -53,6 +53,11 @@ function isWithinDir(baseDir, targetPath) {
   return targetPath === baseDir || targetPath.startsWith(baseDir + path.sep);
 }
 
+function logRequestError(req, err) {
+  const requestTarget = (req.url || "/").split(/[?#]/, 1)[0];
+  console.error(`Request failed: ${req.method} ${requestTarget}: ${err?.stack || err}`);
+}
+
 async function resolveStaticFile(buildDir, requestPath) {
   try {
     const stats = await fs.promises.stat(requestPath);
@@ -121,7 +126,8 @@ function serveFile(req, res, filePath, stats) {
   }
 
   const stream = fs.createReadStream(filePath);
-  stream.on("error", () => {
+  stream.on("error", (err) => {
+    logRequestError(req, err);
     if (!res.headersSent) {
       res.writeHead(500);
       res.end("Internal Server Error");
@@ -219,7 +225,8 @@ export function createAppServer({ buildDir = DEFAULT_BUILD_DIR, allowedOrigins }
       }
 
       serveFile(req, res, target.filePath, target.stats);
-    } catch {
+    } catch (err) {
+      logRequestError(req, err);
       if (!res.headersSent) {
         res.writeHead(500);
         res.end("Internal Server Error");
@@ -236,6 +243,9 @@ const isDirectRun =
 
 if (isDirectRun) {
   const PORT = process.env.PORT || 3233;
+  if (!fs.existsSync(path.join(DEFAULT_BUILD_DIR, "index.html"))) {
+    console.error("Client build not found. Run: npm run build --prefix client");
+  }
   const server = createAppServer();
   server.listen(PORT, process.env.HOST, () => {
     console.log(`🚀 bituniverse server listening on port ${PORT}`);
