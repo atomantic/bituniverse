@@ -291,6 +291,8 @@ export default function Explorer({
           <div className="camera">
             <Button name="plus" label="Zoom in" onClick={() => onCamera("in")} />
             <Button name="minus" label="Zoom out" onClick={() => onCamera("out")} />
+            <Button name="rotateLeft" label="Rotate left" onClick={() => onCamera("left")} />
+            <Button name="rotateRight" label="Rotate right" onClick={() => onCamera("right")} />
             <Button
               name="reset"
               label="Reset camera"

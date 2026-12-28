@@ -343,7 +343,8 @@ header .actions {
   width: 40px;
   height: 43px;
 }
-.camera .circle:nth-child(3)::before {
+.camera .circle:nth-child(3)::before,
+.camera .circle:nth-child(5)::before {
   content: "";
   position: absolute;
   width: 20px;
@@ -1990,7 +1991,8 @@ header .actions {
   .camera .circle {
     height: 30px;
   }
-  .camera .circle:nth-child(3)::before {
+  .camera .circle:nth-child(3)::before,
+  .camera .circle:nth-child(5)::before {
     display: none;
   }
   .bit-flip-banner {
