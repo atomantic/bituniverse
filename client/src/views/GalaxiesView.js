@@ -1,18 +1,18 @@
-import React, { useEffect, useRef, useState, useCallback } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useThree, useFrame } from "@react-three/fiber";
 import { Galaxy } from "../components/3d/Galaxy";
 import SceneCallout from "../components/3d/SceneCallout";
 import { CAMERA } from "../config/renderConfig";
-import { TOTAL_GALAXIES, STARS_PER_GALAXY } from "../utils/keyspaceHierarchy";
-import { useParams, useNavigate } from "../utils/router";
+import { STARS_PER_GALAXY } from "../utils/keyspaceHierarchy";
+import { useNavigate } from "../utils/router";
 
-// Helper function to wrap galaxy index across the 1 trillion galaxies
-function wrapGalaxyIndex(index) {
-  const totalGalaxies = TOTAL_GALAXIES;
-  return ((index % totalGalaxies) + totalGalaxies) % totalGalaxies;
-}
-
-function GalaxyWrapper({ galaxyIndex = 0, interactive = true, onStarHover, onGalaxyConfig }) {
+export default function GalaxiesView({
+  galaxyIndex = 0,
+  interactive = true,
+  onStarHover,
+  onGalaxyConfig,
+}) {
+  const index = Number.isFinite(galaxyIndex) ? galaxyIndex : 0;
   const galaxyInstanceRef = useRef(null);
   const calloutAnchorRef = useRef(null);
   const hoveredStarRef = useRef(null);
@@ -20,53 +20,34 @@ function GalaxyWrapper({ galaxyIndex = 0, interactive = true, onStarHover, onGal
   const navigate = useNavigate();
   const [galaxyObject, setGalaxyObject] = useState(null);
   const [hoveredStar, setHoveredStar] = useState(null);
-  const previousIndexRef = useRef(null);
 
   hoveredStarRef.current = interactive ? hoveredStar : null;
 
-  const buildGalaxy = useCallback(
-    (idx) => {
-      if (galaxyInstanceRef.current) {
-        galaxyInstanceRef.current.cleanup();
-        galaxyInstanceRef.current = null;
-      }
-
-      setHoveredStar(null);
-      const instance = new Galaxy(idx);
-      galaxyInstanceRef.current = instance;
-      onGalaxyConfig?.(instance.config);
-
-      if (camera) {
-        camera.up.set(...CAMERA.up);
-        camera.position.set(...CAMERA.position);
-        if (CAMERA.fov) camera.fov = CAMERA.fov;
-        camera.lookAt(0, 0, 0);
-        camera.updateProjectionMatrix();
-        instance.update(0, camera);
-      }
-
-      setGalaxyObject(instance.toThreeObject());
-    },
-    [camera, onGalaxyConfig]
-  );
-
-  // Build on mount and whenever galaxyIndex changes
+  // Build on mount and whenever galaxyIndex changes, cleaning up GPU buffers on change/unmount
   useEffect(() => {
-    if (previousIndexRef.current === galaxyIndex) return;
-    previousIndexRef.current = galaxyIndex;
-    buildGalaxy(galaxyIndex);
-  }, [galaxyIndex, buildGalaxy]);
+    setHoveredStar(null);
+    const instance = new Galaxy(index);
+    galaxyInstanceRef.current = instance;
+    onGalaxyConfig?.(instance.config);
 
-  // Clean up GPU buffers on unmount
-  useEffect(() => {
+    if (camera) {
+      camera.up.set(...CAMERA.up);
+      camera.position.set(...CAMERA.position);
+      if (CAMERA.fov) camera.fov = CAMERA.fov;
+      camera.lookAt(0, 0, 0);
+      camera.updateProjectionMatrix();
+      instance.update(0, camera);
+    }
+
+    setGalaxyObject(instance.toThreeObject());
+
     return () => {
-      if (galaxyInstanceRef.current) {
-        galaxyInstanceRef.current.cleanup();
+      instance.cleanup();
+      if (galaxyInstanceRef.current === instance) {
         galaxyInstanceRef.current = null;
       }
-      previousIndexRef.current = null;
     };
-  }, []);
+  }, [index, camera, onGalaxyConfig]);
 
   // Handle mouse move and click events on R3F's connected container
   // (OrbitControls captures pointers on events.connected, so click fires there rather than on <canvas>)
@@ -148,7 +129,7 @@ function GalaxyWrapper({ galaxyIndex = 0, interactive = true, onStarHover, onGal
     galaxyInstanceRef.current.onStarClick = (star) => {
       if (star) {
         const starId = star.starId ?? star.index % Number(STARS_PER_GALAXY);
-        navigate(`/galaxy/${galaxyIndex}/star/${starId}`);
+        navigate(`/galaxy/${index}/star/${starId}`);
       }
     };
 
@@ -158,7 +139,7 @@ function GalaxyWrapper({ galaxyIndex = 0, interactive = true, onStarHover, onGal
         galaxyInstanceRef.current.onStarClick = null;
       }
     };
-  }, [galaxyObject, onStarHover, galaxyIndex, navigate]);
+  }, [galaxyObject, onStarHover, index, navigate]);
 
   // Live 60fps animation: gentle galactic rotation, swirling accretion disk, star twinkle & raymarched bulge
   useFrame((state, delta) => {
@@ -195,27 +176,5 @@ function GalaxyWrapper({ galaxyIndex = 0, interactive = true, onStarHover, onGal
         </group>
       )}
     </>
-  );
-}
-
-export default function GalaxiesView({
-  galaxyIndex: propGalaxyIndex,
-  interactive = true,
-  onStarHover,
-  onGalaxyConfig,
-}) {
-  const { galaxyId } = useParams();
-  const galaxyIndex = galaxyId !== undefined ? galaxyId : propGalaxyIndex;
-  const numericIndex = Number(galaxyIndex);
-  const wrappedIndex = wrapGalaxyIndex(numericIndex);
-  const initialIndex = isNaN(numericIndex) ? 0 : wrappedIndex;
-
-  return (
-    <GalaxyWrapper
-      galaxyIndex={initialIndex}
-      interactive={interactive}
-      onStarHover={onStarHover}
-      onGalaxyConfig={onGalaxyConfig}
-    />
   );
 }

@@ -222,4 +222,115 @@ describe("Bookmarks persistence and multi-tab safety", () => {
     saved = JSON.parse(storage.store.get("bituniverse_bookmarks"));
     expect(saved).toEqual([]);
   });
+
+  it("offers Undo in a status row after removal and restores the bookmark in its original id-sorted position", () => {
+    const initial = [
+      { id: 100, path: "/galaxy/1", view: "galaxy", label: "Galaxy 1", name: "First", timestamp: 1000 },
+      { id: 200, path: "/galaxy/2", view: "galaxy", label: "Galaxy 2", name: "Middle", timestamp: 2000 },
+      { id: 300, path: "/galaxy/3", view: "galaxy", label: "Galaxy 3", name: "Last", timestamp: 3000 },
+    ];
+    const storage = createMockStorage({ bituniverse_bookmarks: JSON.stringify(initial) });
+    globalThis.localStorage = storage;
+
+    const props = {
+      active: true,
+      onClose: () => {},
+      currentPath: "/galaxy/0",
+      currentView: "galaxy",
+      currentLabel: "Galaxy 0",
+    };
+
+    let tree = harness.render(Bookmarks, props);
+    expect(findElements(tree, (el) => el.props?.role === "status")).toHaveLength(0);
+
+    const [middleEntry] = findElements(
+      tree,
+      (el) => typeof el.type === "function" && el.props?.bookmark?.id === 200,
+    );
+    middleEntry.props.onDelete(200);
+
+    expect(JSON.parse(storage.store.get("bituniverse_bookmarks")).map((b) => b.id)).toEqual([100, 300]);
+
+    tree = harness.render(Bookmarks, props);
+    const [statusRow] = findElements(tree, (el) => el.props?.role === "status");
+    expect(statusRow).toBeDefined();
+    expect(JSON.stringify(statusRow)).toContain("Removed");
+    expect(JSON.stringify(statusRow)).toContain("Middle");
+
+    const [undoBtn] = findElements(statusRow, (el) => el.type === "button" && el.props?.className === "chip");
+    expect(undoBtn).toBeDefined();
+    const undoFocus = vi.fn();
+    const undoRefObj = undoBtn.ref ?? undoBtn.props?.ref;
+    expect(undoRefObj).toBeTruthy();
+    undoRefObj.current = { focus: undoFocus };
+
+    // Removing a second bookmark replaces the Undo target with the newly removed one and focuses Undo.
+    const [firstEntry] = findElements(
+      tree,
+      (el) => typeof el.type === "function" && el.props?.bookmark?.id === 100,
+    );
+    firstEntry.props.onDelete(100);
+
+    tree = harness.render(Bookmarks, props);
+    const [updatedStatus] = findElements(tree, (el) => el.props?.role === "status");
+    expect(JSON.stringify(updatedStatus)).toContain("First");
+    expect(JSON.stringify(updatedStatus)).not.toContain("Middle");
+    expect(undoFocus).toHaveBeenCalledTimes(1);
+
+    // Undo restores the bookmark with its name, timestamp, and id-sorted position, and clears the status row.
+    const [secondUndoBtn] = findElements(updatedStatus, (el) => el.type === "button" && el.props?.className === "chip");
+    secondUndoBtn.props.onClick();
+
+    const saved = JSON.parse(storage.store.get("bituniverse_bookmarks"));
+    expect(saved).toEqual([
+      { id: 100, path: "/galaxy/1", view: "galaxy", label: "Galaxy 1", name: "First", timestamp: 1000 },
+      { id: 300, path: "/galaxy/3", view: "galaxy", label: "Galaxy 3", name: "Last", timestamp: 3000 },
+    ]);
+
+    tree = harness.render(Bookmarks, props);
+    expect(findElements(tree, (el) => el.props?.role === "status")).toHaveLength(0);
+    const renderedIds = findElements(tree, (el) => typeof el.type === "function" && el.props?.bookmark).map(
+      (el) => el.props.bookmark.id,
+    );
+    // Displayed newest first (300, then restored 100).
+    expect(renderedIds).toEqual([300, 100]);
+  });
+
+  it("preserves bookmarks from another tab when undoing a removal", () => {
+    const initial = [
+      { id: 100, path: "/galaxy/1", view: "galaxy", label: "Galaxy 1", name: null, timestamp: 1000 },
+      { id: 300, path: "/galaxy/3", view: "galaxy", label: "Galaxy 3", name: null, timestamp: 3000 },
+    ];
+    const storage = createMockStorage({ bituniverse_bookmarks: JSON.stringify(initial) });
+    globalThis.localStorage = storage;
+
+    const props = {
+      active: true,
+      onClose: () => {},
+      currentPath: "/galaxy/0",
+      currentView: "galaxy",
+      currentLabel: "Galaxy 0",
+    };
+
+    let tree = harness.render(Bookmarks, props);
+    const [firstEntry] = findElements(
+      tree,
+      (el) => typeof el.type === "function" && el.props?.bookmark?.id === 100,
+    );
+    firstEntry.props.onDelete(100);
+
+    // Another tab adds a bookmark while the Undo row is visible.
+    const fromOtherTab = { id: 200, path: "/galaxy/2", view: "galaxy", label: "Galaxy 2", name: null, timestamp: 2000 };
+    storage.store.set(
+      "bituniverse_bookmarks",
+      JSON.stringify([fromOtherTab, initial[1]]),
+    );
+
+    tree = harness.render(Bookmarks, props);
+    const [undoBtn] = findElements(tree, (el) => el.type === "button" && el.props?.className === "chip");
+    undoBtn.props.onClick();
+
+    const saved = JSON.parse(storage.store.get("bituniverse_bookmarks"));
+    expect(saved.map((b) => b.id)).toEqual([100, 200, 300]);
+  });
 });

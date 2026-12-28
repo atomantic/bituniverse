@@ -72,7 +72,6 @@ export const galaxyStarVertexShader = /* glsl */ `
   uniform float uTime;
   uniform float uPixelRatio;
   uniform float hoveredStarIndex;
-  uniform float selectedStarIndex;
 
   varying vec3 vColor;
   varying float vStarId;
@@ -98,13 +97,12 @@ export const galaxyStarVertexShader = /* glsl */ `
     float basePt = size * spikeBoost * (480.0 / pow(camDist, 0.74)) * uPixelRatio;
 
     bool isHovered = abs(starId - hoveredStarIndex) < 0.5;
-    bool isSelected = abs(starId - selectedStarIndex) < 0.5;
-    if (isHovered || isSelected) {
+    if (isHovered) {
       basePt = max(basePt * 2.5, 24.0 * uPixelRatio);
     }
 
     float maxPt = aSpikes > 0.5 ? 32.0 * uPixelRatio : 12.0 * uPixelRatio;
-    if (isHovered || isSelected) maxPt = 42.0 * uPixelRatio;
+    if (isHovered) maxPt = 42.0 * uPixelRatio;
 
     gl_PointSize = clamp(basePt, 1.15 * uPixelRatio, maxPt);
     gl_Position = projectionMatrix * mvPosition;
@@ -114,7 +112,6 @@ export const galaxyStarVertexShader = /* glsl */ `
 export const galaxyStarFragmentShader = /* glsl */ `
   uniform float uPixelRatio;
   uniform float hoveredStarIndex;
-  uniform float selectedStarIndex;
 
   varying vec3 vColor;
   varying float vStarId;
@@ -127,7 +124,6 @@ export const galaxyStarFragmentShader = /* glsl */ `
     float dist = length(uv);
     if (dist > 0.49) discard;
 
-    bool isSelected = abs(vStarId - selectedStarIndex) < 0.5;
     bool isHovered = abs(vStarId - hoveredStarIndex) < 0.5;
 
     // Silky smooth radial mask guarantees zero square quad clipping on large hero stars
@@ -152,10 +148,10 @@ export const galaxyStarFragmentShader = /* glsl */ `
     vec3 col = mix(vColor, vec3(1.0), clamp(core * 0.32, 0.0, 0.78)) * (0.42 + intensity * 0.85);
     float alpha = clamp((core + halo * 0.78 + spikes * 0.85) * vNearAtten, 0.0, 1.0);
 
-    // Interactive cyan/gold target reticle ring on hovered / selected star
-    if (isHovered || isSelected) {
+    // Interactive cyan target reticle ring on hovered star
+    if (isHovered) {
       float ring = exp(-pow((dist - 0.36) * 28.0, 2.0));
-      vec3 ringCol = isSelected ? vec3(1.0, 0.92, 0.55) : vec3(0.32, 0.96, 1.0);
+      vec3 ringCol = vec3(0.32, 0.96, 1.0);
       col = mix(col, ringCol * 1.65, clamp(ring, 0.0, 1.0));
       col += ringCol * core * 0.7;
       alpha = max(alpha, ring * 0.95);

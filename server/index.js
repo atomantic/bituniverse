@@ -29,28 +29,6 @@ const MIME_TYPES = Object.freeze({
   ".map": "application/json; charset=utf-8",
 });
 
-function parseAllowedOrigins(raw) {
-  return new Set(
-    (raw || "")
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean)
-  );
-}
-
-function normalizeAllowedOrigins(allowedOrigins) {
-  if (allowedOrigins instanceof Set) {
-    return allowedOrigins;
-  }
-  if (typeof allowedOrigins === "string") {
-    return parseAllowedOrigins(allowedOrigins);
-  }
-  if (allowedOrigins != null) {
-    return new Set(allowedOrigins);
-  }
-  return parseAllowedOrigins(process.env.CORS_ORIGIN);
-}
-
 function isWithinDir(baseDir, targetPath) {
   return targetPath === baseDir || targetPath.startsWith(baseDir + path.sep);
 }
@@ -156,23 +134,12 @@ function serveFile(req, res, filePath, stats) {
   });
 }
 
-export function createAppServer({ buildDir = DEFAULT_BUILD_DIR, allowedOrigins } = {}) {
+export function createAppServer({ buildDir = DEFAULT_BUILD_DIR } = {}) {
   const resolvedBuildDir = path.resolve(buildDir);
-  const origins = normalizeAllowedOrigins(allowedOrigins);
 
   return http.createServer(async (req, res) => {
     try {
       res.setHeader("X-Content-Type-Options", "nosniff");
-
-      // Opt-in CORS allowlist via CORS_ORIGIN (comma-separated origins); same-origin by default
-      const origin = req.headers.origin;
-      if (origin && origins.has(origin)) {
-        res.setHeader("Access-Control-Allow-Origin", origin);
-        res.setHeader("Vary", "Origin");
-        res.setHeader("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS");
-        res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
-        res.setHeader("Access-Control-Expose-Headers", "Content-Type");
-      }
 
       if (req.method === "OPTIONS") {
         res.writeHead(204);

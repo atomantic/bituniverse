@@ -24,5 +24,10 @@ export default defineConfig({
     allowedHosts: [".ts.net"],
   },
   build: { outDir: "build", sourcemap: false },
-  test: { environment: "node", include: ["src/**/*.{test,spec}.{js,jsx}"], globals: true },
+  test: {
+    environment: "node",
+    include: ["src/**/*.{test,spec}.{js,jsx}"],
+    globals: true,
+    server: { deps: { inline: [/@react-three/] } },
+  },
 });

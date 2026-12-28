@@ -303,6 +303,56 @@ export function getPlanetBiomeTheme(planetTypeId) {
  * immediately yielding as soon as the user drags or zooms OrbitControls.
  */
 export const RESET_CAMERA_EVENT = "bituniverse:reset-camera";
+export const CAMERA_EVENT = "bituniverse:camera";
+export const CAMERA_ROTATE_STEP = Math.PI / 12;
+
+const CAMERA_ROTATE_COMMANDS = new Set(["left", "right", "up", "down"]);
+const POLAR_EPSILON = 1e-6;
+const _defaultOrbitTarget = new THREE.Vector3();
+
+export function isCameraRotateCommand(command) {
+  return CAMERA_ROTATE_COMMANDS.has(command);
+}
+
+/**
+ * Orbit camera.position around controls.target (or fallbackTarget) by `step` radians,
+ * clamped to the controls' polar and azimuth limits, then call controls.update().
+ */
+export function rotateCameraAroundTarget(
+  camera,
+  controls,
+  direction,
+  fallbackTarget = _defaultOrbitTarget,
+  step = CAMERA_ROTATE_STEP
+) {
+  if (!camera || !isCameraRotateCommand(direction)) return false;
+  const target = controls?.target ?? fallbackTarget ?? _defaultOrbitTarget;
+  const offset = camera.position.clone().sub(target);
+  if (offset.lengthSq() === 0) return false;
+
+  const spherical = new THREE.Spherical().setFromVector3(offset);
+  if (direction === "left") spherical.theta -= step;
+  else if (direction === "right") spherical.theta += step;
+  else if (direction === "up") spherical.phi -= step;
+  else if (direction === "down") spherical.phi += step;
+
+  const minPolar = Math.max(POLAR_EPSILON, controls?.minPolarAngle ?? 0);
+  const maxPolar = Math.min(Math.PI - POLAR_EPSILON, controls?.maxPolarAngle ?? Math.PI);
+  spherical.phi = THREE.MathUtils.clamp(spherical.phi, minPolar, maxPolar);
+
+  const minAzimuth = controls?.minAzimuthAngle ?? -Infinity;
+  const maxAzimuth = controls?.maxAzimuthAngle ?? Infinity;
+  spherical.theta = THREE.MathUtils.clamp(spherical.theta, minAzimuth, maxAzimuth);
+
+  offset.setFromSpherical(spherical);
+  camera.position.copy(target).add(offset);
+  if (controls?.update) {
+    controls.update();
+  } else {
+    camera.lookAt(target);
+  }
+  return true;
+}
 
 export function CameraArrival({
   position = [0, 14, 22],
@@ -324,9 +374,18 @@ export function CameraArrival({
       isManualResetRef.current = true;
       setManualReset((c) => c + 1);
     };
+    const handleRotate = ({ detail }) => {
+      if (!isCameraRotateCommand(detail)) return;
+      animRef.current.active = false;
+      rotateCameraAroundTarget(camera, controlsRef?.current, detail, targetVecRef.current);
+    };
     window.addEventListener(RESET_CAMERA_EVENT, handleReset);
-    return () => window.removeEventListener(RESET_CAMERA_EVENT, handleReset);
-  }, []);
+    window.addEventListener(CAMERA_EVENT, handleRotate);
+    return () => {
+      window.removeEventListener(RESET_CAMERA_EVENT, handleReset);
+      window.removeEventListener(CAMERA_EVENT, handleRotate);
+    };
+  }, [camera, controlsRef]);
 
   useEffect(() => {
     const fromCurrent = isManualResetRef.current;

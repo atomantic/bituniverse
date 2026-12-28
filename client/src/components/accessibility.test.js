@@ -2,7 +2,8 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { StaticRouter } from "../utils/router";
 import Explorer, { Power, Rail, GALAXY_CAMERA_VIEWS, formatLiveAnnouncement } from "./Explorer";
-import { formatDocumentTitle } from "../Scene";
+import { formatDocumentTitle, getCameraRotateCommand } from "../Scene";
+import ControlsOverlay from "./ControlsOverlay";
 import { HIERARCHY_LEVELS } from "../utils/keyspaceHierarchy";
 import KeyLookup from "./KeyLookup";
 import Bookmarks from "./Bookmarks";
@@ -448,5 +449,53 @@ describe("Accessibility semantics", () => {
     expect(levelButtons.filter((b) => b.includes('aria-pressed="true"'))).toHaveLength(1);
     expect(levelButtons[8]).toContain('tabindex="0"');
     expect(levelButtons[8]).toContain('aria-pressed="true"');
+  });
+
+  it("maps Shift+Arrow keys to camera rotation without intercepting plain arrows or modified chords", () => {
+    expect(getCameraRotateCommand({ key: "ArrowLeft", shiftKey: true })).toBe("left");
+    expect(getCameraRotateCommand({ key: "ArrowRight", shiftKey: true })).toBe("right");
+    expect(getCameraRotateCommand({ key: "ArrowUp", shiftKey: true })).toBe("up");
+    expect(getCameraRotateCommand({ key: "ArrowDown", shiftKey: true })).toBe("down");
+
+    expect(getCameraRotateCommand({ key: "ArrowLeft", shiftKey: false })).toBeNull();
+    expect(getCameraRotateCommand({ key: "ArrowRight", shiftKey: false })).toBeNull();
+    expect(getCameraRotateCommand({ key: "ArrowLeft", shiftKey: true, ctrlKey: true })).toBeNull();
+    expect(getCameraRotateCommand({ key: "ArrowRight", shiftKey: true, metaKey: true })).toBeNull();
+    expect(getCameraRotateCommand({ key: "ArrowUp", shiftKey: true, altKey: true })).toBeNull();
+  });
+
+  it("Explorer renders native Rotate left and Rotate right camera buttons and ControlsOverlay documents Shift+Arrow", () => {
+    const origDocument = globalThis.document;
+    globalThis.document = { fullscreenEnabled: false };
+    try {
+      const html = renderToStaticMarkup(
+        <Explorer
+          index={2}
+          title="Aurelia"
+          range={resolveLocation("planet", { galaxyId: "0", starId: "42", planetId: "3" })}
+          move={() => {}}
+          step={() => {}}
+          random={() => {}}
+          show={() => {}}
+          startTour={() => {}}
+          tour={null}
+          onCamera={() => {}}
+          detail="Rocky · 1.0 g"
+          auto={false}
+        />
+      );
+      const cameraChunk = html.split('<div class="camera">')[1].split("</div>")[0];
+      expect(cameraChunk).toContain('aria-label="Rotate left"');
+      expect(cameraChunk).toContain('aria-label="Rotate right"');
+      const cameraButtons = cameraChunk.match(/<button[^>]*>/g) ?? [];
+      expect(cameraButtons).toHaveLength(5);
+      cameraButtons.forEach((btn) => expect(btn).toContain('type="button"'));
+    } finally {
+      globalThis.document = origDocument;
+    }
+
+    const controlsHtml = renderToStaticMarkup(<ControlsOverlay isVisible onClose={() => {}} />);
+    expect(controlsHtml).toContain("Rotate camera");
+    expect(controlsHtml).toContain("Shift + ← ↑ ↓ →");
   });
 });

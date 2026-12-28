@@ -3,6 +3,7 @@ import { Icon } from "./Icons";
 
 const controls = [
   ["Orbit / zoom", "Drag / pinch or scroll"],
+  ["Rotate camera", "Shift + ← ↑ ↓ →"],
   ["Enter selection", "Click / Enter"],
   ["Go up", "Esc / Backspace"],
   ["Previous / next", "←  →"],

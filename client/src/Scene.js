@@ -40,13 +40,29 @@ import {
   STARS_PER_GALAXY,
   keyToLocation,
 } from "./utils/keyspaceHierarchy";
-import { RESET_CAMERA_EVENT, prefersReducedMotion } from "./utils/sceneKit";
+import {
+  CAMERA_EVENT,
+  RESET_CAMERA_EVENT,
+  isCameraRotateCommand,
+  prefersReducedMotion,
+  rotateCameraAroundTarget,
+} from "./utils/sceneKit";
 import { describeLocationContext, generateSystemPlanets, planetSeed } from "./utils/solarSystemData";
 import "./explorer.css";
 
-export const CAMERA_EVENT = "bituniverse:camera";
+export { CAMERA_EVENT };
 export function formatDocumentTitle(title) {
   return title ? `${title} • BitUniverse` : "BitUniverse • Bitcoin Keyspace Explorer";
+}
+const ROTATE_BY_ARROW = {
+  arrowleft: "left",
+  arrowright: "right",
+  arrowup: "up",
+  arrowdown: "down",
+};
+export function getCameraRotateCommand(event) {
+  if (!event || !event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return null;
+  return ROTATE_BY_ARROW[event.key?.toLowerCase()] ?? null;
 }
 function onCamera(command) {
   window.dispatchEvent(new CustomEvent(CAMERA_EVENT, { detail: command }));
@@ -98,6 +114,12 @@ function SceneContent({
       if (detail === "in" || detail === "out") {
         camera.zoom = THREE.MathUtils.clamp(camera.zoom * (detail === "in" ? 1.28 : 1 / 1.28), 0.28, 5);
         camera.updateProjectionMatrix();
+        return;
+      }
+      if (isCameraRotateCommand(detail)) {
+        if (galaxy) {
+          rotateCameraAroundTarget(camera, controlsRef.current, detail);
+        }
         return;
       }
       camera.zoom = Math.min(1, Math.max(0.36, camera.aspect / (galaxy ? 1.21 : 0.97)));
@@ -455,9 +477,14 @@ export default function Scene({ view = "galaxy" }) {
       }
       if (e.target.closest?.("input,select,textarea,[contenteditable]")) return;
       if (e.target.closest?.("button") && ["enter", " "].includes(key)) return;
+      const rotateCommand = getCameraRotateCommand(e);
       if (tour) {
         if (["escape", "t"].includes(key)) endTour();
         else if (key === "enter" && index === levels.length - 1) finishTour();
+        else if (rotateCommand) {
+          if (canvasInteractive) onCamera(rotateCommand);
+          else return;
+        }
         else if (["arrowright", "n", "enter"].includes(key)) move(index + 1);
         else if (["arrowleft", "p"].includes(key)) move(index - 1);
         else if (key === " " && index < levels.length - 1) setPaused((p) => !p);
@@ -469,6 +496,7 @@ export default function Scene({ view = "galaxy" }) {
       else if (key === "j") random();
       else if (key === "o") onCamera("reset");
       else if (key === "m" && !index) onCamera("core");
+      else if (rotateCommand) onCamera(rotateCommand);
       else if (key === "arrowleft" || key === "arrowright") step(key === "arrowleft" ? -1 : 1);
       else if (key === "escape" || key === "backspace") move(index - 1);
       else if (key === "enter" || key === " ") {
