@@ -1624,6 +1624,9 @@ header .actions {
 .list-main {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 .panel .list-jump {
   width: 100%;
