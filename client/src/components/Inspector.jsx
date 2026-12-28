@@ -233,7 +233,7 @@ function Telemetry({ index, config, star, planet, locationRows, count }) {
       Luminosity: star.luminosity + " L☉",
     };
   } else if (index === 2 && planet?.planetTypeConfig) {
-    const data = generatePlanetStats(planet.seed, planet.planetTypeConfig);
+    const data = generatePlanetStats(planet.seed, planet.planetTypeConfig, planet.distance);
     rows = {
       Biome: planet.name,
       Gravity: data.gravity,

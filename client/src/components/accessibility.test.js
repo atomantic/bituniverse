@@ -168,7 +168,7 @@ describe("Accessibility semantics", () => {
     buttons.forEach((btn) => expect(btn).toContain('type="button"'));
   });
 
-  it("Explorer exposes accessible Galaxy camera viewpoint menu without legacy detached hover pill", () => {
+  it("Explorer exposes the Galaxy camera viewpoint dropdown without menu roles", () => {
     const origDocument = globalThis.document;
     globalThis.document = { fullscreenEnabled: false };
     try {
@@ -188,8 +188,11 @@ describe("Accessibility semantics", () => {
           auto={false}
         />
       );
-      expect(html).toContain('aria-haspopup="menu"');
-      expect(html).toContain('aria-controls="galaxy-view-menu"');
+      expect(html).not.toContain('aria-haspopup="menu"');
+      expect(html).not.toContain('role="menu"');
+      expect(html).not.toContain('role="menuitemradio"');
+      expect(html).toContain('aria-expanded="false"');
+      expect(html).not.toContain('aria-controls="galaxy-view-menu"');
       expect(html).toContain("Oblique view");
       expect(html).not.toContain('class="target"');
       expect(GALAXY_CAMERA_VIEWS.map((v) => v.label)).toEqual([
@@ -240,7 +243,7 @@ describe("Accessibility semantics", () => {
     }
   });
 
-  it("Explorer exposes accessible Star System worlds trigger and Inspector renders contextual telemetry", () => {
+  it("Explorer exposes the Star System worlds dropdown and Inspector renders contextual telemetry", () => {
     const origDocument = globalThis.document;
     globalThis.document = { fullscreenEnabled: false };
     try {
@@ -266,8 +269,11 @@ describe("Accessibility semantics", () => {
           onPlanetSelect={() => {}}
         />
       );
-      expect(html).toContain('aria-haspopup="menu"');
-      expect(html).toContain('aria-controls="system-worlds-menu"');
+      expect(html).not.toContain('aria-haspopup="menu"');
+      expect(html).not.toContain('role="menu"');
+      expect(html).not.toContain('role="menuitem"');
+      expect(html).toContain('aria-expanded="false"');
+      expect(html).not.toContain('aria-controls="system-worlds-menu"');
       expect(html).toContain(`${planets[3].proceduralName} · ${planets[3].name}`);
       expect(html).toContain(starCtx.detail);
 

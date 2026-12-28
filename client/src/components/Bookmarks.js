@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { Icon } from "./Icons";
 import { HIERARCHY_BY_VIEW } from "../utils/keyspaceHierarchy";
+import { splitLocationLabel } from "../utils/locationLabel";
 import { useNavigate } from "../utils/router";
 
 const STORAGE_KEY = "bituniverse_bookmarks";
@@ -63,6 +64,10 @@ function BookmarkEntry({ bookmark, isCurrent, onNavigate, onDelete, onRename, re
   };
 
   const displayName = bookmark.name || bookmark.label;
+  const { title, parentPath } = splitLocationLabel(bookmark.label);
+  const secondaryLabel = bookmark.name
+    ? [title, parentPath].filter(Boolean).join(" › ")
+    : parentPath;
 
   return (
     <div className={isCurrent ? "list-row current" : "list-row"}>
@@ -100,8 +105,8 @@ function BookmarkEntry({ bookmark, isCurrent, onNavigate, onDelete, onRename, re
             aria-current={isCurrent ? "location" : undefined}
             onClick={() => onNavigate(bookmark)}
           >
-            <span className="list-title">{displayName}</span>
-            {bookmark.name && <span className="list-sub">{bookmark.label}</span>}
+            <span className="list-title">{bookmark.name || title}</span>
+            {secondaryLabel && <span className="list-sub">{secondaryLabel}</span>}
           </button>
         )}
       </div>
