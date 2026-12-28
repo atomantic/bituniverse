@@ -1,4 +1,4 @@
-import React, { useRef, useMemo, useState, useCallback, useEffect, useLayoutEffect } from "react";
+import React, { useRef, useMemo, useCallback, useEffect, useLayoutEffect } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { OrbitControls } from "../components/3d/ScenePrimitives";
