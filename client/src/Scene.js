@@ -325,6 +325,7 @@ export default function Scene({ view = "galaxy" }) {
   const [history, setHistory] = useState([]);
   const historyId = useRef(0);
   const trail = useRef(TOUR_TARGET);
+  const lastKeyAt = useRef(0);
   const auto = panel === "auto";
   const systemPlanets = useMemo(
     () =>
@@ -477,6 +478,12 @@ export default function Scene({ view = "galaxy" }) {
       }
       if (e.target.closest?.("input,select,textarea,[contenteditable]")) return;
       if (e.target.closest?.("button") && ["enter", " "].includes(key)) return;
+      // Safari allows 100 history updates per 10 seconds and throws after that.
+      if (e.repeat && e.timeStamp - lastKeyAt.current < 125) {
+        e.preventDefault();
+        return;
+      }
+      lastKeyAt.current = e.timeStamp;
       const rotateCommand = getCameraRotateCommand(e);
       if (tour) {
         if (["escape", "t"].includes(key)) endTour();

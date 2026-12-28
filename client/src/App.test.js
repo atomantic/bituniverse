@@ -161,4 +161,38 @@ describe("App", () => {
     await click("Undo all");
     expect(at()).toBe(keyToLocation("2a").path);
   });
+
+  it("throttles held arrow keys to stay under Safari's history limit while allowing rapid taps", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    await open("/galaxy/0");
+    const fireKey = (key, { repeat = false, timeStamp }) =>
+      act(async () => {
+        const event = new KeyboardEvent("keydown", { key, repeat, bubbles: true, cancelable: true });
+        Object.defineProperty(event, "timeStamp", { value: timeStamp });
+        document.body.dispatchEvent(event);
+      });
+
+    // Rapid distinct taps (30ms apart) all step.
+    await fireKey("ArrowRight", { repeat: false, timeStamp: 1000 });
+    await fireKey("ArrowRight", { repeat: false, timeStamp: 1030 });
+    await fireKey("ArrowRight", { repeat: false, timeStamp: 1060 });
+    expect(at()).toBe("/galaxy/3");
+
+    // Held key repeating every 33ms for 10 seconds (~303 events) stays under 100 history updates.
+    let t = 2000;
+    await fireKey("ArrowRight", { repeat: false, timeStamp: t });
+    for (let i = 1; i <= 300; i++) {
+      t += 33;
+      await fireKey("ArrowRight", { repeat: true, timeStamp: t });
+    }
+    const finalGalaxy = Number(at().split("/").at(-1));
+    // Initial 3 + 1 press + at most 80 repeats in 9.9s (125ms interval -> 1 per 4*33ms=132ms -> 75 steps).
+    expect(finalGalaxy).toBeGreaterThan(50);
+    expect(finalGalaxy - 3).toBeLessThanOrEqual(85);
+
+    // Pressing 'a' right after still starts auto-explore.
+    await fireKey("a", { repeat: false, timeStamp: t + 10 });
+    await wait(4000);
+    expect(at().split("/").length).toBe(5);
+  });
 });
