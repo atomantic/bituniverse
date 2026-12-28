@@ -1,5 +1,5 @@
 # Build stage for React client
-FROM --platform=$BUILDPLATFORM node:26-alpine as client-builder
+FROM --platform=$BUILDPLATFORM node:26-alpine AS client-builder
 WORKDIR /app
 COPY client/package*.json ./
 RUN npm ci
@@ -7,7 +7,7 @@ COPY client/ ./
 RUN npm run build
 
 # Build stage for Node.js server
-FROM --platform=$TARGETPLATFORM node:26-alpine
+FROM node:26-alpine
 WORKDIR /app
 
 # Copy server files
