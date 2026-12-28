@@ -22,7 +22,9 @@ describe("solarSystemData", () => {
     for (let i = 0; i < first.length; i++) {
       expect(first[i].proceduralName).toBe(second[i].proceduralName);
       expect(first[i].distance).toBe(second[i].distance);
-      expect(first[i].colorHex).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(first[i].colorHex).toBe(
+        `#${first[i].planetTypeConfig.colorPalette.mid.getHexString()}`
+      );
       expect(first[i].accentHex).toMatch(/^#[0-9a-f]{6}$/i);
       expect(first[i].proceduralName).toBe(generatePlanetName(`042${i}`));
       expect(first[i].name).toBe(getRandomPlanetType(`042${i}`).name);

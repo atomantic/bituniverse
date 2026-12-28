@@ -7,7 +7,6 @@ import { useParams, useNavigate } from "../utils/router";
 import ProceduralPlanet from "../components/3d/ProceduralPlanet";
 import {
   getRandomPlanetType,
-  generatePlanetColor,
   hashString,
 } from "../config/planetTypes";
 import { ORBIT_CONTROLS } from "../config/renderConfig";
@@ -306,14 +305,12 @@ export default function PlanetView({ interactive = true, onPlanetHover, onRegion
     const [minSize, maxSize] = planetType.sizeRange;
     const h = hashString(planetSeed);
     const size = minSize + ((h % 100) / 100) * (maxSize - minSize);
-    const color = generatePlanetColor(planetType, planetSeed);
     return {
       id: planetId,
       type: planetType.id,
       name: planetType.name,
       size,
       seed: planetSeed,
-      color: color.getHex(),
       hasAtmosphere: planetType.hasAtmosphere,
       atmosphereOpacity: planetType.atmosphereOpacity,
       atmosphereColor: planetType.atmosphereColor,
@@ -393,7 +390,6 @@ export default function PlanetView({ interactive = true, onPlanetHover, onRegion
       <ProceduralPlanet
         radius={planetRadius}
         seed={planetData.seed}
-        color={planetData.color}
         type={planetData.type}
         planetTypeConfig={planetData.planetTypeConfig}
         lightPos={HERO_LIGHT_POS}
