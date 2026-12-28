@@ -80,12 +80,15 @@ open http://localhost:3233
 Requires Node.js (see [`.nvmrc`](./.nvmrc)).
 
 ```bash
-# Install dependencies for server and client
+# Install client dependencies
 npm run setup
 
-# Start Express API (port 3233) + Vite dev server (port 3218)
+# Start the Vite development server on port 3218
 npm run dev
 ```
+
+`npm start` serves a production build on port 3233. Use `npm run dev:server` to
+run the static server while working on the server.
 
 Run tests or build for production:
 

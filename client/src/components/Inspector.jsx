@@ -6,6 +6,7 @@ import { Icon } from "./Icons";
 import { generatePlanetStats } from "../utils/planetStats";
 import { CAPTIONS } from "./GuidedTour";
 import { useNavigate } from "../utils/router";
+import { Power } from "./Explorer";
 
 const format = (n) => n.toString(16).padStart(64, "0").toUpperCase();
 const BIT_SCALES = Array.from({ length: 256 }, (_, i) => describeBitScale(255 - i));
@@ -152,7 +153,7 @@ export function BitEditor({ value, move, close, onBitInspect }) {
               <strong>
                 {inspectedCell != null ? `Bit ${displayScale.bit}` : `Flipped bit ${displayScale.bit}`}
               </strong>{" "}
-              · 2<sup>{displayScale.bit}</sup> · {displayScale.jumpText}
+              · <Power base={2} exponent={displayScale.bit} /> · {displayScale.jumpText}
             </span>
           </>
         ) : (

@@ -1,7 +1,7 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { StaticRouter } from "../utils/router";
-import Explorer, { Rail, GALAXY_CAMERA_VIEWS } from "./Explorer";
+import Explorer, { Power, Rail, GALAXY_CAMERA_VIEWS } from "./Explorer";
 import { HIERARCHY_LEVELS } from "../utils/keyspaceHierarchy";
 import KeyLookup from "./KeyLookup";
 import Bookmarks from "./Bookmarks";
@@ -16,6 +16,11 @@ import { flipHexBit } from "../utils/quarkKeyInteraction";
 import { describeLocationContext, generateSystemPlanets } from "../utils/solarSystemData";
 
 describe("Accessibility semantics", () => {
+  it("announces powers without changing their visible notation", () => {
+    const html = renderToStaticMarkup(<Power base={10} exponent={65} />);
+    expect(html).toBe('10<sup aria-hidden="true">65</sup><span class="sr-only"> to the power 65</span>');
+  });
+
   const origWindow = globalThis.window;
   const origLocalStorage = globalThis.localStorage;
 
