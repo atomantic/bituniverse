@@ -272,7 +272,6 @@ function OrbitingMoons({ planet, planetRadius }) {
             showClouds={false}
             rotationSpeed={0.08}
             detail={24}
-            isSelected
           />
         </group>
       ))}
@@ -365,7 +364,6 @@ export default function PlanetView({ interactive = true, onPlanetHover, onRegion
         atmosphereColor={planet.atmosphereColor}
         rotationSpeed={planet.rotationSpeed}
         detail={72}
-        isSelected
       />
 
       <OrbitingMoons planet={planet} planetRadius={planetRadius} />

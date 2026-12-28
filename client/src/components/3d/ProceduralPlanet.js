@@ -1,7 +1,7 @@
-import React, { useRef, useEffect, useMemo, forwardRef } from "react";
+import React, { useRef, useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
-import { PLANET_TYPES } from "../../config/planetTypes";
+import { hashString } from "../../config/planetTypes";
 import { isDragEvent } from "../../utils/sceneInteraction";
 import {
   planetSurfaceVertexShader,
@@ -15,72 +15,55 @@ import {
 } from "../../shaders/CosmicShaders";
 import { motionDelta, motionTime } from "../../utils/sceneKit";
 
-function numericSeed(seed) {
-  if (typeof seed === "number") return seed;
-  if (typeof seed === "string" && seed.length > 0) {
-    let h = 0;
-    for (let i = 0; i < seed.length; i++) {
-      h = ((h << 5) - h + seed.charCodeAt(i)) | 0;
-    }
-    return Math.abs(h % 100000);
-  }
-  return 0;
-}
+export default function ProceduralPlanet({
+  radius = 1,
+  seed = 0,
+  color = "#D8C3A5",
+  type = 2,
+  planetTypeConfig,
+  position = [0, 0, 0],
+  lightPos = [-40, 22, 34],
+  hasAtmosphere = true,
+  atmosphereOpacity = 0.25,
+  atmosphereColor,
+  rotationSpeed = 0.2,
+  detail = 48,
+  onHover,
+  onUnhover,
+  onClick,
+  isHovered = false,
+  showClouds = true,
+}) {
+  const groupRef = useRef();
+  const meshRef = useRef();
+  const cloudRef = useRef();
+  const worldCenterRef = useRef(new THREE.Vector3());
 
-const ProceduralPlanet = forwardRef(
-  (
-    {
-      radius = 1,
-      seed = 0,
-      color = "#D8C3A5",
-      type = PLANET_TYPES.ROCKY,
-      planetTypeConfig,
-      position = [0, 0, 0],
-      lightPos = [-40, 22, 34],
-      hasAtmosphere = true,
-      atmosphereOpacity = 0.25,
-      atmosphereColor,
-      rotationSpeed = 0.2,
-      detail = 48,
-      onHover,
-      onUnhover,
-      onClick,
-      isSelected = false,
-      isHovered = false,
-      showClouds = true,
-    },
-    ref
-  ) => {
-    const groupRef = useRef();
-    const meshRef = useRef();
-    const cloudRef = useRef();
-    const worldCenterRef = useRef(new THREE.Vector3());
+  const typeConfig = planetTypeConfig ?? null;
+  const typeId = type;
+  const palette = typeConfig?.colorPalette;
+  const hasRings = typeConfig?.hasRings ?? false;
+  const resolvedAtmosphereColor =
+    atmosphereColor ?? typeConfig?.atmosphereColor ?? "#A9C4B5";
+  const seedVal = useMemo(
+    () => (typeof seed === "number" ? seed : hashString(String(seed || "")) % 100000),
+    [seed]
+  );
 
-    const typeConfig = planetTypeConfig ?? (typeof type === "object" ? type : null);
-    const typeId = typeof type === "number" ? type : typeConfig?.id ?? 2;
-    const palette = typeConfig?.colorPalette;
-    const hasRings = typeConfig?.hasRings ?? false;
-    const resolvedAtmosphereColor =
-      atmosphereColor ?? typeConfig?.atmosphereColor ?? "#A9C4B5";
-    const seedVal = useMemo(() => numericSeed(seed), [seed]);
+  // Determine whether this planet type gets a cloud layer
+  const hasCloudLayer =
+    showClouds && hasAtmosphere && [3, 4, 5, 6, 8].includes(typeId);
+  const cloudCoverage = typeId === 8 ? 0.65 : typeId === 5 ? 0.55 : typeId === 6 ? 0.48 : 0.32;
+  const cloudTint = useMemo(() => {
+    if (typeId === 8) return new THREE.Color("#c8f560");
+    if (typeId === 3) return new THREE.Color("#f0d3a8");
+    return new THREE.Color("#eef6ff");
+  }, [typeId]);
 
-    // Determine whether this planet type gets a cloud layer
-    const hasCloudLayer =
-      showClouds && hasAtmosphere && [3, 4, 5, 6, 8].includes(typeId);
-    const cloudCoverage = typeId === 8 ? 0.65 : typeId === 5 ? 0.55 : typeId === 6 ? 0.48 : 0.32;
-    const cloudTint = useMemo(() => {
-      if (typeId === 8) return new THREE.Color("#c8f560");
-      if (typeId === 3) return new THREE.Color("#f0d3a8");
-      return new THREE.Color("#eef6ff");
-    }, [typeId]);
-
-    const lightVec = useMemo(
-      () =>
-        lightPos instanceof THREE.Vector3
-          ? lightPos.clone()
-          : new THREE.Vector3(lightPos[0], lightPos[1], lightPos[2]),
-      [lightPos]
-    );
+  const lightVec = useMemo(
+    () => new THREE.Vector3(lightPos[0], lightPos[1], lightPos[2]),
+    [lightPos]
+  );
 
     const planetMaterial = useMemo(() => {
       const baseCol = new THREE.Color(color);
@@ -204,11 +187,7 @@ const ProceduralPlanet = forwardRef(
     return (
       <group ref={groupRef} position={position} rotation={[0, 0, axialTilt]}>
         <mesh
-          ref={(node) => {
-            meshRef.current = node;
-            if (typeof ref === "function") ref(node);
-            else if (ref) ref.current = node;
-          }}
+          ref={meshRef}
           material={planetMaterial}
           onPointerOver={(e) => {
             e.stopPropagation();
@@ -246,7 +225,7 @@ const ProceduralPlanet = forwardRef(
         )}
 
         {/* Subtle orbital selection halo when hovered in Solar System view */}
-        {isHovered && !isSelected && (
+        {isHovered && (
           <mesh rotation={[Math.PI / 2, 0, 0]}>
             <ringGeometry args={[radius * 1.24, radius * 1.32, 48]} />
             <meshBasicMaterial
@@ -261,9 +240,4 @@ const ProceduralPlanet = forwardRef(
         )}
       </group>
     );
-  }
-);
-
-ProceduralPlanet.displayName = "ProceduralPlanet";
-
-export default ProceduralPlanet;
+}
