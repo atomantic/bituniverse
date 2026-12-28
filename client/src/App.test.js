@@ -1,0 +1,164 @@
+// @vitest-environment happy-dom
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
+import { vi } from "vitest";
+import { HIERARCHY_LEVELS, keyToLocation, resolveLocation } from "./utils/keyspaceHierarchy";
+import { TOUR_TARGET } from "./components/GuidedTour";
+
+// The 3D scene needs WebGL. Everything around it is ordinary DOM.
+vi.mock("@react-three/fiber", async (original) => ({ ...(await original()), Canvas: () => null }));
+import App from "./App";
+
+const KEY = "bituniverse_bookmarks";
+const LAST = HIERARCHY_LEVELS.at(-1).id;
+let root;
+const at = () => window.location.pathname;
+const press = (key, target = document.body) =>
+  act(async () => target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
+const button = (label) =>
+  [...document.querySelectorAll("button")].find((b) => (b.getAttribute("aria-label") ?? b.textContent.trim()) === label);
+const click = (label) => {
+  const b = button(label);
+  if (!b) throw new Error("no button: " + label);
+  return act(async () => b.click());
+};
+const type = (input, value) =>
+  act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+const panel = () => document.querySelector("dialog h2")?.textContent ?? null;
+const wait = (ms) => act(async () => vi.advanceTimersByTimeAsync(ms));
+
+async function open(path) {
+  window.history.replaceState(null, "", path);
+  const host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  await act(async () => root.render(<App />));
+}
+
+beforeEach(() => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  localStorage.clear();
+  Element.prototype.scrollTo = () => {};
+});
+afterEach(async () => {
+  await act(async () => root?.unmount());
+  document.body.innerHTML = "";
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+});
+
+describe("App", () => {
+  it("opens / on a galaxy and corrects an out-of-range link", async () => {
+    await open("/");
+    expect(at()).toBe("/galaxy/0");
+    await act(async () => root.unmount());
+    await open("/galaxy/0/star/1005");
+    expect(at()).toBe("/galaxy/0/star/4");
+  });
+
+  it("goes down through all 12 levels and back up from the keyboard", async () => {
+    await open("/galaxy/7");
+    for (const { id } of HIERARCHY_LEVELS.slice(1)) {
+      await press("Enter");
+      expect(at()).toBe(resolveLocation(id, { ...TOUR_TARGET, galaxyId: 7 }).path);
+    }
+    for (const { id } of HIERARCHY_LEVELS.slice(0, -1).reverse()) {
+      await press("Escape");
+      expect(at()).toBe(resolveLocation(id, { ...TOUR_TARGET, galaxyId: 7 }).path);
+    }
+    await press("ArrowRight");
+    expect(at()).toBe("/galaxy/8");
+    await press("h");
+    expect(panel()).toBe("Navigation history");
+    expect(document.querySelectorAll(".list-row").length).toBeGreaterThan(12);
+  });
+
+  it("opens each tool by shortcut, but not while typing in a field", async () => {
+    await open("/galaxy/0");
+    for (const [key, title] of [["f", "Find a location"], ["k", "Bookmarks"], ["s", "Share your journey"]]) {
+      await press(key);
+      expect(panel()).toBe(title);
+      await press("Escape");
+      expect(panel()).toBeNull();
+    }
+    const field = document.body.appendChild(document.createElement("input"));
+    await press("k", field);
+    expect(panel()).toBeNull();
+  });
+
+  it("saves, renames and removes one bookmark without touching the others", async () => {
+    const saved = () => JSON.parse(localStorage.getItem(KEY)).map((b) => [b.path, b.name]);
+    localStorage.setItem(KEY, JSON.stringify([{ id: 1, path: "/galaxy/1", view: "galaxy", label: "One", name: "One", timestamp: 1 }]));
+    await open("/galaxy/5");
+    await press("k");
+    await click("Bookmark this location");
+    expect(saved()).toEqual([["/galaxy/1", "One"], ["/galaxy/5", null]]);
+    await click("Rename One");
+    const field = document.querySelector(".inline-input");
+    await type(field, "First");
+    await press("Enter", field);
+    expect(saved()).toEqual([["/galaxy/1", "First"], ["/galaxy/5", null]]);
+    await click("Remove First");
+    expect(saved()).toEqual([["/galaxy/5", null]]);
+  });
+
+  it("shares a tour link that replays to the same key under the GitHub Pages path", async () => {
+    vi.stubEnv("BASE_URL", "/bituniverse/");
+    const start = resolveLocation(LAST, TOUR_TARGET);
+    await open("/bituniverse" + start.path);
+    await press("s");
+    await click("Play a tour");
+    const link = new URL(document.querySelector("dialog code").textContent);
+    expect(link.pathname).toBe("/bituniverse/galaxy/0");
+    await act(async () => root.unmount());
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    await open(link.pathname + link.hash);
+    expect(at()).toBe("/bituniverse/galaxy/0");
+    for (let i = 0; i < 11; i++) await click("Next stop");
+    expect(at()).toBe("/bituniverse" + start.path);
+  });
+
+  it("gives every tour stop its full time, then stops at the key", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    await open("/galaxy/0");
+    await press("t");
+    for (const { id } of HIERARCHY_LEVELS.slice(0, -1)) {
+      expect(at()).toBe(resolveLocation(id, TOUR_TARGET).path);
+      await wait(5400);
+      expect(at()).toBe(resolveLocation(id, TOUR_TARGET).path);
+      await wait(100);
+    }
+    expect(at()).toBe(resolveLocation(LAST, TOUR_TARGET).path);
+  });
+
+  it("auto-explore visits every level and stops when asked", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    await open("/galaxy/0");
+    await press("a");
+    for (let depth = 1; depth <= 12; depth++) {
+      expect(at().split("/").length).toBe(depth * 2 + 1);
+      if (depth < 12) await wait(depth === 1 ? 4000 : depth <= 3 ? 3500 : 3000);
+    }
+    const last = at();
+    await press("Escape");
+    await wait(20000);
+    expect(at()).toBe(last);
+  });
+
+  it("jumps to a typed hex key and flips the chosen bit", async () => {
+    await open("/galaxy/0");
+    await press("f");
+    await click("Hex lookup");
+    await type(document.querySelector("dialog input"), "2a");
+    await click("Jump");
+    expect(at()).toBe(keyToLocation("2a").path);
+    expect(panel()).toBeNull();
+    await press("i");
+    await act(async () => document.querySelectorAll(".matrix button")[255].click());
+    expect(at()).toBe(keyToLocation("2b").path);
+    await click("Undo all");
+    expect(at()).toBe(keyToLocation("2a").path);
+  });
+});
