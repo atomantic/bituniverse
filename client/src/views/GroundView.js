@@ -14,6 +14,7 @@ import {
   motionTime,
 } from "../utils/sceneKit";
 import { isDragEvent, useHoverPick } from "../utils/sceneInteraction";
+import { planetSeed } from "../utils/solarSystemData";
 
 // Matches VISIBLE_GRAINS = 2000 in keyspaceHierarchy.js
 const GRAIN_COUNT = 2000;
@@ -271,10 +272,10 @@ export default function GroundView({ interactive = true, onGrainHover }) {
   const navigate = useNavigate();
   const controlsRef = useRef();
 
-  const planetSeed = `${galaxyId}${starId}${planetId}`;
-  const planetType = useMemo(() => getRandomPlanetType(planetSeed), [planetSeed]);
+  const seed = planetSeed(galaxyId, starId, planetId);
+  const planetType = useMemo(() => getRandomPlanetType(seed), [seed]);
   const theme = useMemo(() => getPlanetBiomeTheme(planetType.id), [planetType.id]);
-  const seedStr = `${planetSeed}:r${regionId}:s${sectorId}:a${areaId}:g${groundId}:gr${grainId}`;
+  const seedStr = `${seed}:r${regionId}:s${sectorId}:a${areaId}:g${groundId}:gr${grainId}`;
   const seedVal = useMemo(() => hashString(seedStr), [seedStr]);
 
   useEffect(() => () => { document.body.style.cursor = "default"; }, []);

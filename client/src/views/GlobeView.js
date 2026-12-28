@@ -16,6 +16,7 @@ import {
   motionTime,
 } from "../utils/sceneKit";
 import { isDragEvent, useHoverPick } from "../utils/sceneInteraction";
+import { planetSeed } from "../utils/solarSystemData";
 import {
   liquidSurfaceVertexShader,
   liquidSurfaceFragmentShader,
@@ -473,10 +474,10 @@ export default function GlobeView({ interactive = true, onSectorHover }) {
   const navigate = useNavigate();
   const controlsRef = useRef();
 
-  const planetSeed = `${galaxyId}${starId}${planetId}`;
-  const planetType = useMemo(() => getRandomPlanetType(planetSeed), [planetSeed]);
+  const seed = planetSeed(galaxyId, starId, planetId);
+  const planetType = useMemo(() => getRandomPlanetType(seed), [seed]);
   const theme = useMemo(() => getPlanetBiomeTheme(planetType.id), [planetType.id]);
-  const seedVal = useMemo(() => hashString(`${planetSeed}:r${regionId}`), [planetSeed, regionId]);
+  const seedVal = useMemo(() => hashString(`${seed}:r${regionId}`), [seed, regionId]);
 
   const handleSectorHover = useCallback(
     (idx) => {
@@ -514,7 +515,7 @@ export default function GlobeView({ interactive = true, onSectorHover }) {
         startOffset={[0, 14, 18]}
         target={[0, 0.4, 0]}
         controlsRef={controlsRef}
-        resetKey={`${planetSeed}-${regionId}`}
+        resetKey={`${seed}-${regionId}`}
       />
 
       <color attach="background" args={[theme.sky]} />
