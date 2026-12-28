@@ -80,7 +80,7 @@ open http://localhost:3233
 Requires Node.js (see [`.nvmrc`](./.nvmrc)).
 
 ```bash
-# Install dependencies for server and client
+# Install client dependencies
 npm run setup
 
 # Start the Vite development server on port 3218
