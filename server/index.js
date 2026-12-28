@@ -240,4 +240,7 @@ if (isDirectRun) {
   server.listen(PORT, () => {
     console.log(`🚀 bituniverse server listening on port ${PORT}`);
   });
+  for (const signal of ["SIGINT", "SIGTERM"]) {
+    process.on(signal, () => process.exit(0));
+  }
 }
