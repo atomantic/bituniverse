@@ -277,6 +277,34 @@ describe("ScenePrimitives parity tests", () => {
       camera.updateProjectionMatrix();
       expect(updateHtmlOverlay(el, group, camera, size, tracking)).toBe(true);
     });
+
+    it("clamps horizontal overlay position to stay 8px inside left and right edges while staying centered away from edges", () => {
+      const camera = makeCamera([0, 0, 10], [0, 0, 0]);
+      const size = { width: 1280, height: 720 };
+      const el = createFakeDomElement();
+      el.firstElementChild = { offsetWidth: 200 }; // inset = 200 / 2 + 8 = 108
+
+      // Near left edge (projected x < 108 -> clamped to 108)
+      const leftGroup = new THREE.Group();
+      leftGroup.position.set(-10, 0, 0);
+      const leftTracking = { initialized: false, visible: true, zoom: 0, position: [0, 0] };
+      expect(updateHtmlOverlay(el, leftGroup, camera, size, leftTracking)).toBe(true);
+      expect(el.style.transform).toBe("translate3d(108px,360px,0)");
+
+      // Near right edge (projected x > 1280 - 108 = 1172 -> clamped to 1172)
+      const rightGroup = new THREE.Group();
+      rightGroup.position.set(10, 0, 0);
+      const rightTracking = { initialized: false, visible: true, zoom: 0, position: [0, 0] };
+      expect(updateHtmlOverlay(el, rightGroup, camera, size, rightTracking)).toBe(true);
+      expect(el.style.transform).toBe("translate3d(1172px,360px,0)");
+
+      // Centered away from edges (projected x = 640 -> stays 640)
+      const centerGroup = new THREE.Group();
+      centerGroup.position.set(0, 0, 0);
+      const centerTracking = { initialized: false, visible: true, zoom: 0, position: [0, 0] };
+      expect(updateHtmlOverlay(el, centerGroup, camera, size, centerTracking)).toBe(true);
+      expect(el.style.transform).toBe("translate3d(640px,360px,0)");
+    });
   });
 
   describe("OrbitControls component", () => {

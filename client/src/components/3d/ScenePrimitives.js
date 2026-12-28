@@ -294,6 +294,12 @@ export function updateHtmlOverlay(
   const vec = calculateScreenPosition(group, camera, size);
   const visible = !isObjectBehindCamera(group, camera);
 
+  const labelWidth = el.firstElementChild?.offsetWidth ?? 0;
+  const inset = labelWidth / 2 + 8;
+  if (labelWidth && size.width > inset * 2) {
+    vec[0] = THREE.MathUtils.clamp(vec[0], inset, size.width - inset);
+  }
+
   const moved =
     !tracking.initialized ||
     tracking.visible !== visible ||
