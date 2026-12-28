@@ -127,7 +127,7 @@ export default function BruteForceCalculator({ active, onClose }) {
 
         <div className="calc-insight">
           <div className="insight-label">Insight</div>
-          <p>{insight(preset, elapsedSeconds)}</p>
+          <p aria-live="polite">{insight(preset, elapsedSeconds)}</p>
         </div>
       </section>
     </div>

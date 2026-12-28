@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { HIERARCHY_LEVELS as levels } from "../utils/keyspaceHierarchy";
 import { BIT_ONE_ACCENT, BIT_ZERO_ACCENT, formatBitFlipSummary } from "../utils/quarkKeyInteraction";
 import { Icon, Mark } from "./Icons";
-import GuidedTour from "./GuidedTour";
+import GuidedTour, { CAPTIONS } from "./GuidedTour";
 import useSoundscape from "../utils/useSoundscape";
 
 export const shortcuts = {
@@ -137,6 +137,23 @@ function Quantity({ count }) {
   );
 }
 
+export function formatLiveAnnouncement({ index, title, tour = null, flipSummary = null, auto = false }) {
+  const level = levels[index];
+  if (!level) return "";
+  const safeTitle = title ?? "";
+  const hasPrefix = safeTitle === level.name || safeTitle.startsWith(`${level.name} `);
+  const locationName = !safeTitle ? level.name : hasPrefix ? safeTitle : `${level.name} ${safeTitle}`;
+  const location = `${locationName}, level ${level.depth} of ${levels.length}`;
+  if (tour) {
+    const caption = CAPTIONS[index];
+    return caption ? `${location}. ${caption}` : location;
+  }
+  if (flipSummary && !auto) {
+    return `${flipSummary.bitLabel} ${flipSummary.transitionLabel}, ${flipSummary.jumpLabel}${flipSummary.destinationLabel ? ` → ${flipSummary.destinationLabel}` : ""}`;
+  }
+  return location;
+}
+
 export default function Explorer({
   index,
   title,
@@ -235,8 +252,12 @@ export default function Explorer({
   const action = next ? "Enter " + (next.id === "quark" ? next.name : next.name.toLowerCase()) : "Inspect bits";
   const flipSummary = index === 11 && bitFlip ? formatBitFlipSummary(bitFlip) : null;
   const flipAccent = bitFlip?.to === 1 ? BIT_ONE_ACCENT : BIT_ZERO_ACCENT;
+  const announcement = formatLiveAnnouncement({ index, title, tour, flipSummary, auto });
   return (
     <div className="explorer">
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {announcement}
+      </div>
       <header>
         <button className="brand" aria-label="BitUniverse home" onClick={() => move(0)}>
           <Mark />
@@ -443,7 +464,7 @@ export default function Explorer({
             </div>
           )}
           {flipSummary && (
-            <div className="bit-flip-banner" role="status" aria-live="polite">
+            <div className="bit-flip-banner">
               <div className="bit-flip-main">
                 <span
                   className="bit-flip-dot"
@@ -503,7 +524,7 @@ export default function Explorer({
               <i /> {level.name} <span>/</span> {String(level.depth).padStart(2, "0")} of 12
             </div>
             <div className="name">
-              <h1 key={title} aria-live="polite">
+              <h1 key={title}>
                 {title}
               </h1>
             </div>

@@ -157,7 +157,7 @@ export default function GuidedTour({
         <span className="tour-factor">{meta.stepFactor}</span>
         {meta.statusHint && <span className="tour-status">{meta.statusHint}</span>}
       </div>
-      <div className="tour-caption" key={index} aria-live="polite">
+      <div className="tour-caption" key={index}>
         {CAPTIONS[index]}
       </div>
       <div
