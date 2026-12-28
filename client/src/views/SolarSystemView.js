@@ -28,6 +28,7 @@ import {
   generateSystemPlanets,
   getStarTelemetry,
 } from "../utils/solarSystemData";
+import { DEFAULT_HOVER_THROTTLE_MS, isPointerInViewport } from "../utils/sceneInteraction";
 
 const STAR_ORIGIN = [0, 0, 0];
 
@@ -439,6 +440,7 @@ function SolarSystem({
   onStarHover,
 }) {
   const controlsRef = useRef();
+  const lastPickRef = useRef(0);
   const navigate = useNavigate();
   const [hoveredPlanet, setHoveredPlanet] = useState(null);
   const [hoveredStar, setHoveredStar] = useState(false);
@@ -453,6 +455,14 @@ function SolarSystem({
     [planets, focusedPlanetId]
   );
   const activePlanet = interactive ? focusedPlanet ?? hoveredPlanet : null;
+
+  useFrame(({ events, pointer }) => {
+    if (!interactive || !isPointerInViewport(pointer)) return;
+    const now = performance.now();
+    if (now - lastPickRef.current < DEFAULT_HOVER_THROTTLE_MS) return;
+    lastPickRef.current = now;
+    events.update?.();
+  });
 
   // Immediately report star telemetry to HUD on mount / star change
   useEffect(() => {
