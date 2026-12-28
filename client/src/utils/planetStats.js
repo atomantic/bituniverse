@@ -37,7 +37,7 @@ export function generatePlanetName(seed) {
   return name;
 }
 
-export function generatePlanetStats(seed, planetType) {
+export function generatePlanetStats(seed, planetType, distance) {
   const hash = hashString(seed);
   const hash2 = hashString(seed + "stats");
   const hash3 = hashString(seed + "atmo");
@@ -63,8 +63,8 @@ export function generatePlanetStats(seed, planetType) {
   const [minTemp, maxTemp] = tempRanges[planetType.id] ?? [200, 500];
   const temperature = Math.round(minTemp + ((hash2 % 1000) / 1000) * (maxTemp - minTemp));
 
-  // Orbital period (10 to 10000 days)
-  const orbitalPeriod = Math.round(10 + ((hash >> 8) % 10000));
+  // Orbital period in days for a Sun-like star (Kepler's third law).
+  const orbitalPeriod = Math.round(365.25 * distance ** 1.5);
 
   // Rotation period (5 to 500 hours)
   const rotationPeriod = (5 + ((hash2 >> 8) % 495)).toFixed(1);
@@ -95,7 +95,7 @@ export function generatePlanetStats(seed, planetType) {
   return {
     gravity: `${gravity}g`,
     surfaceTemp: `${temperature}K`,
-    orbitalPeriod: `${orbitalPeriod} days`,
+    orbitalPeriod: `${orbitalPeriod.toLocaleString("en-US")} days`,
     rotationPeriod: `${rotationPeriod} hours`,
     atmosphere: planetType.hasAtmosphere ? gases : null,
   };
