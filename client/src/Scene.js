@@ -192,9 +192,7 @@ function SceneContent({
           count={view === "galaxy" ? 14000 : view === "solarSystem" || view === "planet" ? 5000 : 1200}
           factor={view === "galaxy" ? 2.4 : 3}
           saturation={0.75}
-          fade
           speed={0.0006}
-          color="#dce8ff"
         />
       )}
 

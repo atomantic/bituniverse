@@ -14,6 +14,9 @@ import { useFrame, useThree } from "@react-three/fiber";
 const useIsomorphicLayoutEffect =
   typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
+const HTML_EPS = 0.001;
+const MAX_Z_INDEX = 16777271;
+
 const _v1 = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
 const _v3 = new THREE.Vector3();
@@ -67,14 +70,13 @@ export function buildStarfieldData({
 }
 
 /**
- * Twinkling circular starfield ShaderMaterial (additive, vertex-colored, optional soft radial fade).
+ * Twinkling circular starfield ShaderMaterial (additive, vertex-colored, soft radial fade).
  */
 export class StarfieldMaterial extends THREE.ShaderMaterial {
-  constructor(fade = false) {
+  constructor() {
     super({
       uniforms: {
         time: { value: 0.0 },
-        fade: { value: fade ? 1.0 : 0.0 },
       },
       blending: THREE.AdditiveBlending,
       depthWrite: false,
@@ -92,14 +94,10 @@ export class StarfieldMaterial extends THREE.ShaderMaterial {
         }
       `,
       fragmentShader: /* glsl */ `
-        uniform float fade;
         varying vec3 vColor;
         void main() {
-          float opacity = 1.0;
-          if (fade == 1.0) {
-            float d = distance(gl_PointCoord, vec2(0.5, 0.5));
-            opacity = 1.0 / (1.0 + exp(16.0 * (d - 0.25)));
-          }
+          float d = distance(gl_PointCoord, vec2(0.5, 0.5));
+          float opacity = 1.0 / (1.0 + exp(16.0 * (d - 0.25)));
           gl_FragColor = vec4(vColor, opacity);
 
           #include <tonemapping_fragment>
@@ -120,7 +118,6 @@ export const Stars = forwardRef(function Stars(
     count = 5000,
     saturation = 0,
     factor = 4,
-    fade = false,
     speed = 1,
   },
   ref
@@ -140,11 +137,7 @@ export const Stars = forwardRef(function Stars(
     return geo;
   }, [radius, depth, count, saturation, factor]);
 
-  const material = useMemo(() => new StarfieldMaterial(fade), []);
-
-  useEffect(() => {
-    material.uniforms.fade.value = fade ? 1.0 : 0.0;
-  }, [material, fade]);
+  const material = useMemo(() => new StarfieldMaterial(), []);
 
   useEffect(() => () => geometry.dispose(), [geometry]);
   useEffect(() => () => material.dispose(), [material]);
@@ -161,27 +154,22 @@ export const Stars = forwardRef(function Stars(
  */
 export const OrbitControls = forwardRef(function OrbitControls(
   {
-    camera,
-    domElement,
     enableDamping = true,
-    onChange,
     onStart,
-    onEnd,
     ...restProps
   },
   ref
 ) {
   const invalidate = useThree((state) => state.invalidate);
-  const defaultCamera = useThree((state) => state.camera);
+  const camera = useThree((state) => state.camera);
   const gl = useThree((state) => state.gl);
   const events = useThree((state) => state.events);
 
-  const explCamera = camera || defaultCamera;
-  const explDomElement = domElement || events.connected || gl.domElement;
+  const domElement = events.connected || gl.domElement;
 
   const controls = useMemo(
-    () => new ThreeOrbitControls(explCamera),
-    [explCamera]
+    () => new ThreeOrbitControls(camera),
+    [camera]
   );
 
   useFrame(() => {
@@ -189,12 +177,12 @@ export const OrbitControls = forwardRef(function OrbitControls(
   }, -1);
 
   useEffect(() => {
-    if (!explDomElement) return undefined;
-    controls.connect(explDomElement);
+    if (!domElement) return undefined;
+    controls.connect(domElement);
     return () => {
       controls.disconnect();
     };
-  }, [controls, explDomElement]);
+  }, [controls, domElement]);
 
   useEffect(() => {
     return () => {
@@ -205,25 +193,14 @@ export const OrbitControls = forwardRef(function OrbitControls(
   }, [controls]);
 
   useEffect(() => {
-    const handleChange = (e) => {
-      invalidate();
-      if (onChange) onChange(e);
-    };
-    const handleStart = (e) => {
-      if (onStart) onStart(e);
-    };
-    const handleEnd = (e) => {
-      if (onEnd) onEnd(e);
-    };
+    const handleChange = () => invalidate();
     controls.addEventListener("change", handleChange);
-    controls.addEventListener("start", handleStart);
-    controls.addEventListener("end", handleEnd);
+    if (onStart) controls.addEventListener("start", onStart);
     return () => {
       controls.removeEventListener("change", handleChange);
-      controls.removeEventListener("start", handleStart);
-      controls.removeEventListener("end", handleEnd);
+      if (onStart) controls.removeEventListener("start", onStart);
     };
-  }, [controls, invalidate, onChange, onStart, onEnd]);
+  }, [controls, invalidate, onStart]);
 
   return (
     <primitive
@@ -258,21 +235,19 @@ export function isObjectBehindCamera(object, camera) {
 }
 
 /**
- * Maps an object's distance from the camera linearly onto zIndexRange.
+ * Maps an object's distance from the camera linearly onto [MAX_Z_INDEX, 0].
  */
-export function calculateObjectZIndex(object, camera, zIndexRange) {
+export function calculateObjectZIndex(object, camera) {
   if (
     camera instanceof THREE.PerspectiveCamera ||
     camera instanceof THREE.OrthographicCamera
   ) {
     const span = camera.far - camera.near;
-    if (span === 0) return Math.round(zIndexRange[0]);
+    if (span === 0) return MAX_Z_INDEX;
     const objectPos = _v1.setFromMatrixPosition(object.matrixWorld);
     const cameraPos = _v2.setFromMatrixPosition(camera.matrixWorld);
     const dist = objectPos.distanceTo(cameraPos);
-    const A = (zIndexRange[1] - zIndexRange[0]) / span;
-    const B = zIndexRange[1] - A * camera.far;
-    return Math.round(A * dist + B);
+    return Math.round(((camera.far - dist) / span) * MAX_Z_INDEX);
   }
   return undefined;
 }
@@ -280,14 +255,7 @@ export function calculateObjectZIndex(object, camera, zIndexRange) {
 /**
  * Synchronizes a projected HTML overlay element with a 3D anchor group.
  */
-export function updateHtmlOverlay(
-  el,
-  group,
-  camera,
-  size,
-  tracking,
-  { eps = 0.001, zIndexRange = [16777271, 0] } = {}
-) {
+export function updateHtmlOverlay(el, group, camera, size, tracking) {
   if (!el || !group) return false;
   camera.updateMatrixWorld();
   group.updateWorldMatrix(true, false);
@@ -303,9 +271,9 @@ export function updateHtmlOverlay(
   const moved =
     !tracking.initialized ||
     tracking.visible !== visible ||
-    Math.abs(tracking.zoom - camera.zoom) > eps ||
-    Math.abs(tracking.position[0] - vec[0]) > eps ||
-    Math.abs(tracking.position[1] - vec[1]) > eps;
+    Math.abs(tracking.zoom - camera.zoom) > HTML_EPS ||
+    Math.abs(tracking.position[0] - vec[0]) > HTML_EPS ||
+    Math.abs(tracking.position[1] - vec[1]) > HTML_EPS;
 
   if (!moved) return false;
 
@@ -314,7 +282,7 @@ export function updateHtmlOverlay(
     tracking.visible = visible;
   }
 
-  const zIndex = calculateObjectZIndex(group, camera, zIndexRange);
+  const zIndex = calculateObjectZIndex(group, camera);
   if (zIndex !== undefined) {
     el.style.zIndex = `${zIndex}`;
   }
@@ -328,18 +296,7 @@ export function updateHtmlOverlay(
 /**
  * Projects a DOM tooltip/label anchored to a 3D position in the R3F scene graph.
  */
-export const Html = forwardRef(function Html(
-  {
-    children,
-    eps = 0.001,
-    style,
-    className,
-    center = false,
-    zIndexRange = [16777271, 0],
-    ...groupProps
-  },
-  ref
-) {
+export function Html({ position, center = false, style, children }) {
   const { gl, camera, scene, size, events } = useThree();
   const elRef = useRef(null);
   const rootRef = useRef(null);
@@ -373,10 +330,7 @@ export const Html = forwardRef(function Html(
 
     if (groupRef.current) {
       scene.updateMatrixWorld();
-      updateHtmlOverlay(el, groupRef.current, camera, size, trackingRef.current, {
-        eps,
-        zIndexRange,
-      });
+      updateHtmlOverlay(el, groupRef.current, camera, size, trackingRef.current);
     }
 
     if (target) {
@@ -405,11 +359,7 @@ export const Html = forwardRef(function Html(
 
   useIsomorphicLayoutEffect(() => {
     if (!rootRef.current) return;
-    rootRef.current.render(
-      <div ref={ref} style={innerStyle} className={className}>
-        {children}
-      </div>
-    );
+    rootRef.current.render(<div style={innerStyle}>{children}</div>);
   });
 
   useFrame(() => {
@@ -418,10 +368,9 @@ export const Html = forwardRef(function Html(
       groupRef.current,
       camera,
       size,
-      trackingRef.current,
-      { eps, zIndexRange }
+      trackingRef.current
     );
   });
 
-  return <group ref={groupRef} {...groupProps} />;
-});
+  return <group ref={groupRef} position={position} />;
+}
