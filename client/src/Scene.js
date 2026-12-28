@@ -40,7 +40,7 @@ import {
   keyToLocation,
 } from "./utils/keyspaceHierarchy";
 import { RESET_CAMERA_EVENT, prefersReducedMotion } from "./utils/sceneKit";
-import { describeLocationContext, generateSystemPlanets } from "./utils/solarSystemData";
+import { describeLocationContext, generateSystemPlanets, planetSeed } from "./utils/solarSystemData";
 import "./explorer.css";
 
 export const CAMERA_EVENT = "bituniverse:camera";
@@ -313,7 +313,7 @@ export default function Scene({ view = "galaxy" }) {
     index === 0
       ? generateGalaxyName(params.galaxyId)
       : index === 2
-        ? generatePlanetName(params.galaxyId + params.starId + params.planetId)
+        ? generatePlanetName(planetSeed(params.galaxyId, params.starId, params.planetId))
         : index === 11
           ? range.start.toString(16).padStart(64, "0").slice(-8).toUpperCase()
           : levels[index].name + " " + Number(params[levels[index].paramName]).toLocaleString("en-US");

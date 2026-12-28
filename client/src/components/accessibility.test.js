@@ -90,6 +90,7 @@ describe("Accessibility semantics", () => {
         <Bookmarks active onClose={() => {}} currentPath="/galaxy/0" currentView="galaxy" currentLabel="Xaremias" />
       </StaticRouter>
     );
+    expect(bookmarksHtml).toContain('<button type="button" class="glass bookmark-add" aria-disabled="true">');
     expect(bookmarksHtml).toContain("Current location bookmarked");
     expect(bookmarksHtml).toContain('aria-current="location"');
     expect(bookmarksHtml).toContain('aria-label="Rename Favorite"');
@@ -137,6 +138,7 @@ describe("Accessibility semantics", () => {
         <BitEditor value={42n} move={() => {}} close={() => {}} />
       </StaticRouter>
     );
+    expect(editorHtml).toMatch(/<button type="button" class="glass" aria-disabled="true">Undo all<\/button>/);
     const matrixChunk = editorHtml.split('aria-label="256-bit binary matrix"')[1].split("</div>")[0];
     const bitButtons = matrixChunk.match(/<button[^>]*>/g) ?? [];
     expect(bitButtons).toHaveLength(256);

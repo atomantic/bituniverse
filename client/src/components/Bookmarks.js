@@ -38,13 +38,20 @@ function iconForView(view) {
   return HIERARCHY_BY_VIEW[view] ? view : "galaxy";
 }
 
-function BookmarkEntry({ bookmark, isCurrent, onNavigate, onDelete, onRename }) {
+function BookmarkEntry({ bookmark, isCurrent, onNavigate, onDelete, onRename, removeButtonRef }) {
   const [editing, setEditing] = useState(false);
   const [editValue, setEditValue] = useState(bookmark.name || bookmark.label);
   const inputRef = useRef(null);
+  const renameRef = useRef(null);
+  const restoreRenameFocus = useRef(false);
 
   useEffect(() => {
-    if (editing && inputRef.current) inputRef.current.focus();
+    if (editing) {
+      inputRef.current?.focus();
+    } else if (restoreRenameFocus.current) {
+      restoreRenameFocus.current = false;
+      renameRef.current?.focus();
+    }
   }, [editing]);
 
   const handleSubmitRename = () => {
@@ -74,9 +81,11 @@ function BookmarkEntry({ bookmark, isCurrent, onNavigate, onDelete, onRename }) 
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
+                restoreRenameFocus.current = true;
                 handleSubmitRename();
               } else if (e.key === "Escape") {
                 e.preventDefault();
+                restoreRenameFocus.current = true;
                 setEditing(false);
               }
               e.stopPropagation();
@@ -99,6 +108,7 @@ function BookmarkEntry({ bookmark, isCurrent, onNavigate, onDelete, onRename }) 
       <div className="list-actions">
         <button
           type="button"
+          ref={renameRef}
           className="list-icon-btn"
           aria-label={`Rename ${displayName}`}
           title="Rename"
@@ -112,6 +122,7 @@ function BookmarkEntry({ bookmark, isCurrent, onNavigate, onDelete, onRename }) 
         </button>
         <button
           type="button"
+          ref={removeButtonRef}
           className="list-icon-btn danger"
           aria-label={`Remove ${displayName}`}
           title="Remove"
@@ -132,6 +143,8 @@ export default function Bookmarks({ active, onClose, currentPath, currentView, c
   const navigate = useNavigate();
   const [bookmarks, setBookmarks] = useState(() => loadBookmarks());
   const [saved, setSaved] = useState(true);
+  const addButtonRef = useRef(null);
+  const removeButtons = useRef(new Map());
 
   useEffect(() => {
     setSaved(saveBookmarks(bookmarks));
@@ -152,9 +165,14 @@ export default function Bookmarks({ active, onClose, currentPath, currentView, c
     setBookmarks((prev) => [...prev, entry]);
   }, [currentPath, currentView, currentLabel, isCurrentBookmarked]);
 
-  const handleDelete = useCallback((id) => {
+  const handleDelete = (id) => {
+    const index = bookmarks.findIndex((bookmark) => bookmark.id === id);
+    // Bookmarks are displayed newest first. If the last row is removed, focus the row above it.
+    const neighbor = bookmarks[index - 1] ?? bookmarks[index + 1];
+    const nextButton = neighbor ? removeButtons.current.get(neighbor.id) : addButtonRef.current;
+    nextButton?.focus();
     setBookmarks((prev) => prev.filter((b) => b.id !== id));
-  }, []);
+  };
 
   const handleRename = useCallback((id, newName) => {
     setBookmarks((prev) => prev.map((b) => (b.id === id ? { ...b, name: newName } : b)));
@@ -193,7 +211,8 @@ export default function Bookmarks({ active, onClose, currentPath, currentView, c
         <button
           type="button"
           className={isCurrentBookmarked ? "glass bookmark-add" : "primary bookmark-add"}
-          disabled={isCurrentBookmarked}
+          ref={addButtonRef}
+          aria-disabled={isCurrentBookmarked}
           onClick={isCurrentBookmarked ? undefined : handleAdd}
         >
           <Icon name={isCurrentBookmarked ? "check" : "plus"} size={16} />
@@ -211,6 +230,10 @@ export default function Bookmarks({ active, onClose, currentPath, currentView, c
                 isCurrent={bookmark.path === currentPath}
                 onNavigate={handleNavigate}
                 onDelete={handleDelete}
+                removeButtonRef={(button) => {
+                  if (button) removeButtons.current.set(bookmark.id, button);
+                  else removeButtons.current.delete(bookmark.id);
+                }}
                 onRename={handleRename}
               />
             ))

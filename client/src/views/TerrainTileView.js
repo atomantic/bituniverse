@@ -15,6 +15,7 @@ import {
   motionTime,
 } from "../utils/sceneKit";
 import { isDragEvent, useHoverPick } from "../utils/sceneInteraction";
+import { planetSeed } from "../utils/solarSystemData";
 import { buildWoodlandGroundCover } from "../utils/woodlandGroundCover";
 import {
   liquidSurfaceVertexShader,
@@ -725,8 +726,8 @@ export default function TerrainTileView({
   const controlsRef = useRef();
 
   const cfg = LEVEL_CONFIG[level] || LEVEL_CONFIG.sector;
-  const planetSeed = `${params.galaxyId}${params.starId}${params.planetId}`;
-  const planetType = useMemo(() => getRandomPlanetType(planetSeed), [planetSeed]);
+  const seed = planetSeed(params.galaxyId, params.starId, params.planetId);
+  const planetType = useMemo(() => getRandomPlanetType(seed), [seed]);
   const theme = useMemo(() => getPlanetBiomeTheme(planetType.id), [planetType.id]);
   const seedStr = SEED_BUILDERS[level]?.(params) ?? "default";
   const seedVal = useMemo(() => hashString(seedStr), [seedStr]);

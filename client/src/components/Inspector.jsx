@@ -197,7 +197,12 @@ export function BitEditor({ value, move, close, onBitInspect }) {
         <button type="button" className="glass" onClick={copy}>
           {message}
         </button>
-        <button type="button" className="glass" disabled={original === value} onClick={undoAll}>
+        <button
+          type="button"
+          className="glass"
+          aria-disabled={original === value}
+          onClick={original === value ? undefined : undoAll}
+        >
           Undo all
         </button>
       </div>

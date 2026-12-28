@@ -241,6 +241,7 @@ export default function KeyLookup({ active, onClose, onTrace, onTarget }) {
       setHashError(false);
     }
     setText(baseline.text);
+    inputRef.current?.focus();
   };
 
   const handleOneStepExperiment = () => {
@@ -358,7 +359,7 @@ export default function KeyLookup({ active, onClose, onTrace, onTarget }) {
                   {example.label}
                 </button>
               ))}
-          {target && !isPending && (
+          {target && (
             <button
               type="button"
               className="chip lookup-tweak"
