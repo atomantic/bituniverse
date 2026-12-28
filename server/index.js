@@ -1,7 +1,9 @@
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
+import { pipeline } from "node:stream";
 import { fileURLToPath } from "node:url";
+import { createGzip } from "node:zlib";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_BUILD_DIR = path.resolve(__dirname, "../client/build");
@@ -93,11 +95,28 @@ async function resolveStaticFile(buildDir, requestPath) {
   return null;
 }
 
+function acceptsGzip(header = "") {
+  let wildcard = false;
+  for (const entry of header.toLowerCase().split(",")) {
+    const [coding, weight] = entry.trim().split(/\s*;\s*/);
+    const quality = weight === undefined ? 1 : Number(weight.match(/^q=(\d(?:\.\d{0,3})?)$/)?.[1]);
+    const accepted = quality > 0 && quality <= 1;
+    if (coding === "gzip") return accepted;
+    if (coding === "*") wildcard = accepted;
+  }
+  return wildcard;
+}
+
 function serveFile(req, res, filePath, stats) {
   const ext = path.extname(filePath).toLowerCase();
   const contentType = MIME_TYPES[ext] || "application/octet-stream";
   const lastModified = stats.mtime.toUTCString();
   const cacheControl = ext === ".html" ? "no-cache" : "public, max-age=0";
+
+  const compressible = contentType.startsWith("text/") ||
+    ["application/json", "application/xml", "image/svg+xml"].includes(contentType);
+  if (compressible) res.appendHeader("Vary", "Accept-Encoding");
+  const gzip = compressible && acceptsGzip(req.headers["accept-encoding"]);
 
   const ifModifiedSince = req.headers["if-modified-since"];
   if (ifModifiedSince) {
@@ -114,7 +133,7 @@ function serveFile(req, res, filePath, stats) {
 
   res.writeHead(200, {
     "Content-Type": contentType,
-    "Content-Length": stats.size,
+    ...(gzip ? { "Content-Encoding": "gzip" } : { "Content-Length": stats.size }),
     "Last-Modified": lastModified,
     "Cache-Control": cacheControl,
     "Accept-Ranges": "none",
@@ -126,19 +145,15 @@ function serveFile(req, res, filePath, stats) {
   }
 
   const stream = fs.createReadStream(filePath);
+  // pipeline also destroys the file stream when the client disconnects; by then
+  // the response is already destroyed, so only genuine read failures are logged.
   stream.on("error", (err) => {
-    logRequestError(req, err);
-    if (!res.headersSent) {
-      res.writeHead(500);
-      res.end("Internal Server Error");
-    } else {
-      res.destroy();
-    }
+    if (!res.destroyed) logRequestError(req, err);
   });
-  res.on("close", () => {
-    stream.destroy();
+  // pipeline destroys every stage on a read error or an early disconnect.
+  pipeline(gzip ? [stream, createGzip(), res] : [stream, res], (err) => {
+    if (err) res.destroy();
   });
-  stream.pipe(res);
 }
 
 export function createAppServer({ buildDir = DEFAULT_BUILD_DIR, allowedOrigins } = {}) {

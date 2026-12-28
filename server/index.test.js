@@ -5,6 +5,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
+import { randomBytes } from "node:crypto";
+import { gunzipSync } from "node:zlib";
 import { createAppServer } from "./index.js";
 
 function sendRequest(port, { method = "GET", path: reqPath = "/", headers = {} } = {}) {
@@ -21,10 +23,12 @@ function sendRequest(port, { method = "GET", path: reqPath = "/", headers = {} }
         const chunks = [];
         res.on("data", (chunk) => chunks.push(chunk));
         res.on("end", () => {
+          const bytes = Buffer.concat(chunks);
           resolve({
             status: res.statusCode,
             headers: res.headers,
-            body: Buffer.concat(chunks).toString("utf8"),
+            bytes,
+            body: bytes.toString("utf8"),
           });
         });
       }
@@ -150,6 +154,37 @@ describe("createAppServer", () => {
     assert.doesNotMatch(logged[0], /private-value|\?/);
   });
 
+  it("does not log a client disconnect as a failure", async () => {
+    const originalCreateReadStream = fs.createReadStream;
+    const originalConsoleError = console.error;
+    const logged = [];
+    let markClosed;
+    // A file stream that sends one chunk and then stalls until it is destroyed.
+    // The chunk is random so gzip emits output before the stream ends.
+    fs.createReadStream = () => {
+      const stream = new Readable({ read() {} });
+      stream.push(randomBytes(1024 * 1024));
+      stream.once("close", markClosed);
+      return stream;
+    };
+    console.error = (...args) => logged.push(args.join(" "));
+
+    try {
+      for (const headers of [{}, { "Accept-Encoding": "gzip" }]) {
+        const closed = new Promise((resolve) => { markClosed = resolve; });
+        const req = http.get({ hostname: "127.0.0.1", port, path: "/assets/app.js", headers });
+        req.on("error", () => {});
+        req.on("response", () => req.destroy());
+        await closed;
+      }
+    } finally {
+      fs.createReadStream = originalCreateReadStream;
+      console.error = originalConsoleError;
+    }
+
+    assert.deepEqual(logged, []);
+  });
+
   it("logs request handler failures and keeps the existing 500 response", async () => {
     const originalStat = fs.promises.stat;
     const originalConsoleError = console.error;
@@ -201,6 +236,44 @@ describe("createAppServer", () => {
     }
   });
 
+  it("negotiates gzip for scripts and preserves the original bytes otherwise", async () => {
+    const path = "/assets/app.js";
+    const original = Buffer.from("console.log('app');");
+    const headers = { "Accept-Encoding": "br, GZip;q=0.8", Origin: "https://allowed.example" };
+    const compressed = await sendRequest(port, { path, headers });
+    assert.equal(compressed.headers["content-encoding"], "gzip");
+    assert.equal(compressed.headers["content-length"], undefined);
+    assert.equal(compressed.headers.vary, "Origin, Accept-Encoding");
+    assert.deepEqual(gunzipSync(compressed.bytes), original);
+
+    const wildcard = await sendRequest(port, { path, headers: { "Accept-Encoding": "*" } });
+    assert.equal(wildcard.headers["content-encoding"], "gzip");
+    for (const headers of [{}, { "Accept-Encoding": "gzip;q=0, *" }, { "Accept-Encoding": "br" }]) {
+      const plain = await sendRequest(port, { path, headers });
+      assert.equal(plain.headers["content-encoding"], undefined);
+      assert.equal(Number(plain.headers["content-length"]), original.length);
+      assert.equal(plain.headers.vary, "Accept-Encoding");
+      assert.deepEqual(plain.bytes, original);
+    }
+  });
+
+  it("leaves fonts uncompressed and respects HEAD and conditional requests", async () => {
+    const headers = { "Accept-Encoding": "gzip" };
+    const font = await sendRequest(port, { path: "/assets/font.woff2", headers });
+    assert.equal(font.headers["content-encoding"], undefined);
+    assert.equal(Number(font.headers["content-length"]), font.bytes.length);
+
+    const head = await sendRequest(port, { method: "HEAD", headers });
+    assert.equal(head.headers["content-encoding"], "gzip");
+    assert.equal(head.body, "");
+    const cached = await sendRequest(port, {
+      headers: { ...headers, "If-Modified-Since": head.headers["last-modified"] },
+    });
+    assert.equal(cached.status, 304);
+    assert.equal(cached.headers.vary, "Accept-Encoding");
+    assert.equal(cached.body, "");
+  });
+
   it("supports HEAD requests without response body", async () => {
     const res = await sendRequest(port, { method: "HEAD", path: "/assets/app.js" });
     assert.equal(res.status, 200);
@@ -230,7 +303,7 @@ describe("createAppServer", () => {
     });
     assert.equal(allowed.status, 200);
     assert.equal(allowed.headers["access-control-allow-origin"], "https://other.example");
-    assert.equal(allowed.headers["vary"], "Origin");
+    assert.equal(allowed.headers["vary"], "Origin, Accept-Encoding");
     assert.equal(allowed.headers["access-control-allow-methods"], "GET, HEAD, OPTIONS");
     assert.equal(allowed.headers["access-control-allow-headers"], "Content-Type, Authorization");
     assert.equal(allowed.headers["access-control-expose-headers"], "Content-Type");
@@ -241,7 +314,7 @@ describe("createAppServer", () => {
     });
     assert.equal(disallowed.status, 200);
     assert.equal(disallowed.headers["access-control-allow-origin"], undefined);
-    assert.equal(disallowed.headers["vary"], undefined);
+    assert.equal(disallowed.headers["vary"], "Accept-Encoding");
 
     const sameOrigin = await sendRequest(port, { path: "/" });
     assert.equal(sameOrigin.status, 200);
