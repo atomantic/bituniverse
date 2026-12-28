@@ -386,7 +386,7 @@ export default function KeyLookup({ active, onClose, onTrace, onTarget }) {
                 </div>
                 <span className="lookup-galaxy-id">
                   Galaxy #{target.galaxyId.toLocaleString("en-US")}
-                  {!validSecp256k1 && " · Outside secp256k1"}
+                  {!validSecp256k1 && " · Outside Bitcoin private key range"}
                 </span>
               </div>
               <BitFingerprintStrip
