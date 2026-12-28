@@ -4,7 +4,7 @@ import { OrbitControls } from "../components/3d/ScenePrimitives";
 import SceneCallout from "../components/3d/SceneCallout";
 import * as THREE from "three";
 import { useParams, useNavigate } from "../utils/router";
-import { NUM_STARS } from "../config/renderConfig";
+import { buildHierarchyPath } from "../utils/keyspaceHierarchy";
 import ProceduralPlanet from "../components/3d/ProceduralPlanet";
 import { hashString } from "../config/planetTypes";
 import { ORBIT_CONTROLS } from "../config/renderConfig";
@@ -490,7 +490,7 @@ function SolarSystem({
   const handlePlanetClick = (planet) => {
     if (!interactive) return;
     onPlanetHover?.(planet);
-    navigate(`/galaxy/${galaxyId}/star/${starId}/planet/${planet.id}`);
+    navigate(buildHierarchyPath("planet", { galaxyId, starId, planetId: planet.id }));
   };
 
   return (
@@ -566,18 +566,6 @@ export default function SolarSystemView({
   onStarHover,
 }) {
   const { galaxyId, starId } = useParams();
-  const navigate = useNavigate();
-
-  useEffect(() => {
-    if (!galaxyId || !starId) {
-      navigate("/");
-      return;
-    }
-    const starIdNum = parseInt(starId, 10);
-    if (isNaN(starIdNum) || starIdNum < 0 || starIdNum >= NUM_STARS) {
-      navigate(`/galaxy/${galaxyId}/star/0`);
-    }
-  }, [galaxyId, starId, navigate]);
 
   return (
     <SolarSystem

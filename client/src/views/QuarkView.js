@@ -5,7 +5,7 @@ import { OrbitControls } from "../components/3d/ScenePrimitives";
 import SceneCallout from "../components/3d/SceneCallout";
 import { useParams, useNavigate, useLocation } from "../utils/router";
 import { hashString } from "../config/planetTypes";
-import { computeHexKey } from "../utils/keyspaceHierarchy";
+import { buildHierarchyPath, resolveLocation, VISIBLE_STRINGS } from "../utils/keyspaceHierarchy";
 import { hexToBits } from "../utils/bitcoinKeyUtils";
 import {
   CameraArrival,
@@ -25,8 +25,11 @@ import {
   quantumFieldFragmentShader,
 } from "../shaders/CosmicShaders";
 
-// Matches VISIBLE_STRINGS = 500 in keyspaceHierarchy.js
-const STRING_COUNT = 500;
+const STRING_COUNT = VISIBLE_STRINGS;
+
+function formatHexKey(start) {
+  return start.toString(16).padStart(64, "0").toUpperCase();
+}
 
 // Reserve 0–255 for bits so both target types use stable numeric hover values.
 const SIBLING_HOVER_OFFSET = 256;
@@ -518,77 +521,20 @@ export default function QuarkView({
   const hoveredSibling = picked !== null && picked >= SIBLING_HOVER_OFFSET
     ? picked - SIBLING_HOVER_OFFSET
     : null;
-  const displayedStringId = hoveredSibling !== null ? hoveredSibling : activeStringNum;
 
   const currentHexKey = useMemo(
-    () =>
-      computeHexKey(
-        galaxyId,
-        starId,
-        planetId,
-        regionId,
-        sectorId,
-        areaId,
-        groundId,
-        grainId,
-        moleculeId,
-        atomId,
-        quarkId,
-        activeStringNum
-      ),
-    [
-      galaxyId,
-      starId,
-      planetId,
-      regionId,
-      sectorId,
-      areaId,
-      groundId,
-      grainId,
-      moleculeId,
-      atomId,
-      quarkId,
-      activeStringNum,
-    ]
+    () => formatHexKey(resolveLocation("quark", { ...params, stringId }).start),
+    [params, stringId]
   );
 
   const activeHexKey = useMemo(
     () =>
       hoveredSibling !== null
-        ? computeHexKey(
-            galaxyId,
-            starId,
-            planetId,
-            regionId,
-            sectorId,
-            areaId,
-            groundId,
-            grainId,
-            moleculeId,
-            atomId,
-            quarkId,
-            displayedStringId
-          )
+        ? formatHexKey(resolveLocation("quark", { ...params, stringId: hoveredSibling }).start)
         : currentHexKey,
-    [
-      hoveredSibling,
-      currentHexKey,
-      galaxyId,
-      starId,
-      planetId,
-      regionId,
-      sectorId,
-      areaId,
-      groundId,
-      grainId,
-      moleculeId,
-      atomId,
-      quarkId,
-      displayedStringId,
-    ]
+    [hoveredSibling, currentHexKey, params]
   );
 
-  const baseQuarkPath = `/galaxy/${galaxyId}/star/${starId}/planet/${planetId}/region/${regionId}/sector/${sectorId}/area/${areaId}/ground/${groundId}/grain/${grainId}/molecule/${moleculeId}/atom/${atomId}/quark/${quarkId}`;
   const seedStr = `${galaxyId}:${starId}:${planetId}:r${regionId}:s${sectorId}:a${areaId}:g${groundId}:gr${grainId}:m${moleculeId}:a${atomId}:q${quarkId}`;
   const seedVal = useMemo(() => hashString(seedStr), [seedStr]);
 
@@ -610,9 +556,9 @@ export default function QuarkView({
 
   const handleStringSelect = useCallback(
     (idx) => {
-      navigate(`${baseQuarkPath}/string/${idx}`);
+      navigate(buildHierarchyPath("quark", { ...params, stringId: idx }));
     },
-    [navigate, baseQuarkPath]
+    [navigate, params]
   );
 
   return (
