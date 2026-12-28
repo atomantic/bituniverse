@@ -798,9 +798,12 @@ header .actions {
   line-height: 1.55;
 }
 .panel .dismiss {
-  position: absolute;
-  right: 18px;
-  top: 18px;
+  position: sticky;
+  float: right;
+  top: -10px;
+  margin: -10px -10px 0 0;
+  z-index: 3;
+  background: #101221;
   width: 36px;
   height: 36px;
 }
@@ -1317,6 +1320,10 @@ header .actions {
   width: min(760px, 100%);
   padding: 20px 26px;
 }
+.panel.compare .dismiss {
+  top: -2px;
+  margin: -2px -8px 0 0;
+}
 .panel.compare h2 {
   font-size: 26px;
   margin: 4px 0 8px;
@@ -1583,6 +1590,12 @@ header .actions {
   width: min(490px, 100%);
   display: flex;
   flex-direction: column;
+}
+.panel.list-panel .dismiss {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  margin: 0;
 }
 .panel.list-panel h2 {
   margin-bottom: 10px;
@@ -1853,6 +1866,11 @@ header .actions {
   }
   .stage .details {
     font-size: 13px;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .stage .details b {
+    display: none;
   }
   .track span {
     width: 38px;
@@ -1950,8 +1968,17 @@ header .actions {
     font-size: 24px;
   }
   .panel .dismiss {
+    top: -8px;
+    margin: -8px -8px 0 0;
+  }
+  .panel.compare .dismiss {
+    top: -6px;
+    margin: -6px -2px 0 0;
+  }
+  .panel.list-panel .dismiss {
     top: 12px;
     right: 12px;
+    margin: 0;
   }
   .panel select,
   .lookup .primary,
@@ -2198,7 +2225,7 @@ header .actions {
 .stage .auto-stop span {
   color: var(--lilac);
 }
-@media (max-width: 960px) {
+@media (max-width: 1080px) {
   .stage .auto-stop {
     top: 74px;
   }
