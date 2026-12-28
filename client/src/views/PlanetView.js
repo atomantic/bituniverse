@@ -5,17 +5,13 @@ import { OrbitControls } from "../components/3d/ScenePrimitives";
 import SceneCallout from "../components/3d/SceneCallout";
 import { useParams, useNavigate } from "../utils/router";
 import ProceduralPlanet from "../components/3d/ProceduralPlanet";
-import {
-  getRandomPlanetType,
-  hashString,
-} from "../config/planetTypes";
 import { ORBIT_CONTROLS } from "../config/renderConfig";
 import {
   CameraArrival,
-  createSeededRandom,
   motionTime,
 } from "../utils/sceneKit";
 import { isDragEvent, useHoverPick } from "../utils/sceneInteraction";
+import { describePlanet } from "../utils/solarSystemData";
 
 const LAT_DIVISIONS = 7;
 const LON_DIVISIONS = 7;
@@ -237,31 +233,21 @@ function RegionScannerGrid({
 }
 
 // Orbiting planetary moon(s) for cinematic depth in PlanetView
-function OrbitingMoons({ planetRadius, seed }) {
+function OrbitingMoons({ planet, planetRadius }) {
   const moonRefs = useRef([]);
-  const moons = useMemo(() => {
-    const rand = createSeededRandom(`heroMoons:${seed}`);
-    const count = 1 + (rand() > 0.45 ? 1 : 0);
-    return Array.from({ length: count }, (_, idx) => ({
-      radius: planetRadius * (0.11 + rand() * 0.08),
-      distance: planetRadius * (2.5 + idx * 1.15),
-      speed: 0.14 - idx * 0.04,
-      offset: rand() * Math.PI * 2,
-      tilt: (rand() - 0.5) * 0.35,
-      color: idx === 0 ? "#c8cdd9" : "#d4b594",
-    }));
-  }, [planetRadius, seed]);
+  const { moons, size, seed } = planet;
 
   useFrame(({ clock }) => {
     const t = motionTime(clock);
-    moons.forEach((m, idx) => {
+    moons.forEach((moon, idx) => {
       const mesh = moonRefs.current[idx];
       if (!mesh) return;
-      const a = m.offset + t * m.speed;
+      const a = moon.offset + t * (0.14 - idx * 0.04);
+      const distance = planetRadius * (2.5 + idx * 1.15);
       mesh.position.set(
-        Math.cos(a) * m.distance,
-        Math.sin(a) * m.tilt * m.distance,
-        Math.sin(a) * m.distance
+        Math.cos(a) * distance,
+        Math.sin(a) * moon.tilt * distance,
+        Math.sin(a) * distance
       );
       mesh.rotation.y = t * 0.12;
     });
@@ -269,7 +255,7 @@ function OrbitingMoons({ planetRadius, seed }) {
 
   return (
     <>
-      {moons.map((m, idx) => (
+      {moons.map((moon, idx) => (
         <group
           key={idx}
           ref={(el) => {
@@ -277,9 +263,9 @@ function OrbitingMoons({ planetRadius, seed }) {
           }}
         >
           <ProceduralPlanet
-            radius={m.radius}
+            radius={moon.radius / size * planetRadius}
             seed={`${seed}:moon${idx}`}
-            color={m.color}
+            color={moon.color}
             type={7}
             lightPos={HERO_LIGHT_POS}
             hasAtmosphere={false}
@@ -299,36 +285,17 @@ export default function PlanetView({ interactive = true, onPlanetHover, onRegion
   const navigate = useNavigate();
   const controlsRef = useRef();
 
-  const planetData = useMemo(() => {
-    const planetSeed = `${galaxyId}${starId}${planetId}`;
-    const planetType = getRandomPlanetType(planetSeed);
-    const [minSize, maxSize] = planetType.sizeRange;
-    const h = hashString(planetSeed);
-    const size = minSize + ((h % 100) / 100) * (maxSize - minSize);
-    return {
-      id: planetId,
-      type: planetType.id,
-      name: planetType.name,
-      size,
-      seed: planetSeed,
-      hasAtmosphere: planetType.hasAtmosphere,
-      atmosphereOpacity: planetType.atmosphereOpacity,
-      atmosphereColor: planetType.atmosphereColor,
-      metalness: planetType.metalness,
-      roughness: planetType.roughness,
-      terrainExaggeration: planetType.terrainExaggeration,
-      distance: 18 + parseInt(planetId || "0", 10) * 13.5,
-      rotationSpeed: 0.14 + ((h >> 6) % 20) / 100,
-      planetTypeConfig: planetType,
-    };
-  }, [galaxyId, starId, planetId]);
+  const planet = useMemo(
+    () => describePlanet(galaxyId, starId, planetId),
+    [galaxyId, starId, planetId]
+  );
 
   // Normalized hero display radius so small dwarf planets and huge gas giants both frame grandly
   const planetRadius = 11.5;
 
   useEffect(() => {
-    onPlanetHover?.(planetData);
-  }, [planetData, onPlanetHover]);
+    onPlanetHover?.(planet);
+  }, [planet, onPlanetHover]);
 
   const handleZoneHover = useCallback(
     (idx) => {
@@ -389,23 +356,23 @@ export default function PlanetView({ interactive = true, onPlanetHover, onRegion
 
       <ProceduralPlanet
         radius={planetRadius}
-        seed={planetData.seed}
-        type={planetData.type}
-        planetTypeConfig={planetData.planetTypeConfig}
+        seed={planet.seed}
+        type={planet.type}
+        planetTypeConfig={planet.planetTypeConfig}
         lightPos={HERO_LIGHT_POS}
-        hasAtmosphere={planetData.hasAtmosphere}
-        atmosphereOpacity={planetData.atmosphereOpacity}
-        atmosphereColor={planetData.atmosphereColor}
-        rotationSpeed={planetData.rotationSpeed}
+        hasAtmosphere={planet.hasAtmosphere}
+        atmosphereOpacity={planet.atmosphereOpacity}
+        atmosphereColor={planet.atmosphereColor}
+        rotationSpeed={planet.rotationSpeed}
         detail={72}
         isSelected
       />
 
-      <OrbitingMoons planetRadius={planetRadius} seed={planetData.seed} />
+      <OrbitingMoons planet={planet} planetRadius={planetRadius} />
 
       <RegionScannerGrid
         planetRadius={planetRadius}
-        resetKey={planetData.seed}
+        resetKey={planet.seed}
         interactive={interactive}
         onZoneHover={handleZoneHover}
         onZoneClick={handleZoneClick}
