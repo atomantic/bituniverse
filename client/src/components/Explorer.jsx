@@ -42,12 +42,24 @@ export function Rail({ index, move }) {
   const [focused, setFocused] = useState(null);
   useEffect(() => {
     const bar = track.current;
-    const active = bar.children[index];
+    const active = bar?.children[index];
+    if (!bar || !active) return;
     if (bar.contains(document.activeElement)) active.focus({ preventScroll: true });
     bar.scrollTo({
       left: active.offsetLeft + (active.offsetWidth - bar.clientWidth) / 2,
       behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
     });
+  }, [index]);
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    const center = () => {
+      const bar = track.current;
+      const active = bar?.children[index];
+      if (!bar || !active) return;
+      bar.scrollLeft = active.offsetLeft + (active.offsetWidth - bar.clientWidth) / 2;
+    };
+    window.addEventListener("resize", center);
+    return () => window.removeEventListener("resize", center);
   }, [index]);
   function browse(event, i) {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
