@@ -18,7 +18,7 @@ const fakeRenderer = (canvas) => ({
   domElement: canvas,
   xr: { addEventListener() {}, removeEventListener() {}, setAnimationLoop() {} },
   shadowMap: {},
-  capabilities: { isWebGL2: true, maxSamples: 4, getMaxAnisotropy: () => 1 },
+  capabilities: { maxSamples: 4, getMaxAnisotropy: () => 1 },
   getPixelRatio: () => 1,
   setPixelRatio() {},
   setSize() {},
