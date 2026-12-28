@@ -39,10 +39,9 @@ import {
   STARS_PER_GALAXY,
   keyToLocation,
 } from "./utils/keyspaceHierarchy";
-import { RESET_CAMERA_EVENT } from "./utils/sceneKit";
+import { RESET_CAMERA_EVENT, prefersReducedMotion } from "./utils/sceneKit";
 import { describeLocationContext, generateSystemPlanets } from "./utils/solarSystemData";
 import "./explorer.css";
-import { prefersReducedMotion } from "./utils/sceneKit";
 
 export const CAMERA_EVENT = "bituniverse:camera";
 function onCamera(command) {
