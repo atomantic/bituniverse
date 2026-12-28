@@ -17,7 +17,7 @@ import {
   quantumFieldFragmentShader,
 } from "../shaders/CosmicShaders";
 
-// Matches VISIBLE_QUARKS = 500 in keyspaceHierarchy.js
+// Matches VISIBLE_STRINGS = 500 in keyspaceHierarchy.js
 const QUARK_COUNT = 500;
 const NUCLEUS_RADIUS = 5.6;
 

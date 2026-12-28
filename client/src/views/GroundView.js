@@ -15,7 +15,7 @@ import {
 } from "../utils/sceneKit";
 import { isDragEvent, useHoverPick } from "../utils/sceneInteraction";
 
-// Matches VISIBLE_GRAINS = 2000 in keyspaceHierarchy.js
+// Matches VISIBLE_MOLECULES = 2000 in keyspaceHierarchy.js
 const GRAIN_COUNT = 2000;
 const BED_SIZE = 18;
 const MINERAL_TYPES = ["Quartz Crystal", "Feldspar Shard", "Silica Grain", "Obsidian Micro-Facet", "Mica Flake"];
