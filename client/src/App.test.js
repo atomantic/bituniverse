@@ -47,6 +47,7 @@ afterEach(async () => {
   document.body.innerHTML = "";
   vi.useRealTimers();
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
 });
 
 describe("App", () => {
@@ -214,5 +215,52 @@ describe("App", () => {
     await fireKey("a", { repeat: false, timeStamp: t + 10 });
     await wait(4000);
     expect(at().split("/").length).toBe(5);
+  });
+
+  it("stops a guided tour on browser back (popstate)", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    await open("/galaxy/7");
+    await press("t");
+    expect(at()).toBe("/galaxy/0");
+    await wait(5500);
+    expect(at()).toBe("/galaxy/0/star/42");
+    expect(button("End tour")).toBeTruthy();
+
+    await act(async () => window.history.back());
+    expect(at()).toBe("/galaxy/7");
+    expect(button("End tour")).toBeUndefined();
+
+    await wait(20000);
+    expect(at()).toBe("/galaxy/7");
+  });
+
+  it("stops auto-explore on browser back and replaces history on subsequent steps", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    const pushSpy = vi.spyOn(window.history, "pushState");
+    const replaceSpy = vi.spyOn(window.history, "replaceState");
+
+    await open("/galaxy/7");
+    pushSpy.mockClear();
+    replaceSpy.mockClear();
+
+    await press("a");
+    expect(pushSpy).toHaveBeenCalledTimes(1);
+    expect(replaceSpy).not.toHaveBeenCalled();
+    expect(at().split("/").length).toBe(3);
+
+    await wait(4000);
+    expect(at().split("/").length).toBe(5);
+    await wait(3500);
+    expect(at().split("/").length).toBe(7);
+    expect(pushSpy).toHaveBeenCalledTimes(1);
+    expect(replaceSpy).toHaveBeenCalledTimes(2);
+    expect(document.querySelector(".auto-stop")).toBeTruthy();
+
+    await act(async () => window.history.back());
+    expect(at()).toBe("/galaxy/7");
+    expect(document.querySelector(".auto-stop")).toBeNull();
+
+    await wait(20000);
+    expect(at()).toBe("/galaxy/7");
   });
 });

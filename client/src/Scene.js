@@ -402,6 +402,15 @@ export default function Scene({ view = "galaxy" }) {
     navigate(resolveLocation("galaxy", destination).path, { replace: true });
   }, [hash, navigate]);
 
+  useEffect(() => {
+    const stop = () => {
+      setTour(null);
+      show((p) => (p === "auto" ? null : p));
+    };
+    window.addEventListener("popstate", stop);
+    return () => window.removeEventListener("popstate", stop);
+  }, []);
+
   const move = useCallback(
     (i) => {
       if (!levels[i]) return;
