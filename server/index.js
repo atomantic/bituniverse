@@ -237,7 +237,7 @@ const isDirectRun =
 if (isDirectRun) {
   const PORT = process.env.PORT || 3233;
   const server = createAppServer();
-  server.listen(PORT, () => {
+  server.listen(PORT, process.env.HOST, () => {
     console.log(`🚀 bituniverse server listening on port ${PORT}`);
   });
 }
