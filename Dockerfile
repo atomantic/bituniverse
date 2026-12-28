@@ -11,14 +11,11 @@ FROM --platform=$TARGETPLATFORM node:26-alpine
 WORKDIR /app
 
 # Copy server files
-COPY server/ ./server/
-COPY package.json ./
+COPY --chown=1000:1000 server/ ./server/
+COPY --chown=1000:1000 package.json ./
 
 # Copy built client files
-COPY --from=client-builder /app/build ./client/build
-
-# Set ownership of the app directory to UID 1000
-RUN chown -R 1000:1000 /app
+COPY --chown=1000:1000 --from=client-builder /app/build ./client/build
 
 # Switch to non-root user
 USER 1000
