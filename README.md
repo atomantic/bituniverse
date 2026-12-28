@@ -16,7 +16,7 @@
 
 ## Take a trip
 
-1. Start **Guided tour** or press **T**. Use the bottom row to jump between scales. On a phone, swipe the row to reveal more stops. Drag to orbit, pinch to zoom, and tap an object to enter it.
+1. Start **Guided tour** or press **T**. Use the bottom row to jump between scales. On a phone, swipe the row to reveal more stops. Press **Pause** to drag and zoom. End the tour to tap an object and enter it.
 2. At the last stop, choose **Inspect bits**. Flip the top left square. The number changes by 2²⁵⁵, moving you about 500 billion galaxies. **Undo all** returns to the original point.
 3. Open **Find a location** with **F** or from **Tools**. Type a public phrase and choose **Trace route**. The browser hashes your text locally using SHA-256, available over HTTPS or localhost. Try changing a single letter.
 4. **Share location** offers a link to a single stop or a complete playable tour. The destination is public. The original phrase stays out of the link.
@@ -60,7 +60,7 @@ There are one trillion full galaxy intervals and one small remainder. Whole-numb
 - **12-Layer 3D Descent** — Fly from galaxies to stars, planets, terrain, sand grains, crystal lattices, molecules, quarks, and individual 256-bit values.
 - **Procedural Determinism** — Zero stored universe data: every coordinate deterministically generates the exact same cosmic, geological, and quantum structure.
 - **Custom GLSL Shaders & Adaptive Bloom** — GPU simplex/fBm photospheres, multi-biome planets with Rayleigh atmospheric scattering, Cassini ring shadows, animated liquid/magma shaders, and quantum probability clouds.
-- **Live 256-Bit Bitcoin Key Inspector** — At the deepest layer, inspect all 256 bits materialized in 3D and as a 16×16 binary matrix, check scalar validity and the count of ones and zeros, copy the 64-character hex key, or step through sequential keys (`←` / `→`) and watch the bits flip live.
+- **Live 256-Bit Bitcoin Key Inspector** — At the deepest layer, inspect all 256 bits materialized in 3D and as a 16×16 binary matrix, check whether it is in the Bitcoin private key range and the count of ones and zeros, and copy the 64-character hex key. With the inspector closed, `←` / `→` step through sequential keys and the 3D bits update live.
 - **Deep-Linkable URLs & Built-in Tools** — Every location down to a single key is shareable by URL, alongside Guided Tour (`t`), Key Lookup (`f`), Brute-Force Calculator (`b`), Scale Comparison (`x`), Bookmarks (`k`), History (`h`), and Auto-Explore (`a`).
 
 ---

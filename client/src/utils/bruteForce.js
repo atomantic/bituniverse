@@ -9,7 +9,7 @@ const SECONDS_PER_YEAR = 3.156e7;
 export const COMPUTER_PRESETS = [
   { label: "1 laptop", value: 1, rate: 1e6 },
   { label: "1,000 gaming PCs", value: 1000, rate: 1e9 },
-  { label: "Bitcoin network", value: 1, rate: 6e20 },
+  { label: "Bitcoin network", value: 1, rate: 1e21 },
   { label: "All computers on Earth", value: 1e9, rate: 1e12 },
   { label: "Every atom in the universe is a computer", value: 1e80, rate: 1e12, everyAtom: true },
 ];

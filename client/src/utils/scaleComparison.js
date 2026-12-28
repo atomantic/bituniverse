@@ -24,8 +24,8 @@ export const SCALE_QUANTITIES = [
     id: "btc-used",
     label: "Used Bitcoin addresses (ever)",
     phrase: "every Bitcoin address ever used",
-    log10: 8.65,
-    note: "~4.5 × 10⁸",
+    log10: 9.19,
+    note: "~1.6 billion",
     flavor: "btc",
   },
   {
