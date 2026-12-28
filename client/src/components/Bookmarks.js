@@ -148,8 +148,22 @@ export default function Bookmarks({ active, onClose, currentPath, currentView, c
   const navigate = useNavigate();
   const [bookmarks, setBookmarks] = useState(() => loadBookmarks());
   const [saved, setSaved] = useState(true);
+  const [removed, setRemoved] = useState(null);
   const addButtonRef = useRef(null);
+  const undoRef = useRef(null);
   const removeButtons = useRef(new Map());
+  const restoreFocusIdRef = useRef(null);
+
+  useEffect(() => {
+    if (removed) {
+      undoRef.current?.focus();
+    } else if (restoreFocusIdRef.current != null) {
+      const targetId = restoreFocusIdRef.current;
+      restoreFocusIdRef.current = null;
+      const targetButton = removeButtons.current.get(targetId) ?? addButtonRef.current;
+      targetButton?.focus();
+    }
+  }, [removed]);
 
   const update = useCallback((change) => {
     const next = change(loadBookmarks());
@@ -161,6 +175,7 @@ export default function Bookmarks({ active, onClose, currentPath, currentView, c
 
   const handleAdd = useCallback(() => {
     if (isCurrentBookmarked) return;
+    if (removed?.path === currentPath) setRemoved(null);
     const entry = {
       id: Date.now(),
       path: currentPath,
@@ -170,16 +185,26 @@ export default function Bookmarks({ active, onClose, currentPath, currentView, c
       timestamp: Date.now(),
     };
     update((prev) => (prev.some((b) => b.path === currentPath) ? prev : [...prev, entry]));
-  }, [currentPath, currentView, currentLabel, isCurrentBookmarked, update]);
+  }, [currentPath, currentView, currentLabel, isCurrentBookmarked, removed, update]);
 
   const handleDelete = (id) => {
-    const index = bookmarks.findIndex((bookmark) => bookmark.id === id);
-    // Bookmarks are displayed newest first. If the last row is removed, focus the row above it.
-    const neighbor = bookmarks[index - 1] ?? bookmarks[index + 1];
-    const nextButton = neighbor ? removeButtons.current.get(neighbor.id) : addButtonRef.current;
-    nextButton?.focus();
+    const target = bookmarks.find((bookmark) => bookmark.id === id);
+    if (!target) return;
+    setRemoved(target);
     update((prev) => prev.filter((b) => b.id !== id));
   };
+
+  const handleUndo = useCallback(() => {
+    if (!removed) return;
+    const entry = removed;
+    restoreFocusIdRef.current = entry.id;
+    setRemoved(null);
+    update((prev) =>
+      prev.some((b) => b.id === entry.id || b.path === entry.path)
+        ? prev
+        : [...prev, entry].sort((a, b) => a.id - b.id),
+    );
+  }, [removed, update]);
 
   const handleRename = useCallback(
     (id, newName) => {
@@ -228,6 +253,17 @@ export default function Bookmarks({ active, onClose, currentPath, currentView, c
           <Icon name={isCurrentBookmarked ? "check" : "plus"} size={16} />
           {isCurrentBookmarked ? "Current location bookmarked" : "Bookmark this location"}
         </button>
+
+        {removed && (
+          <div className="bookmark-undo" role="status">
+            <span className="bookmark-undo-label">
+              Removed <span className="bookmark-undo-name">{removed.name || removed.label}</span>
+            </span>
+            <button type="button" ref={undoRef} className="chip" onClick={handleUndo}>
+              Undo
+            </button>
+          </div>
+        )}
 
         <div className="list-scroll">
           {bookmarks.length === 0 ? (
