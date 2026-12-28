@@ -5,45 +5,37 @@ React frontend for bituniverse, built with Three.js and React Three Fiber.
 ## Development
 
 ```bash
-npm start    # start Vite dev server on port 3218 (proxies /api to :3233)
+npm start    # start Vite dev server on port 3218
 npm test     # run tests (Vitest)
 npm run build # production build to /build
 ```
 
 ## Key Dependencies
 
+- **react** / **react-dom** — UI framework
+- **three** — 3D WebGL engine
 - **@react-three/fiber** — React renderer for Three.js
-- **@react-three/drei** — Helpers for R3F (OrbitControls, Stars)
-- **@react-three/postprocessing** — Post-processing effects (Bloom)
-- **@mui/material** — UI components
+- **@fontsource-variable/inter** / **@fontsource-variable/space-grotesk** — Self-hosted UI & display typography
 
 ## Directory Structure
 
 ```
 src/
 ├── components/
-│   ├── 3d/           # Three.js mesh components
-│   │   ├── CelestialBody.js
-│   │   ├── Galaxy.js
-│   │   ├── ProceduralPlanet.js
-│   │   ├── SolarSystem.js
-│   │   └── Star.js
-│   ├── *InfoPanel.js # UI overlay panels
-│   └── ControlsOverlay.js
-├── views/
-│   ├── GalaxiesView.js
-│   ├── SolarSystemView.js
-│   └── PlanetView.js
+│   ├── 3d/                # Three.js mesh & post-processing components (Galaxy, ProceduralPlanet, BloomComposer, ScenePrimitives, SceneCallout)
+│   ├── Explorer.jsx       # Main HUD & navigation shell
+│   ├── Inspector.jsx      # Location details & 256-bit key inspector
+│   └── *Overlay / Tools   # GuidedTour, KeyLookup, BruteForceCalculator, ScaleComparison, Bookmarks, NavigationHistory, ShareOverlay, ControlsOverlay, AutoExplore, CanvasErrorBoundary
+├── views/                 # Route-level 3D scale views (GalaxiesView, SolarSystemView, PlanetView, GlobeView, RegionView, ContinentView, TerrainTileView, AreaView, GroundView, GrainView, MoleculeView, AtomView, QuarkView)
+├── shaders/               # Custom GLSL shaders (CosmicShaders, GalaxyShaders)
 ├── config/
 │   ├── planetTypes.js     # Planet generation parameters
 │   ├── renderConfig.js    # Camera, bloom, fog settings
 │   └── starDistributions.js
-├── utils/
-│   ├── constants.js       # Key space calculations
-│   ├── helpers.js         # Galaxy position/property functions
-│   └── keyboardManager.js # Keyboard shortcut handling
+├── utils/                 # Keyspace hierarchy, Bitcoin key utils, router, camera/scene helpers, soundscape
 ├── App.js                 # Root component with routing
-└── Scene.js               # Main Three.js canvas wrapper
+├── Scene.js               # Main Three.js canvas wrapper
+└── index.js               # Entry point & CSS imports (index.css, theme.css, explorer.css)
 ```
 
 ## Rendering Pipeline
