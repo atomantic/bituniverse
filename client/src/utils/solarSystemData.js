@@ -78,9 +78,6 @@ export function describePlanet(galaxyId, starId, planetId) {
     atmosphereOpacity: planetType.atmosphereOpacity,
     atmosphereColor: planetType.atmosphereColor,
     hasRings: Boolean(planetType.hasRings),
-    metalness: planetType.metalness,
-    roughness: planetType.roughness,
-    terrainExaggeration: planetType.terrainExaggeration,
     planetTypeConfig: planetType,
     moons,
   };

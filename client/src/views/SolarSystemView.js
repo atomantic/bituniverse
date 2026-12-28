@@ -85,7 +85,7 @@ function PlanetMoons({ moons }) {
 }
 
 // Animated orbiting planet with live starlight & crisp hover badge
-function OrbitingPlanet({ planet, isSelected, isHovered, onHover, onUnhover, onClick }) {
+function OrbitingPlanet({ planet, isHovered, onHover, onUnhover, onClick }) {
   const groupRef = useRef();
 
   useFrame(({ clock }) => {
@@ -115,7 +115,6 @@ function OrbitingPlanet({ planet, isSelected, isHovered, onHover, onUnhover, onC
         onHover={onHover}
         onUnhover={onUnhover}
         onClick={onClick}
-        isSelected={isSelected}
         isHovered={isHovered}
       />
       {planet.moons?.length > 0 && <PlanetMoons moons={planet.moons} />}
@@ -542,7 +541,6 @@ function SolarSystem({
           />
           <OrbitingPlanet
             planet={planet}
-            isSelected={false}
             isHovered={activePlanet?.id === planet.id}
             onHover={() => {
               if (!interactive) return;

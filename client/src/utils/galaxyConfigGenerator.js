@@ -24,7 +24,6 @@ const GALAXY_PALETTES = [
     h2Colors: [0xff4a96, 0xff6ec7, 0xe8387e],
     nebulaPrimary: [0x4c7eff, 0x6f5bff, 0x3b9eff, 0x9254ff],
     nebulaSecondary: [0xff549d, 0xff9248, 0xb84dff],
-    dustColor: 0x0b060e,
     jetColor: 0x5cc8ff,
   },
   {
@@ -36,7 +35,6 @@ const GALAXY_PALETTES = [
     h2Colors: [0xff2e78, 0xff5ca8, 0xff708d],
     nebulaPrimary: [0x3b6eff, 0x5e4dff, 0x2e8eff, 0x7b48ff],
     nebulaSecondary: [0xff367a, 0xff7350, 0xd9388a],
-    dustColor: 0x0d060a,
     jetColor: 0x70b8ff,
   },
   {
@@ -48,7 +46,6 @@ const GALAXY_PALETTES = [
     h2Colors: [0xff6b9d, 0xff9e54, 0x54f0ff],
     nebulaPrimary: [0x2ea6d9, 0x4585e6, 0x22c4c4, 0x6278ff],
     nebulaSecondary: [0xf7a440, 0xff6e7a, 0x44d9e6],
-    dustColor: 0x0c0705,
     jetColor: 0x66e8ff,
   },
   {
@@ -60,7 +57,6 @@ const GALAXY_PALETTES = [
     h2Colors: [0xff47b5, 0xd64dff, 0xff6e96],
     nebulaPrimary: [0x7c4dff, 0xa64dff, 0x4f78ff, 0x54a8ff],
     nebulaSecondary: [0xff52a8, 0xff9c54, 0xd45cff],
-    dustColor: 0x0b0510,
     jetColor: 0xb080ff,
   },
   {
@@ -72,7 +68,6 @@ const GALAXY_PALETTES = [
     h2Colors: [0xff4f9e, 0xff6ec4, 0x4dffcc],
     nebulaPrimary: [0x24b8b8, 0x3b8cff, 0x36d4a0, 0x5973ff],
     nebulaSecondary: [0xff54a4, 0x4dffda, 0xff9452],
-    dustColor: 0x060b0e,
     jetColor: 0x54ffd4,
   },
   {
@@ -84,7 +79,6 @@ const GALAXY_PALETTES = [
     h2Colors: [0xff3b5c, 0xff6289, 0xff8c4a],
     nebulaPrimary: [0x4c68e6, 0x8c42d9, 0xd9446c, 0x4288e6],
     nebulaSecondary: [0xff4d6a, 0xff8c42, 0xb842ff],
-    dustColor: 0x100507,
     jetColor: 0xff7898,
   },
 ];
@@ -94,12 +88,10 @@ const ARCHETYPES = [
   {
     id: "grandDesign",
     label: "Grand-Design Spiral",
-    hubbleCode: "Sc",
     bulgeRadius: 2050,
     bulgeHeight: 1180,
     bulgeRatioZ: 0.86,
     barLength: 0,
-    barStrength: 0,
     diskRadius: 9600,
     thinDiskHeight: 240,
     thickDiskHeight: 740,
@@ -116,12 +108,10 @@ const ARCHETYPES = [
   {
     id: "barredSpiral",
     label: "Barred Spiral",
-    hubbleCode: "SBb",
     bulgeRadius: 1850,
     bulgeHeight: 1020,
     bulgeRatioZ: 0.62,
     barLength: 3400,
-    barStrength: 0.88,
     diskRadius: 9800,
     thinDiskHeight: 230,
     thickDiskHeight: 700,
@@ -138,12 +128,10 @@ const ARCHETYPES = [
   {
     id: "sombrero",
     label: "Sombrero Lenticular",
-    hubbleCode: "Sa",
     bulgeRadius: 3100,
     bulgeHeight: 2150,
     bulgeRatioZ: 0.94,
     barLength: 0,
-    barStrength: 0,
     diskRadius: 9400,
     thinDiskHeight: 190,
     thickDiskHeight: 920,
@@ -160,12 +148,10 @@ const ARCHETYPES = [
   {
     id: "quasar",
     label: "Active Quasar Spiral",
-    hubbleCode: "AGN",
     bulgeRadius: 1950,
     bulgeHeight: 1180,
     bulgeRatioZ: 0.9,
     barLength: 0,
-    barStrength: 0,
     diskRadius: 9200,
     thinDiskHeight: 250,
     thickDiskHeight: 760,
@@ -182,12 +168,10 @@ const ARCHETYPES = [
   {
     id: "ringStarburst",
     label: "Starburst Ring",
-    hubbleCode: "Ring",
     bulgeRadius: 1750,
     bulgeHeight: 1120,
     bulgeRatioZ: 0.92,
     barLength: 0,
-    barStrength: 0,
     diskRadius: 9500,
     thinDiskHeight: 260,
     thickDiskHeight: 680,
@@ -246,7 +230,6 @@ export function generateGalaxyConfig(galaxyIndex = 0) {
     galaxyIndex: idx,
     archetypeId: archetype.id,
     archetypeLabel: archetype.label,
-    hubbleCode: archetype.hubbleCode,
     paletteName: palette.name,
     palette,
 
@@ -259,7 +242,6 @@ export function generateGalaxyConfig(galaxyIndex = 0) {
     bulgeRatioZ: archetype.bulgeRatioZ,
     bulgeIntensity: archetype.bulgeIntensity,
     barLength: archetype.barLength * scaleVar,
-    barStrength: archetype.barStrength,
     diskRadius: archetype.diskRadius * scaleVar,
     thinDiskHeight: archetype.thinDiskHeight * (0.9 + rng() * 0.25),
     thickDiskHeight: archetype.thickDiskHeight * (0.9 + rng() * 0.25),

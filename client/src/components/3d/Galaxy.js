@@ -165,7 +165,6 @@ function computeSpiralPoint(cfg, rNorm, armIndex, angularJitter, radialJitter) {
 
 export class Galaxy {
   constructor(galaxyIndex = 0) {
-    this.galaxyIndex = galaxyIndex;
     this.time = 0;
     this.config = generateGalaxyConfig(galaxyIndex);
     this.rng = createSeededRng(`galaxy_build_v4_${this.config.galaxyIndex}`);
@@ -186,7 +185,6 @@ export class Galaxy {
     this.hoveredStarIndex = -1;
     this.hoveredStar = null;
     this.lastHoverClientPos = null;
-    this.selectedStarIndex = -1;
     this.onStarHover = null;
     this.onStarClick = null;
 
@@ -194,10 +192,8 @@ export class Galaxy {
     this.nebulaClouds = null;
     this.dustLanes = null;
     this.bulgeMesh = null;
-    this.blackHoleGroup = null;
     this.accretionDiskMat = null;
     this.jetMaterials = [];
-    this.deepField = null;
     this.disposables = [];
 
     this.totalStars = 280000;
@@ -344,7 +340,6 @@ export class Galaxy {
     group.add(lensedDisk);
 
     this.accretionDiskMat = diskMat;
-    this.blackHoleGroup = group;
     this.rootGroup.add(group);
     this.disposables.push(diskGeo, diskMat);
   }
@@ -696,7 +691,6 @@ export class Galaxy {
         uTime: { value: 0 },
         uPixelRatio: { value: dpr },
         hoveredStarIndex: { value: -1 },
-        selectedStarIndex: { value: -1 },
       },
       vertexShader: galaxyStarVertexShader,
       fragmentShader: galaxyStarFragmentShader,
@@ -1019,10 +1013,10 @@ export class Galaxy {
       toneMapped: false,
     });
 
-    this.deepField = new THREE.Points(geometry, material);
-    this.deepField.renderOrder = 0;
-    this.deepField.frustumCulled = false;
-    this.backdropGroup.add(this.deepField);
+    const deepField = new THREE.Points(geometry, material);
+    deepField.renderOrder = 0;
+    deepField.frustumCulled = false;
+    this.backdropGroup.add(deepField);
     this.disposables.push(geometry, material);
   }
 
@@ -1063,12 +1057,6 @@ export class Galaxy {
       this._invMatrix.copy(this.rootGroup.matrixWorld).invert();
       this._localCam.copy(camera.position).applyMatrix4(this._invMatrix);
       this.bulgeMesh.material.uniforms.uCameraLocal.value.copy(this._localCam);
-    }
-  }
-
-  updateScale(camera) {
-    if (camera) {
-      this.update(0, camera);
     }
   }
 
@@ -1184,14 +1172,14 @@ export class Galaxy {
       star = this.pickStar(event, camera, domElement, 16);
     }
     if (star) {
-      this.selectedStarIndex = star.index;
-      this.stars.material.uniforms.selectedStarIndex.value = star.index;
       if (this.onStarHover) this.onStarHover(star);
       if (this.onStarClick) this.onStarClick(star);
       return star;
     }
 
-    this.clearSelection();
+    if (this.onStarHover) {
+      this.onStarHover(null);
+    }
     return null;
   }
 
@@ -1206,16 +1194,6 @@ export class Galaxy {
       if (this.onStarHover) {
         this.onStarHover(null);
       }
-    }
-  }
-
-  clearSelection() {
-    this.selectedStarIndex = -1;
-    if (this.stars?.material?.uniforms?.selectedStarIndex) {
-      this.stars.material.uniforms.selectedStarIndex.value = -1;
-    }
-    if (this.onStarHover) {
-      this.onStarHover(null);
     }
   }
 
@@ -1237,10 +1215,8 @@ export class Galaxy {
     this.nebulaClouds = null;
     this.dustLanes = null;
     this.bulgeMesh = null;
-    this.blackHoleGroup = null;
     this.accretionDiskMat = null;
     this.jetMaterials = [];
-    this.deepField = null;
     this.starData = null;
     this.starSpatialIndex = null;
     this.hoveredStar = null;
