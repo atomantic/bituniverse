@@ -151,9 +151,11 @@ export default function Bookmarks({ active, onClose, currentPath, currentView, c
   const addButtonRef = useRef(null);
   const removeButtons = useRef(new Map());
 
-  useEffect(() => {
-    setSaved(saveBookmarks(bookmarks));
-  }, [bookmarks]);
+  const update = useCallback((change) => {
+    const next = change(loadBookmarks());
+    setSaved(saveBookmarks(next));
+    setBookmarks(next);
+  }, []);
 
   const isCurrentBookmarked = bookmarks.some((b) => b.path === currentPath);
 
@@ -167,8 +169,8 @@ export default function Bookmarks({ active, onClose, currentPath, currentView, c
       name: null,
       timestamp: Date.now(),
     };
-    setBookmarks((prev) => [...prev, entry]);
-  }, [currentPath, currentView, currentLabel, isCurrentBookmarked]);
+    update((prev) => (prev.some((b) => b.path === currentPath) ? prev : [...prev, entry]));
+  }, [currentPath, currentView, currentLabel, isCurrentBookmarked, update]);
 
   const handleDelete = (id) => {
     const index = bookmarks.findIndex((bookmark) => bookmark.id === id);
@@ -176,12 +178,15 @@ export default function Bookmarks({ active, onClose, currentPath, currentView, c
     const neighbor = bookmarks[index - 1] ?? bookmarks[index + 1];
     const nextButton = neighbor ? removeButtons.current.get(neighbor.id) : addButtonRef.current;
     nextButton?.focus();
-    setBookmarks((prev) => prev.filter((b) => b.id !== id));
+    update((prev) => prev.filter((b) => b.id !== id));
   };
 
-  const handleRename = useCallback((id, newName) => {
-    setBookmarks((prev) => prev.map((b) => (b.id === id ? { ...b, name: newName } : b)));
-  }, []);
+  const handleRename = useCallback(
+    (id, newName) => {
+      update((prev) => prev.map((b) => (b.id === id ? { ...b, name: newName } : b)));
+    },
+    [update],
+  );
 
   const handleNavigate = useCallback(
     (bookmark) => {
