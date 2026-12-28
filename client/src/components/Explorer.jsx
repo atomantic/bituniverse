@@ -261,7 +261,7 @@ export default function Explorer({
       ? systemPlanets.find((p) => p.id === focusedPlanetId) ?? null
       : null;
   const next = levels[index + 1];
-  const action = next ? "Enter " + (next.id === "quark" ? next.name : next.name.toLowerCase()) : "Inspect bits";
+  const action = next ? "Enter " + (next.id === "string" ? next.name : next.name.toLowerCase()) : "Inspect bits";
   const flipSummary = index === 11 && bitFlip ? formatBitFlipSummary(bitFlip) : null;
   const flipAccent = bitFlip?.to === 1 ? BIT_ONE_ACCENT : BIT_ZERO_ACCENT;
   const announcement = formatLiveAnnouncement({ index, title, tour, flipSummary, auto });

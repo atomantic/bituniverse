@@ -33,7 +33,7 @@ const APP_ROUTES = [
   { path: "/galaxy/:galaxyId", view: "galaxy", sample: "/galaxy/42", expectedParams: { galaxyId: "42" } },
   {
     path: "/galaxy/:galaxyId/star/:starId",
-    view: "solarSystem",
+    view: "star",
     sample: "/galaxy/42/star/7",
     expectedParams: { galaxyId: "42", starId: "7" },
   },
@@ -45,7 +45,7 @@ const APP_ROUTES = [
   },
   {
     path: D1,
-    view: "map",
+    view: "region",
     sample: "/galaxy/42/star/7/planet/3/region/12",
     expectedParams: { galaxyId: "42", starId: "7", planetId: "3", regionId: "12" },
   },
@@ -57,7 +57,7 @@ const APP_ROUTES = [
   },
   {
     path: D3,
-    view: "region",
+    view: "area",
     sample: "/galaxy/42/star/7/planet/3/region/12/sector/5/area/9",
     expectedParams: {
       galaxyId: "42",
@@ -70,7 +70,7 @@ const APP_ROUTES = [
   },
   {
     path: D4,
-    view: "area",
+    view: "ground",
     sample: "/galaxy/42/star/7/planet/3/region/12/sector/5/area/9/ground/2",
     expectedParams: {
       galaxyId: "42",
@@ -84,7 +84,7 @@ const APP_ROUTES = [
   },
   {
     path: D5,
-    view: "ground",
+    view: "grain",
     sample: "/galaxy/42/star/7/planet/3/region/12/sector/5/area/9/ground/2/grain/11",
     expectedParams: {
       galaxyId: "42",
@@ -99,7 +99,7 @@ const APP_ROUTES = [
   },
   {
     path: D6,
-    view: "grain",
+    view: "molecule",
     sample: "/galaxy/42/star/7/planet/3/region/12/sector/5/area/9/ground/2/grain/11/molecule/4",
     expectedParams: {
       galaxyId: "42",
@@ -115,7 +115,7 @@ const APP_ROUTES = [
   },
   {
     path: D7,
-    view: "molecule",
+    view: "atom",
     sample: "/galaxy/42/star/7/planet/3/region/12/sector/5/area/9/ground/2/grain/11/molecule/4/atom/8",
     expectedParams: {
       galaxyId: "42",
@@ -132,7 +132,7 @@ const APP_ROUTES = [
   },
   {
     path: D8,
-    view: "atom",
+    view: "quark",
     sample:
       "/galaxy/42/star/7/planet/3/region/12/sector/5/area/9/ground/2/grain/11/molecule/4/atom/8/quark/1",
     expectedParams: {
@@ -151,7 +151,7 @@ const APP_ROUTES = [
   },
   {
     path: D9,
-    view: "quark",
+    view: "string",
     sample:
       "/galaxy/42/star/7/planet/3/region/12/sector/5/area/9/ground/2/grain/11/molecule/4/atom/8/quark/1/string/6",
     expectedParams: {

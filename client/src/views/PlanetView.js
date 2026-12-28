@@ -280,7 +280,7 @@ function OrbitingMoons({ planet, planetRadius }) {
   );
 }
 
-export default function PlanetView({ interactive = true, onPlanetHover, onRegionHover }) {
+export default function PlanetView({ interactive = true, onPlanetHover, onChildHover }) {
   const params = useParams();
   const { galaxyId, starId, planetId } = params;
   const navigate = useNavigate();
@@ -300,9 +300,9 @@ export default function PlanetView({ interactive = true, onPlanetHover, onRegion
 
   const handleZoneHover = useCallback(
     (idx) => {
-      onRegionHover?.(idx);
+      onChildHover?.(idx);
     },
-    [onRegionHover]
+    [onChildHover]
   );
 
   useEffect(
@@ -314,7 +314,7 @@ export default function PlanetView({ interactive = true, onPlanetHover, onRegion
 
   const handleZoneClick = useCallback(
     (idx) => {
-      navigate(buildHierarchyPath("map", { ...params, regionId: idx }));
+      navigate(buildHierarchyPath("region", { ...params, regionId: idx }));
     },
     [navigate, params]
   );

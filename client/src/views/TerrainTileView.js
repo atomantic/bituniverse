@@ -32,7 +32,7 @@ const SEED_BUILDERS = {
 // Distinct scale regimes so Sector -> Area -> Ground feel genuinely 10,000,000x closer at every step!
 const LEVEL_CONFIG = {
   sector: {
-    childViewId: "region",
+    childViewId: "area",
     childParam: "areaId",
     childLabel: "Area",
     keysText: "~10⁴⁰ keys",
@@ -50,7 +50,7 @@ const LEVEL_CONFIG = {
     featureNames: ["canyon floor", "terraced ridge", "basalt shelf", "mineral basin", "highland crest"],
   },
   area: {
-    childViewId: "area",
+    childViewId: "ground",
     childParam: "groundId",
     childLabel: "Ground",
     keysText: "~10³³ keys",
@@ -68,7 +68,7 @@ const LEVEL_CONFIG = {
     featureNames: ["eroded gully", "sediment outcrop", "mineral seam", "scree slope", "weathered ledge"],
   },
   ground: {
-    childViewId: "ground",
+    childViewId: "grain",
     childParam: "grainId",
     childLabel: "Grain",
     keysText: "~10²⁶ keys",

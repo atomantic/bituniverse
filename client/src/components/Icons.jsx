@@ -58,7 +58,7 @@ const shapes = {
       <circle cx="12" cy="12" r="1" />
     </>
   ),
-  solarSystem: (
+  star: (
     <>
       <circle cx="12" cy="12" r="5" />
       <path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2" />
@@ -70,12 +70,12 @@ const shapes = {
       <path d="M4 12C-10 25 34 5 20 10" />
     </>
   ),
-  map: <path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3zm7-3v15m6-12v15" />,
+  region: <path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3zm7-3v15m6-12v15" />,
   sector: <path d="M3 7 12 2l9 5v10l-9 5-9-5zM3 7l9 5 9-5m-9 5v10" />,
-  region: <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" />,
-  area: <path d="M2 8 12 3l10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5" />,
-  ground: <path d="m3 9 5-6 9 1 5 7-6 10-10-2zM3 9l8 4 6-9m-6 9 5 8" />,
-  grain: (
+  area: <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" />,
+  ground: <path d="M2 8 12 3l10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5" />,
+  grain: <path d="m3 9 5-6 9 1 5 7-6 10-10-2zM3 9l8 4 6-9m-6 9 5 8" />,
+  molecule: (
     <>
       <path d="m7 8 4 6m4-1 3-4" />
       <circle cx="5" cy="6" r="3" />
@@ -83,21 +83,21 @@ const shapes = {
       <circle cx="19" cy="7" r="2.5" />
     </>
   ),
-  molecule: (
+  atom: (
     <>
       {[0, 60, 120].map((a) => (
         <ellipse key={a} transform={"rotate(" + a + " 12 12)"} cx="12" cy="12" rx="10.7" ry="4.2" />
       ))}
     </>
   ),
-  atom: (
+  quark: (
     <>
       <circle cx="12" cy="7" r="4" />
       <circle cx="7" cy="16" r="4" />
       <circle cx="17" cy="16" r="4" />
     </>
   ),
-  quark: <path d="M11 16a7 7 0 1 0-3-3l-6 6v3h4v-3h3zm5-9h.2" />,
+  string: <path d="M11 16a7 7 0 1 0-3-3l-6 6v3h4v-3h3zm5-9h.2" />,
 };
 
 export function Icon({ name, size = 19 }) {

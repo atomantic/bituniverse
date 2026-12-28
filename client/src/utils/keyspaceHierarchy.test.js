@@ -16,7 +16,7 @@ import { KEYS_PER_GALAXY } from "./constants";
 
 const F64 = "F".repeat(64);
 const hexKeyFor = (params) =>
-  resolveLocation("quark", params).start.toString(16).padStart(64, "0").toUpperCase();
+  resolveLocation("string", params).start.toString(16).padStart(64, "0").toUpperCase();
 
 describe("keyspaceHierarchy", () => {
   describe("round-trip: keyToLocation(resolveLocation(...))", () => {
@@ -134,11 +134,11 @@ describe("keyspaceHierarchy", () => {
         1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
       ]);
       expect(DEEP_ZOOM_LEVELS).toEqual(HIERARCHY_LEVELS.slice(3));
-      expect(HIERARCHY_BY_VIEW.quark.depth).toBe(12);
-      expect(HIERARCHY_BY_VIEW.quark.next).toBeNull();
+      expect(HIERARCHY_BY_VIEW.string.depth).toBe(12);
+      expect(HIERARCHY_BY_VIEW.string.next).toBeNull();
     });
 
-    it("builds paths strictly by view id for every hierarchy level without segment collisions", () => {
+    it("builds paths using the id at every level", () => {
       const params = {
         galaxyId: "5", starId: "12", planetId: "3", regionId: "7",
         sectorId: "8", areaId: "9", groundId: "10", grainId: "11",
@@ -148,18 +148,17 @@ describe("keyspaceHierarchy", () => {
         const path = buildHierarchyPath(level.id, params);
         const parts = path.split("/").filter(Boolean);
         expect(parts).toHaveLength(level.depth * 2);
-        expect(parts[parts.length - 2]).toBe(level.urlSegment);
+        expect(parts[parts.length - 2]).toBe(level.id);
         expect(parts[parts.length - 1]).toBe(params[level.paramName]);
       }
-      // Explicitly verify colliding view ids resolve to their own view, not shallower urlSegments
-      expect(buildHierarchyPath("region", params)).toMatch(/\/area\/9$/);
-      expect(buildHierarchyPath("atom", params)).toMatch(/\/quark\/14$/);
-      expect(buildHierarchyPath("quark", params)).toMatch(/\/string\/15$/);
+      expect(buildHierarchyPath("area", params)).toMatch(/\/area\/9$/);
+      expect(buildHierarchyPath("quark", params)).toMatch(/\/quark\/14$/);
+      expect(buildHierarchyPath("string", params)).toMatch(/\/string\/15$/);
     });
 
     it("fills missing params with 0 by default", () => {
       const params = { galaxyId: "5", starId: "12", planetId: "3", regionId: "7" };
-      expect(buildHierarchyPath("quark", params)).toBe(
+      expect(buildHierarchyPath("string", params)).toBe(
         "/galaxy/5/star/12/planet/3/region/7/sector/0/area/0/ground/0/grain/0/molecule/0/atom/0/quark/0/string/0"
       );
     });
@@ -190,7 +189,7 @@ describe("keyspaceHierarchy", () => {
       const lsb = describeBitScale(0);
       expect(lsb.bit).toBe(0);
       expect(lsb.delta).toBe(1n);
-      expect(lsb.level.id).toBe("quark");
+      expect(lsb.level.id).toBe("string");
       expect(lsb.exact).toBe(true);
       expect(lsb.jumpText).toBe("1 Bitcoin key");
     });
@@ -215,19 +214,19 @@ describe("keyspaceHierarchy", () => {
     it("formats exact Bitcoin key bits and quark boundary accurately", () => {
       expect(describeBitScale(16).jumpText).toBe("65,536 Bitcoin keys");
       expect(describeBitScale(16).exact).toBe(true);
-      expect(describeBitScale(17).level.id).toBe("atom");
+      expect(describeBitScale(17).level.id).toBe("quark");
       expect(describeBitScale(17).jumpText).toBe("~1.1 quarks");
-      expect(describeBitScale(216).level.id).toBe("solarSystem");
+      expect(describeBitScale(216).level.id).toBe("star");
       expect(describeBitScale(217).level.id).toBe("galaxy");
     });
   });
 
   it("counts the objects each scene draws as the visible sample", () => {
-    expect(HIERARCHY_BY_VIEW.ground.visible).toBe(200);
-    expect(HIERARCHY_BY_VIEW.grain.visible).toBe(2000);
-    expect(HIERARCHY_BY_VIEW.molecule.visible).toBe(729);
-    expect(HIERARCHY_BY_VIEW.atom.visible).toBe(500);
+    expect(HIERARCHY_BY_VIEW.grain.visible).toBe(200);
+    expect(HIERARCHY_BY_VIEW.molecule.visible).toBe(2000);
+    expect(HIERARCHY_BY_VIEW.atom.visible).toBe(729);
     expect(HIERARCHY_BY_VIEW.quark.visible).toBe(500);
+    expect(HIERARCHY_BY_VIEW.string.visible).toBe(500);
   });
 
   describe("describeKeyDistance and compareHexKeys", () => {

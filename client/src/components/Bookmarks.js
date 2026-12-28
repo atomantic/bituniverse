@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { Icon } from "./Icons";
-import { HIERARCHY_BY_VIEW } from "../utils/keyspaceHierarchy";
+import { HIERARCHY_LEVELS } from "../utils/keyspaceHierarchy";
 import { splitLocationLabel } from "../utils/locationLabel";
 import { useNavigate } from "../utils/router";
 
@@ -35,8 +35,9 @@ function formatDate(ts) {
   return `${month} ${day}, ${time}`;
 }
 
-function iconForView(view) {
-  return HIERARCHY_BY_VIEW[view] ? view : "galaxy";
+function iconForPath(path) {
+  const depth = typeof path === "string" ? path.split("/").filter(Boolean).length / 2 : 0;
+  return HIERARCHY_LEVELS[depth - 1]?.id ?? "galaxy";
 }
 
 function BookmarkEntry({ bookmark, isCurrent, onNavigate, onDelete, onRename, removeButtonRef }) {
@@ -72,7 +73,7 @@ function BookmarkEntry({ bookmark, isCurrent, onNavigate, onDelete, onRename, re
   return (
     <li className={isCurrent ? "list-row current" : "list-row"}>
       <span className="list-icon" aria-hidden="true">
-        <Icon name={iconForView(bookmark.view)} size={16} />
+        <Icon name={iconForPath(bookmark.path)} size={16} />
       </span>
       <div className="list-main">
         {editing ? (
@@ -144,7 +145,7 @@ function BookmarkEntry({ bookmark, isCurrent, onNavigate, onDelete, onRename, re
   );
 }
 
-export default function Bookmarks({ active, onClose, currentPath, currentView, currentLabel }) {
+export default function Bookmarks({ active, onClose, currentPath, currentLabel }) {
   const navigate = useNavigate();
   const [bookmarks, setBookmarks] = useState(() => loadBookmarks());
   const [saved, setSaved] = useState(true);
@@ -179,13 +180,12 @@ export default function Bookmarks({ active, onClose, currentPath, currentView, c
     const entry = {
       id: Date.now(),
       path: currentPath,
-      view: currentView,
       label: currentLabel,
       name: null,
       timestamp: Date.now(),
     };
     update((prev) => (prev.some((b) => b.path === currentPath) ? prev : [...prev, entry]));
-  }, [currentPath, currentView, currentLabel, isCurrentBookmarked, removed, update]);
+  }, [currentPath, currentLabel, isCurrentBookmarked, removed, update]);
 
   const handleDelete = (id) => {
     const target = bookmarks.find((bookmark) => bookmark.id === id);

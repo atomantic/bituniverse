@@ -144,7 +144,6 @@ describe("Bookmarks persistence and multi-tab safety", () => {
       active: true,
       onClose: () => {},
       currentPath: "/galaxy/0",
-      currentView: "galaxy",
       currentLabel: "Galaxy 0",
     });
 
@@ -160,7 +159,6 @@ describe("Bookmarks persistence and multi-tab safety", () => {
       active: true,
       onClose: () => {},
       currentPath: "/galaxy/1",
-      currentView: "galaxy",
       currentLabel: "Galaxy 1",
     });
 
@@ -191,7 +189,6 @@ describe("Bookmarks persistence and multi-tab safety", () => {
       active: true,
       onClose: () => {},
       currentPath: "/galaxy/7",
-      currentView: "galaxy",
       currentLabel: "Galaxy 7",
     };
 
@@ -236,7 +233,6 @@ describe("Bookmarks persistence and multi-tab safety", () => {
       active: true,
       onClose: () => {},
       currentPath: "/galaxy/0",
-      currentView: "galaxy",
       currentLabel: "Galaxy 0",
     };
 
@@ -308,7 +304,6 @@ describe("Bookmarks persistence and multi-tab safety", () => {
       active: true,
       onClose: () => {},
       currentPath: "/galaxy/0",
-      currentView: "galaxy",
       currentLabel: "Galaxy 0",
     };
 

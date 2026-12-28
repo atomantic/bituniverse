@@ -46,18 +46,18 @@ export const VISIBLE_STRINGS = 500;      // gluon strings = SHA-256 keys
 // Canonical 12-level hierarchy metadata (single source of truth for routing,
 // depth gauge, breadcrumbs, key lookup, and auto-explore)
 export const HIERARCHY_LEVELS = [
-  { id: "galaxy",      depth: 1,  shortLabel: "GAL", name: "Galaxy",      fullLabel: "Galaxy (~10⁶⁵ keys)",      urlSegment: "galaxy",   paramName: "galaxyId",   next: "Star System", keysPerUnit: KEYS_PER_GALAXY },
-  { id: "solarSystem", depth: 2,  shortLabel: "STR", name: "Star System", fullLabel: "Star System (~10⁶² keys)", urlSegment: "star",     paramName: "starId",     next: "Planet", keysPerUnit: KEYS_PER_STAR },
-  { id: "planet",      depth: 3,  shortLabel: "PLN", name: "Planet",      fullLabel: "Planet (~10⁶¹ keys)",      urlSegment: "planet",   paramName: "planetId",   next: "Region", keysPerUnit: KEYS_PER_PLANET },
-  { id: "map",         depth: 4,  shortLabel: "RGN", name: "Region",      fullLabel: "Region (~10⁵⁴ keys)",      urlSegment: "region",   paramName: "regionId",   next: "Sector",      visible: VISIBLE_REGIONS,   total: REGIONS_PER_PLANET,  keysPerUnit: KEYS_PER_REGION },
-  { id: "sector",      depth: 5,  shortLabel: "SEC", name: "Sector",      fullLabel: "Sector (~10⁴⁷ keys)",      urlSegment: "sector",   paramName: "sectorId",   next: "Area",        visible: VISIBLE_SECTORS,   total: SECTORS_PER_REGION,  keysPerUnit: KEYS_PER_SECTOR },
-  { id: "region",      depth: 6,  shortLabel: "ARE", name: "Area",        fullLabel: "Area (~10⁴⁰ keys)",        urlSegment: "area",     paramName: "areaId",     next: "Ground",      visible: VISIBLE_AREAS,     total: AREAS_PER_SECTOR,    keysPerUnit: KEYS_PER_AREA },
-  { id: "area",        depth: 7,  shortLabel: "GND", name: "Ground",      fullLabel: "Ground (~10³³ keys)",      urlSegment: "ground",   paramName: "groundId",   next: "Grain",       visible: VISIBLE_GROUNDS,   total: GROUNDS_PER_AREA,    keysPerUnit: KEYS_PER_GROUND },
-  { id: "ground",      depth: 8,  shortLabel: "GRN", name: "Grain",       fullLabel: "Grain (~10²⁶ keys)",       urlSegment: "grain",    paramName: "grainId",    next: "Molecule",    visible: VISIBLE_GRAINS,    total: GRAINS_PER_GROUND,   keysPerUnit: KEYS_PER_GRAIN },
-  { id: "grain",       depth: 9,  shortLabel: "MOL", name: "Molecule",    fullLabel: "Molecule (~10¹⁹ keys)",    urlSegment: "molecule", paramName: "moleculeId", next: "Atom",        visible: VISIBLE_MOLECULES, total: MOLECULES_PER_GRAIN, keysPerUnit: KEYS_PER_MOLECULE },
-  { id: "molecule",    depth: 10, shortLabel: "ATM", name: "Atom",        fullLabel: "Atom (~10¹² keys)",        urlSegment: "atom",     paramName: "atomId",     next: "Quark",       visible: VISIBLE_ATOMS,     total: ATOMS_PER_MOLECULE,  keysPerUnit: KEYS_PER_ATOM },
-  { id: "atom",        depth: 11, shortLabel: "QRK", name: "Quark",       fullLabel: "Quark (~10⁵ keys)",        urlSegment: "quark",    paramName: "quarkId",    next: "Bitcoin Key", visible: VISIBLE_QUARKS,    total: QUARKS_PER_ATOM,     keysPerUnit: KEYS_PER_QUARK },
-  { id: "quark",       depth: 12, shortLabel: "KEY", name: "Bitcoin Key", fullLabel: "Bitcoin Key (1 key)",      urlSegment: "string",   paramName: "stringId",   next: null,          visible: VISIBLE_STRINGS,   total: STRINGS_PER_QUARK,   keysPerUnit: KEYS_PER_STRING },
+  { id: "galaxy",      depth: 1,  shortLabel: "GAL", name: "Galaxy",      fullLabel: "Galaxy (~10⁶⁵ keys)", paramName: "galaxyId",   next: "Star System", keysPerUnit: KEYS_PER_GALAXY },
+  { id: "star",        depth: 2,  shortLabel: "STR", name: "Star System", fullLabel: "Star System (~10⁶² keys)", paramName: "starId",     next: "Planet", keysPerUnit: KEYS_PER_STAR },
+  { id: "planet",      depth: 3,  shortLabel: "PLN", name: "Planet",      fullLabel: "Planet (~10⁶¹ keys)", paramName: "planetId",   next: "Region", keysPerUnit: KEYS_PER_PLANET },
+  { id: "region",      depth: 4,  shortLabel: "RGN", name: "Region",      fullLabel: "Region (~10⁵⁴ keys)", paramName: "regionId",   next: "Sector",      visible: VISIBLE_REGIONS,   total: REGIONS_PER_PLANET,  keysPerUnit: KEYS_PER_REGION },
+  { id: "sector",      depth: 5,  shortLabel: "SEC", name: "Sector",      fullLabel: "Sector (~10⁴⁷ keys)", paramName: "sectorId",   next: "Area",        visible: VISIBLE_SECTORS,   total: SECTORS_PER_REGION,  keysPerUnit: KEYS_PER_SECTOR },
+  { id: "area",        depth: 6,  shortLabel: "ARE", name: "Area",        fullLabel: "Area (~10⁴⁰ keys)", paramName: "areaId",     next: "Ground",      visible: VISIBLE_AREAS,     total: AREAS_PER_SECTOR,    keysPerUnit: KEYS_PER_AREA },
+  { id: "ground",      depth: 7,  shortLabel: "GND", name: "Ground",      fullLabel: "Ground (~10³³ keys)", paramName: "groundId",   next: "Grain",       visible: VISIBLE_GROUNDS,   total: GROUNDS_PER_AREA,    keysPerUnit: KEYS_PER_GROUND },
+  { id: "grain",       depth: 8,  shortLabel: "GRN", name: "Grain",       fullLabel: "Grain (~10²⁶ keys)", paramName: "grainId",    next: "Molecule",    visible: VISIBLE_GRAINS,    total: GRAINS_PER_GROUND,   keysPerUnit: KEYS_PER_GRAIN },
+  { id: "molecule",    depth: 9,  shortLabel: "MOL", name: "Molecule",    fullLabel: "Molecule (~10¹⁹ keys)", paramName: "moleculeId", next: "Atom",        visible: VISIBLE_MOLECULES, total: MOLECULES_PER_GRAIN, keysPerUnit: KEYS_PER_MOLECULE },
+  { id: "atom",        depth: 10, shortLabel: "ATM", name: "Atom",        fullLabel: "Atom (~10¹² keys)", paramName: "atomId",     next: "Quark",       visible: VISIBLE_ATOMS,     total: ATOMS_PER_MOLECULE,  keysPerUnit: KEYS_PER_ATOM },
+  { id: "quark",       depth: 11, shortLabel: "QRK", name: "Quark",       fullLabel: "Quark (~10⁵ keys)", paramName: "quarkId",    next: "Bitcoin Key", visible: VISIBLE_QUARKS,    total: QUARKS_PER_ATOM,     keysPerUnit: KEYS_PER_QUARK },
+  { id: "string",      depth: 12, shortLabel: "KEY", name: "Bitcoin Key", fullLabel: "Bitcoin Key (1 key)", paramName: "stringId",   next: null,          visible: VISIBLE_STRINGS,   total: STRINGS_PER_QUARK,   keysPerUnit: KEYS_PER_STRING },
 ];
 
 export const HIERARCHY_BY_VIEW = Object.fromEntries(
@@ -77,17 +77,16 @@ function buildPathToIndex(targetIdx, params = {}, { defaultId = "0" } = {}) {
     const raw = params[level.paramName];
     if (raw == null) {
       if (defaultId == null) break;
-      segments.push(`/${level.urlSegment}/${defaultId}`);
+      segments.push(`/${level.id}/${defaultId}`);
     } else {
-      segments.push(`/${level.urlSegment}/${raw}`);
+      segments.push(`/${level.id}/${raw}`);
     }
   }
   return segments.join("");
 }
 
 /**
- * Build a navigation URL path up to a target view id (e.g. "solarSystem", "map", "region", "quark").
- * Looks up strictly by view `id` so colliding view ids and URL segments never mismatch.
+ * Build a navigation path using the level ids as URL segments.
  */
 export function buildHierarchyPath(targetView, params = {}, options) {
   const targetIdx = HIERARCHY_LEVELS.findIndex((l) => l.id === targetView);
@@ -189,7 +188,7 @@ export function resolveLocation(view, params) {
 
 export function stepLocation(view, params, delta) {
   const { start, ids } = resolveLocation(view, params);
-  if (view === "quark") {
+  if (view === "string") {
     const next = (start + BigInt(delta) + TOTAL_KEYS) % TOTAL_KEYS;
     return keyToLocation(next.toString(16)).path;
   }
@@ -200,17 +199,17 @@ export function stepLocation(view, params, delta) {
 
 const LEVEL_UNIT_LABELS = {
   galaxy: ["galaxy", "galaxies"],
-  solarSystem: ["star system", "star systems"],
+  star: ["star system", "star systems"],
   planet: ["planet", "planets"],
-  map: ["region", "regions"],
+  region: ["region", "regions"],
   sector: ["sector", "sectors"],
-  region: ["area", "areas"],
-  area: ["ground", "grounds"],
-  ground: ["grain", "grains"],
-  grain: ["molecule", "molecules"],
-  molecule: ["atom", "atoms"],
-  atom: ["quark", "quarks"],
-  quark: ["Bitcoin key", "Bitcoin keys"],
+  area: ["area", "areas"],
+  ground: ["ground", "grounds"],
+  grain: ["grain", "grains"],
+  molecule: ["molecule", "molecules"],
+  atom: ["atom", "atoms"],
+  quark: ["quark", "quarks"],
+  string: ["Bitcoin key", "Bitcoin keys"],
 };
 
 function formatBitJumpCount(units, exact) {

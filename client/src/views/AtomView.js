@@ -4,7 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { OrbitControls } from "../components/3d/ScenePrimitives";
 import SceneCallout from "../components/3d/SceneCallout";
 import { useParams, useNavigate } from "../utils/router";
-import { buildHierarchyPath, VISIBLE_STRINGS } from "../utils/keyspaceHierarchy";
+import { buildHierarchyPath, VISIBLE_QUARKS } from "../utils/keyspaceHierarchy";
 import { hashString } from "../config/planetTypes";
 import {
   CameraArrival,
@@ -18,34 +18,116 @@ import {
   quantumFieldFragmentShader,
 } from "../shaders/CosmicShaders";
 
-const QUARK_COUNT = VISIBLE_STRINGS;
-const NUCLEUS_RADIUS = 5.6;
+const ATOM_COUNT = VISIBLE_QUARKS;
 
-const QUARK_FLAVORS = [
-  { name: "Up",      charge: "+⅔e", qcd: "Red",        color: "#ff385c" },
-  { name: "Down",    charge: "-⅓e", qcd: "Green",      color: "#38ff8c" },
-  { name: "Charm",   charge: "+⅔e", qcd: "Blue",       color: "#3898ff" },
-  { name: "Strange", charge: "-⅓e", qcd: "Anti-Red",   color: "#38f4ff" },
-  { name: "Top",     charge: "+⅔e", qcd: "Anti-Green", color: "#ff58e8" },
-  { name: "Bottom",  charge: "-⅓e", qcd: "Anti-Blue",  color: "#ffdf48" },
+const ELEMENTS = [
+  { symbol: "Si", name: "Silicon", z: 14, color: "#ffaa44", radius: 0.36 },
+  { symbol: "O",  name: "Oxygen",  z: 8,  color: "#ff4866", radius: 0.28 },
+  { symbol: "C",  name: "Carbon",  z: 6,  color: "#4df4ff", radius: 0.31 },
+  { symbol: "N",  name: "Nitrogen",z: 7,  color: "#7b8cff", radius: 0.29 },
+  { symbol: "H",  name: "Hydrogen",z: 1,  color: "#eaf6ff", radius: 0.19 },
+  { symbol: "S",  name: "Sulfur",  z: 16, color: "#ffe047", radius: 0.35 },
 ];
 
-// Pulsing strong-force gluon containment shell around the hadron nucleus
-function NuclearContainmentField() {
+// Build an authentic 3D helical-polymer & aromatic ring macromolecule with real covalent bonds
+function buildMacromolecule(seedVal) {
+  const rand = createSeededRandom(`mol:${seedVal}`);
+  const atoms = [];
+  const bonds = [];
+
+  // 3 intertwined molecular ribbons + side-chain aromatic rings totaling 500 atoms
+  const strands = 3;
+  const backboneCount = 210;
+  const backboneIndices = [];
+
+  for (let i = 0; i < backboneCount; i++) {
+    const s = i % strands;
+    const step = Math.floor(i / strands);
+    const t = step / (backboneCount / strands);
+    const angle = t * Math.PI * 5.2 + (s * Math.PI * 2) / strands;
+    const radius = 3.2 + Math.sin(t * Math.PI * 2 + s) * 1.45;
+    const y = (t - 0.5) * 16.5;
+    const x = Math.cos(angle) * radius + (rand() - 0.5) * 0.35;
+    const z = Math.sin(angle) * radius + (rand() - 0.5) * 0.35;
+    const el = ELEMENTS[i % 4];
+    atoms.push({
+      idx: atoms.length,
+      pos: new THREE.Vector3(x, y, z),
+      el,
+      color: new THREE.Color(el.color),
+      phase: rand() * Math.PI * 2,
+    });
+    backboneIndices.push(atoms.length - 1);
+    if (step > 0) {
+      const prevIdx = (step - 1) * strands + s;
+      bonds.push([prevIdx, atoms.length - 1]);
+    }
+    // Cross-strand hydrogen/disulfide bridges
+    if (step % 4 === 0 && s > 0) {
+      const neighborIdx = step * strands + (s - 1);
+      if (atoms[neighborIdx].pos.distanceTo(atoms[atoms.length - 1].pos) < 6.5) {
+        bonds.push([neighborIdx, atoms.length - 1]);
+      }
+    }
+  }
+
+  // Attach branching 5/6-membered molecular rings and ligand clusters until we hit exactly 500 atoms
+  let anchorCursor = 0;
+  while (atoms.length < ATOM_COUNT) {
+    const anchor = atoms[backboneIndices[anchorCursor % backboneIndices.length]];
+    anchorCursor += 3;
+    const outward = new THREE.Vector3(anchor.pos.x, (rand() - 0.5) * 1.2, anchor.pos.z).normalize();
+    const perp = new THREE.Vector3(-outward.z, 0.35, outward.x).normalize();
+    const ringSize = Math.min(6, ATOM_COUNT - atoms.length);
+    let prev = anchor.idx;
+    const firstRingIdx = atoms.length;
+
+    for (let k = 0; k < ringSize; k++) {
+      const a = (k / Math.max(ringSize, 3)) * Math.PI * 2;
+      const dist = 1.35 + (k % 2) * 0.45;
+      const offset = outward
+        .clone()
+        .multiplyScalar(1.1 + Math.cos(a) * dist * 0.75)
+        .addScaledVector(perp, Math.sin(a) * dist * 0.85);
+      offset.y += (rand() - 0.5) * 0.8;
+
+      const elIdx = k === ringSize - 1 ? 4 : Math.floor(rand() * ELEMENTS.length);
+      const el = ELEMENTS[elIdx];
+      const idx = atoms.length;
+      atoms.push({
+        idx,
+        pos: anchor.pos.clone().add(offset),
+        el,
+        color: new THREE.Color(el.color),
+        phase: rand() * Math.PI * 2,
+      });
+      bonds.push([prev, idx]);
+      prev = idx;
+    }
+    if (ringSize >= 5) {
+      bonds.push([prev, firstRingIdx]);
+    }
+  }
+
+  return { atoms, bonds };
+}
+
+// Translucent shimmering quantum electron density cloud around the molecule
+function ElectronDensityShell() {
   const mat = useMemo(
     () =>
       new THREE.ShaderMaterial({
         vertexShader: quantumFieldVertexShader,
         fragmentShader: quantumFieldFragmentShader,
         uniforms: {
-          colorA: { value: new THREE.Color("#ff58b8") },
-          colorB: { value: new THREE.Color("#ff9b3d") },
+          colorA: { value: new THREE.Color("#4df4ff") },
+          colorB: { value: new THREE.Color("#ff61d8") },
           time: { value: 0 },
-          pulseAmp: { value: 0.28 },
-          opacity: { value: 0.22 },
+          pulseAmp: { value: 0.45 },
+          opacity: { value: 0.16 },
         },
         transparent: true,
-        side: THREE.BackSide,
+        side: THREE.DoubleSide,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       }),
@@ -59,190 +141,152 @@ function NuclearContainmentField() {
   });
 
   return (
-    <mesh material={mat}>
-      <sphereGeometry args={[NUCLEUS_RADIUS + 1.15, 48, 48]} />
+    <mesh material={mat} scale={[0.78, 1.15, 0.78]}>
+      <sphereGeometry args={[9.4, 48, 48]} />
     </mesh>
   );
 }
 
-// 500 QCD quarks clustered into nucleon triplets with shimmering gluon exchange lines
-function QuantumNucleus({ seedVal, interactive = true, onQuarkHover, onQuarkClick }) {
-  const meshRef = useRef();
+function MolecularAssembly({ seedVal, interactive = true, onChildHover, onAtomClick }) {
   const groupRef = useRef();
-  const reticleRef = useRef();
-  const hoveredIdx = useHoverPick(meshRef, {
+  const atomMeshRef = useRef();
+  const bondMeshRef = useRef();
+  const haloRef = useRef();
+  const hoveredIdx = useHoverPick(atomMeshRef, {
     extractHit: (hit) => hit.instanceId ?? null,
-    onHover: onQuarkHover,
+    onHover: onChildHover,
     dynamic: true,
     resetKey: seedVal,
     enabled: interactive,
   });
 
-  const { quarks, gluonGeo } = useMemo(() => {
-    const rand = createSeededRandom(`atom:${seedVal}`);
-    const list = [];
-    const gluonPts = [];
+  const { atoms, bonds } = useMemo(() => buildMacromolecule(seedVal), [seedVal]);
 
-    // Group quarks into nucleon triplet clusters so the nucleus looks physically structured
-    const nucleonCount = Math.ceil(QUARK_COUNT / 3);
-    let idx = 0;
-    for (let n = 0; n < nucleonCount && idx < QUARK_COUNT; n++) {
-      // Fibonacci-like spherical packing for nucleon centers
-      const u = rand();
-      const v = rand();
-      const theta = u * Math.PI * 2;
-      const phi = Math.acos(2 * v - 1);
-      const r = Math.cbrt(rand()) * (NUCLEUS_RADIUS - 0.8);
-      const cx = r * Math.sin(phi) * Math.cos(theta);
-      const cy = r * Math.sin(phi) * Math.sin(theta);
-      const cz = r * Math.cos(phi);
-
-      const triplet = [];
-      for (let q = 0; q < 3 && idx < QUARK_COUNT; q++) {
-        const qa = (q / 3) * Math.PI * 2 + rand() * 0.5;
-        const qr = 0.42 + rand() * 0.25;
-        const pos = new THREE.Vector3(
-          cx + Math.cos(qa) * qr,
-          cy + (rand() - 0.5) * 0.5,
-          cz + Math.sin(qa) * qr
-        );
-        const flavor = QUARK_FLAVORS[(idx + Math.floor(rand() * 2)) % QUARK_FLAVORS.length];
-        const item = {
-          idx,
-          pos,
-          flavor,
-          color: new THREE.Color(flavor.color),
-          phase: rand() * Math.PI * 2,
-          freq: 2.2 + rand() * 3.0,
-        };
-        list.push(item);
-        triplet.push(pos);
-        idx++;
-      }
-      // Strong-force gluon triangle inside each nucleon
-      if (triplet.length === 3) {
-        gluonPts.push(triplet[0], triplet[1], triplet[1], triplet[2], triplet[2], triplet[0]);
-      }
-    }
-
-    const gGeo = new THREE.BufferGeometry().setFromPoints(gluonPts);
-    return { quarks: list, gluonGeo: gGeo };
-  }, [seedVal]);
-
-  const quarkGeo = useMemo(() => new THREE.IcosahedronGeometry(0.24, 1), []);
-  const quarkMat = useMemo(
+  const atomGeo = useMemo(() => new THREE.SphereGeometry(1, 20, 20), []);
+  const atomMat = useMemo(
     () =>
-      new THREE.MeshStandardMaterial({
-        roughness: 0.15,
-        metalness: 0.35,
-        emissive: new THREE.Color("#221030"),
-        emissiveIntensity: 0.8,
-        toneMapped: false,
+      new THREE.MeshPhysicalMaterial({
+        roughness: 0.18,
+        metalness: 0.28,
+        clearcoat: 0.9,
+        clearcoatRoughness: 0.12,
       }),
     []
   );
-  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const bondGeo = useMemo(() => new THREE.CylinderGeometry(0.055, 0.055, 1, 8), []);
+  const bondMat = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: "#8ceeff",
+        emissive: "#226688",
+        emissiveIntensity: 0.5,
+        roughness: 0.25,
+        metalness: 0.55,
+      }),
+    []
+  );
 
   useLayoutEffect(() => {
-    if (!meshRef.current) return;
-    quarks.forEach((q, i) => {
-      dummy.position.copy(q.pos);
-      dummy.scale.setScalar(1);
-      dummy.updateMatrix();
-      meshRef.current.setMatrixAt(i, dummy.matrix);
-      meshRef.current.setColorAt(i, q.color);
-    });
-    meshRef.current.instanceMatrix.needsUpdate = true;
-    if (meshRef.current.instanceColor) meshRef.current.instanceColor.needsUpdate = true;
-  }, [quarks, dummy]);
+    const dummy = new THREE.Object3D();
+    if (atomMeshRef.current) {
+      atoms.forEach((a, i) => {
+        dummy.position.copy(a.pos);
+        dummy.scale.setScalar(a.el.radius);
+        dummy.rotation.set(0, 0, 0);
+        dummy.updateMatrix();
+        atomMeshRef.current.setMatrixAt(i, dummy.matrix);
+        atomMeshRef.current.setColorAt(i, a.color);
+      });
+      atomMeshRef.current.instanceMatrix.needsUpdate = true;
+      if (atomMeshRef.current.instanceColor) atomMeshRef.current.instanceColor.needsUpdate = true;
+    }
+
+    if (bondMeshRef.current) {
+      const up = new THREE.Vector3(0, 1, 0);
+      const dir = new THREE.Vector3();
+      const mid = new THREE.Vector3();
+      const quat = new THREE.Quaternion();
+      bonds.forEach(([iA, iB], i) => {
+        const pA = atoms[iA].pos;
+        const pB = atoms[iB].pos;
+        mid.addVectors(pA, pB).multiplyScalar(0.5);
+        dir.subVectors(pB, pA);
+        const len = dir.length();
+        quat.setFromUnitVectors(up, dir.normalize());
+        dummy.position.copy(mid);
+        dummy.quaternion.copy(quat);
+        dummy.scale.set(1, len, 1);
+        dummy.updateMatrix();
+        bondMeshRef.current.setMatrixAt(i, dummy.matrix);
+      });
+      bondMeshRef.current.instanceMatrix.needsUpdate = true;
+    }
+  }, [atoms, bonds]);
 
   useEffect(
     () => () => {
-      quarkGeo.dispose();
-      quarkMat.dispose();
-      gluonGeo.dispose();
+      atomGeo.dispose();
+      atomMat.dispose();
+      bondGeo.dispose();
+      bondMat.dispose();
     },
-    [quarkGeo, quarkMat, gluonGeo]
+    [atomGeo, atomMat, bondGeo, bondMat]
   );
 
   const prevHoverRef = useRef(null);
   useEffect(() => {
-    if (!meshRef.current || !meshRef.current.instanceColor) {
+    if (!atomMeshRef.current || !atomMeshRef.current.instanceColor) {
       prevHoverRef.current = hoveredIdx;
       return;
     }
     const prev = prevHoverRef.current;
-    if (prev !== null && prev !== hoveredIdx && quarks[prev]) {
-      meshRef.current.setColorAt(prev, quarks[prev].color);
+    if (prev !== null && prev !== hoveredIdx && atoms[prev]) {
+      atomMeshRef.current.setColorAt(prev, atoms[prev].color);
     }
-    if (hoveredIdx !== null && quarks[hoveredIdx]) {
-      meshRef.current.setColorAt(hoveredIdx, new THREE.Color("#ffffff"));
+    if (hoveredIdx !== null && atoms[hoveredIdx]) {
+      atomMeshRef.current.setColorAt(hoveredIdx, new THREE.Color("#ffffff"));
     }
     prevHoverRef.current = hoveredIdx;
-    meshRef.current.instanceColor.needsUpdate = true;
-  }, [hoveredIdx, quarks]);
+    atomMeshRef.current.instanceColor.needsUpdate = true;
+  }, [hoveredIdx, atoms]);
 
   useFrame(({ clock }, delta) => {
-    const t = motionTime(clock);
     if (groupRef.current) {
-      groupRef.current.rotation.y += motionDelta(delta) * 0.14;
-      groupRef.current.rotation.x = Math.sin(t * 0.3) * 0.12;
+      groupRef.current.rotation.y += motionDelta(delta) * 0.08;
     }
-    if (meshRef.current) {
-      // Zero-point quantum jitter inside the nucleus
-      for (let i = 0; i < QUARK_COUNT; i++) {
-        const q = quarks[i];
-        const jx = Math.sin(t * q.freq + q.phase) * 0.08;
-        const jy = Math.cos(t * (q.freq * 1.1) + q.phase) * 0.08;
-        const jz = Math.sin(t * (q.freq * 0.9) - q.phase) * 0.08;
-        dummy.position.set(q.pos.x + jx, q.pos.y + jy, q.pos.z + jz);
-        dummy.scale.setScalar(i === hoveredIdx ? 1.65 : 0.9 + 0.18 * Math.sin(t * 3 + q.phase));
-        dummy.updateMatrix();
-        meshRef.current.setMatrixAt(i, dummy.matrix);
-      }
-      meshRef.current.instanceMatrix.needsUpdate = true;
-    }
-    if (reticleRef.current) {
-      reticleRef.current.rotation.z = t * 2.2;
+    if (haloRef.current) {
+      haloRef.current.rotation.z = motionTime(clock) * 1.8;
     }
   });
 
-  const hovered = hoveredIdx !== null ? quarks[hoveredIdx] : null;
+  const hovered = hoveredIdx !== null ? atoms[hoveredIdx] : null;
 
   return (
     <group ref={groupRef}>
       <instancedMesh
-        ref={meshRef}
-        args={[quarkGeo, quarkMat, QUARK_COUNT]}
+        ref={atomMeshRef}
+        args={[atomGeo, atomMat, atoms.length]}
         onClick={(e) => {
           if (!interactive || isDragEvent(e)) return;
           e.stopPropagation();
-          if (e.instanceId != null) onQuarkClick?.(e.instanceId);
+          if (e.instanceId != null) onAtomClick?.(e.instanceId);
         }}
       />
-      <lineSegments geometry={gluonGeo}>
-        <lineBasicMaterial
-          color="#ff9b54"
-          transparent
-          opacity={0.28}
-          blending={THREE.AdditiveBlending}
-          depthWrite={false}
-        />
-      </lineSegments>
-      <NuclearContainmentField />
+      <instancedMesh ref={bondMeshRef} args={[bondGeo, bondMat, bonds.length]} />
+      <ElectronDensityShell />
 
       {hovered && (
         <group position={hovered.pos}>
-          <mesh ref={reticleRef}>
-            <torusGeometry args={[0.58, 0.035, 10, 32]} />
+          <mesh ref={haloRef}>
+            <torusGeometry args={[hovered.el.radius + 0.25, 0.035, 10, 32]} />
             <meshBasicMaterial color="#4df4ff" toneMapped={false} />
           </mesh>
           <SceneCallout
-            position={[0, 1.0, 0]}
-            title={`Bitcoin Key #${hovered.idx} · ${hovered.flavor.name} (${hovered.flavor.qcd})`}
-            subtitle={`Charge ${hovered.flavor.charge} · 1 key`}
+            position={[0, hovered.el.radius + 0.85, 0]}
+            title={`Quark #${hovered.idx} · ${hovered.el.name} (${hovered.el.symbol}-${hovered.el.z})`}
+            subtitle="~10⁵ keys"
             action="Click to enter"
-            accent={hovered.flavor.color}
+            accent={hovered.el.color}
           />
         </group>
       )}
@@ -250,100 +294,20 @@ function QuantumNucleus({ seedVal, interactive = true, onQuarkHover, onQuarkClic
   );
 }
 
-// High-velocity orbiting electron wavepackets + luminous orbital rings + harmonic wavefunction shell
-function QuantumElectronShells() {
-  const electronRefs = useRef([]);
-
-  const orbitals = useMemo(() => {
-    const configs = [
-      { rx: 10.5, rz: 10.5, rot: [0.35, 0.2, 0.1], color: "#4df4ff", speed: 1.65, count: 2 },
-      { rx: 12.2, rz: 10.8, rot: [1.15, -0.4, 0.65], color: "#68b5ff", speed: -1.35, count: 2 },
-      { rx: 13.8, rz: 12.4, rot: [-0.85, 0.9, -0.45], color: "#b488ff", speed: 1.1, count: 2 },
-      { rx: 15.2, rz: 13.6, rot: [0.6, 1.4, -0.95], color: "#ff61d8", speed: -0.92, count: 2 },
-    ];
-    return configs.map((cfg) => {
-      const curve = new THREE.EllipseCurve(0, 0, cfg.rx, cfg.rz, 0, Math.PI * 2, false, 0);
-      const pts = curve.getPoints(128).map((p) => new THREE.Vector3(p.x, 0, p.y));
-      return { ...cfg, geo: new THREE.BufferGeometry().setFromPoints(pts) };
-    });
-  }, []);
-
-  useEffect(() => () => orbitals.forEach((o) => o.geo.dispose()), [orbitals]);
-
-  useFrame(({ clock }) => {
-    const t = motionTime(clock);
-    let eIdx = 0;
-    orbitals.forEach((o) => {
-      for (let k = 0; k < o.count; k++) {
-        const mesh = electronRefs.current[eIdx++];
-        if (!mesh) continue;
-        const a = t * o.speed + (k * Math.PI * 2) / o.count;
-        mesh.position.set(Math.cos(a) * o.rx, 0, Math.sin(a) * o.rz);
-      }
-    });
-  });
-
-  let refCounter = 0;
-  return (
-    <>
-      {orbitals.map((o, idx) => (
-        <group key={idx} rotation={o.rot}>
-          <line geometry={o.geo}>
-            <lineBasicMaterial
-              color={o.color}
-              transparent
-              opacity={0.28}
-              blending={THREE.AdditiveBlending}
-              depthWrite={false}
-            />
-          </line>
-          {Array.from({ length: o.count }).map((_, k) => {
-            const myRef = refCounter++;
-            return (
-              <group
-                key={k}
-                ref={(el) => {
-                  electronRefs.current[myRef] = el;
-                }}
-              >
-                <mesh>
-                  <sphereGeometry args={[0.24, 16, 16]} />
-                  <meshBasicMaterial color={o.color} toneMapped={false} />
-                </mesh>
-                <mesh>
-                  <sphereGeometry args={[0.58, 12, 12]} />
-                  <meshBasicMaterial
-                    color={o.color}
-                    transparent
-                    opacity={0.28}
-                    blending={THREE.AdditiveBlending}
-                    depthWrite={false}
-                    toneMapped={false}
-                  />
-                </mesh>
-              </group>
-            );
-          })}
-        </group>
-      ))}
-    </>
-  );
-}
-
-export default function AtomView({ interactive = true, onQuarkHover }) {
+export default function AtomView({ interactive = true, onChildHover }) {
   const params = useParams();
-  const { galaxyId, starId, planetId, regionId, sectorId, areaId, groundId, grainId, moleculeId, atomId, quarkId } = params;
+  const { galaxyId, starId, planetId, regionId, sectorId, areaId, groundId, grainId, moleculeId, atomId } = params;
   const navigate = useNavigate();
   const controlsRef = useRef();
 
-  const seedStr = `${galaxyId}:${starId}:${planetId}:r${regionId}:s${sectorId}:a${areaId}:g${groundId}:gr${grainId}:m${moleculeId}:a${atomId}:q${quarkId}`;
+  const seedStr = `${galaxyId}:${starId}:${planetId}:r${regionId}:s${sectorId}:a${areaId}:g${groundId}:gr${grainId}:m${moleculeId}:a${atomId}`;
   const seedVal = useMemo(() => hashString(seedStr), [seedStr]);
 
   useEffect(() => () => { document.body.style.cursor = "default"; }, []);
 
-  const handleQuarkClick = useCallback(
+  const handleAtomClick = useCallback(
     (idx) => {
-      navigate(buildHierarchyPath("quark", { ...params, stringId: idx }));
+      navigate(buildHierarchyPath("quark", { ...params, quarkId: idx }));
     },
     [navigate, params]
   );
@@ -352,8 +316,8 @@ export default function AtomView({ interactive = true, onQuarkHover }) {
     <>
       <OrbitControls
         ref={controlsRef}
-        minDistance={6}
-        maxDistance={46}
+        minDistance={5}
+        maxDistance={38}
         target={[0, 0, 0]}
         enableZoom
         enablePan
@@ -362,28 +326,27 @@ export default function AtomView({ interactive = true, onQuarkHover }) {
         dampingFactor={0.06}
       />
       <CameraArrival
-        position={[0, 7, 23]}
-        startOffset={[0, 10, 18]}
+        position={[0, 5, 21]}
+        startOffset={[0, 8, 16]}
         target={[0, 0, 0]}
         controlsRef={controlsRef}
         resetKey={seedStr}
       />
 
-      <color attach="background" args={["#04020d"]} />
-      <fog attach="fog" args={["#04020d", 32, 85]} />
+      <color attach="background" args={["#040412"]} />
+      <fog attach="fog" args={["#040412", 28, 72]} />
 
-      <ambientLight intensity={0.28} color="#9e7bff" />
-      <pointLight position={[0, 0, 0]} intensity={2.8} color="#ff6a33" distance={34} />
-      <pointLight position={[14, 10, 14]} intensity={1.3} color="#4df4ff" distance={45} />
-      <pointLight position={[-12, -8, -10]} intensity={1.0} color="#ff61d8" distance={40} />
+      <ambientLight intensity={0.35} color="#8ab8ff" />
+      <pointLight position={[0, 0, 0]} intensity={2.0} color="#4df4ff" distance={28} />
+      <pointLight position={[12, 10, 12]} intensity={1.5} color="#ff61d8" distance={40} />
+      <directionalLight position={[-8, 10, 10]} intensity={1.0} color="#ffffff" />
 
-      <QuantumNucleus
+      <MolecularAssembly
         seedVal={seedVal}
         interactive={interactive}
-        onQuarkHover={onQuarkHover}
-        onQuarkClick={handleQuarkClick}
+        onChildHover={onChildHover}
+        onAtomClick={handleAtomClick}
       />
-      <QuantumElectronShells />
     </>
   );
 }

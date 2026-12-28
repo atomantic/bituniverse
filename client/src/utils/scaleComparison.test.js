@@ -23,8 +23,8 @@ describe("scaleComparison helpers", () => {
         expect(level.log10).toBeLessThan(BITUNIVERSE_LEVEL_SCALES[i - 1].log10);
       }
     }
-    expect(getLevelScale("quark").keysLabel).toBe("1 key");
-    expect(getLevelScale("quark").log10).toBe(0);
+    expect(getLevelScale("string").keysLabel).toBe("1 key");
+    expect(getLevelScale("string").log10).toBe(0);
     expect(getLevelScale("galaxy").keysLabel).toBe("~1.16\u00a0×\u00a010⁶⁵ keys");
     expect(getLevelScale("unknown-view")).toEqual(getLevelScale("galaxy"));
   });
@@ -40,15 +40,15 @@ describe("scaleComparison helpers", () => {
       expect(desc.summary).toContain("every Bitcoin address ever used");
     }
 
-    const molecule = describeLevelComparison("grain");
+    const molecule = describeLevelComparison("molecule");
     expect(molecule.nearestId).toBe("earth-sand");
     expect(molecule.summary).toContain("roughly matches every grain of sand on Earth");
 
-    const atom = describeLevelComparison("molecule");
+    const atom = describeLevelComparison("atom");
     expect(atom.nearestId).toBe("obs-galaxies");
     expect(atom.summary).toContain("roughly matches all galaxies in the observable universe");
 
-    const leaf = describeLevelComparison("quark");
+    const leaf = describeLevelComparison("string");
     expect(leaf.nearestId).toBeNull();
     expect(leaf.summary).toContain("single coordinate out of 2²⁵⁶");
 
@@ -81,7 +81,7 @@ describe("scaleComparison helpers", () => {
     expect(galaxyIdx).toBeLessThan(milkyIdx);
     expect(galaxyRows[milkyIdx].isNearest).toBe(true);
 
-    const keyRows = buildComparisonChartRows("quark", "galaxy");
+    const keyRows = buildComparisonChartRows("string", "galaxy");
     expect(keyRows[0].isSelected).toBe(true);
     expect(keyRows[0].note).toBe("1 key");
     expect(keyRows.some((r) => r.isNearest)).toBe(false);

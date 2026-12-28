@@ -96,6 +96,7 @@ describe("App", () => {
     await press("k");
     await click("Bookmark this location");
     expect(saved()).toEqual([["/galaxy/1", "One"], ["/galaxy/5", null]]);
+    expect(JSON.parse(localStorage.getItem(KEY))[1]).not.toHaveProperty("view");
     await click("Rename One");
     const field = document.querySelector(".inline-input");
     await type(field, "First");
@@ -103,6 +104,58 @@ describe("App", () => {
     expect(saved()).toEqual([["/galaxy/1", "First"], ["/galaxy/5", null]]);
     await click("Remove First");
     expect(saved()).toEqual([["/galaxy/5", null]]);
+  });
+
+  it("renders and opens old bookmarks at every depth without rewriting storage", async () => {
+    const legacyViews = [
+      "galaxy", "solarSystem", "planet", "map", "sector", "region",
+      "area", "ground", "grain", "molecule", "atom", "quark",
+    ];
+    const leafPath = keyToLocation("2a").path;
+    const stored = JSON.stringify(legacyViews.map((view, i) => ({
+      id: i,
+      view,
+      path: leafPath.split("/").slice(0, (i + 1) * 2 + 1).join("/"),
+      label: HIERARCHY_LEVELS[i].name,
+      timestamp: i,
+    })));
+    localStorage.setItem(KEY, stored);
+    await open("/galaxy/7");
+
+    for (const { label, path } of JSON.parse(stored)) {
+      await press("k");
+      const entry = [...document.querySelectorAll("dialog .list-jump")].find((b) => b.textContent === label);
+      const icon = entry.closest(".list-row").querySelector(".list-icon svg").innerHTML;
+      const rail = document.querySelector('nav[aria-label="Zoom depth"]');
+      const railButton = [...rail.querySelectorAll("button")].find((b) => b.textContent === label);
+      expect(icon).toBe(railButton.querySelector("svg").innerHTML);
+      expect(icon).not.toBe("");
+      await act(async () => entry.click());
+      expect(at()).toBe(path);
+      expect(railButton.getAttribute("aria-current")).toBe("step");
+    }
+    expect(localStorage.getItem(KEY)).toBe(stored);
+  });
+
+  it("opens every level from the jump depth menu and the zoom rail", async () => {
+    const target = keyToLocation("2a");
+    await open("/galaxy/7");
+    for (const { id } of HIERARCHY_LEVELS) {
+      await press("f");
+      await click("Hex lookup");
+      await type(document.querySelector("dialog input"), "2a");
+      const depth = document.querySelector('select[aria-label="Jump depth"]');
+      await act(async () => {
+        depth.value = id;
+        depth.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      await click("Jump");
+      expect(at()).toBe(resolveLocation(id, target).path);
+    }
+    for (const { id, name } of [...HIERARCHY_LEVELS].reverse()) {
+      await click(name);
+      expect(at()).toBe(resolveLocation(id, target).path);
+    }
   });
 
   it("shares a tour link that replays to the same key under the GitHub Pages path", async () => {
@@ -138,8 +191,10 @@ describe("App", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
     await open("/galaxy/0");
     await press("a");
-    for (let depth = 1; depth <= 12; depth++) {
-      expect(at().split("/").length).toBe(depth * 2 + 1);
+    for (const { depth } of HIERARCHY_LEVELS) {
+      expect(at().split("/").slice(1).filter((_, i) => i % 2 === 0)).toEqual(
+        HIERARCHY_LEVELS.slice(0, depth).map((level) => level.id),
+      );
       if (depth < 12) await wait(depth === 1 ? 4000 : depth <= 3 ? 3500 : 3000);
     }
     const last = at();

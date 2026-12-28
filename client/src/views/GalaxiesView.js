@@ -129,7 +129,7 @@ export default function GalaxiesView({
     galaxyInstanceRef.current.onStarClick = (star) => {
       if (star) {
         const starId = star.starId ?? star.index % Number(STARS_PER_GALAXY);
-        navigate(buildHierarchyPath("solarSystem", { galaxyId: index, starId }));
+        navigate(buildHierarchyPath("star", { galaxyId: index, starId }));
       }
     };
 
