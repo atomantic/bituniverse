@@ -1,5 +1,4 @@
 import Scene from "./Scene";
-import { Box } from "./components/ui/Primitives";
 import React from "react";
 import "./theme.css";
 import { BrowserRouter as Router, Routes, Route, Navigate } from "./utils/router";
@@ -15,8 +14,8 @@ const routes = HIERARCHY_LEVELS.map(({ id }, i) => ({
 
 function AppContent() {
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", height: "100dvh", background: "#000" }}>
-      <Box component="main" sx={{ flexGrow: 1, position: "relative", overflow: "hidden" }}>
+    <div style={{ display: "flex", flexDirection: "column", height: "100dvh", background: "#000" }}>
+      <main style={{ flexGrow: 1, position: "relative", overflow: "hidden" }}>
         <Routes>
           <Route path="/" element={<Navigate to="/galaxy/0" replace />} />
           {routes.map(({ id, path }) => (
@@ -24,8 +23,8 @@ function AppContent() {
           ))}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-      </Box>
-    </Box>
+      </main>
+    </div>
   );
 }
 
