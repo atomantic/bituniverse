@@ -166,6 +166,15 @@ export default function Explorer({
   const angleTriggerRef = useRef(null);
   const worldsTriggerRef = useRef(null);
   const worldsMenuRef = useRef(null);
+  const primaryRef = useRef(null);
+  const tourOrAutoActive = Boolean(tour || auto);
+  const wasTourOrAutoActive = useRef(tourOrAutoActive);
+  useEffect(() => {
+    if (wasTourOrAutoActive.current && !tourOrAutoActive && document.activeElement === document.body) {
+      primaryRef.current?.focus({ preventScroll: true });
+    }
+    wasTourOrAutoActive.current = tourOrAutoActive;
+  }, [tourOrAutoActive]);
   useEffect(() => {
     setAngles(false);
     setAngle("Oblique");
@@ -520,10 +529,20 @@ export default function Explorer({
                   <Button
                     name="up"
                     label={"Back to " + levels[index - 1].name}
-                    onClick={() => move(index - 1)}
+                    onClick={(event) => {
+                      const { activeElement, body } = document;
+                      if (index === 1 && (activeElement === event.currentTarget || activeElement === body)) {
+                        primaryRef.current?.focus({ preventScroll: true });
+                      }
+                      move(index - 1);
+                    }}
                   />
                 )}
-                <button className="primary" onClick={() => (next ? move(index + 1) : show("info"))}>
+                <button
+                  ref={primaryRef}
+                  className="primary"
+                  onClick={() => (next ? move(index + 1) : show("info"))}
+                >
                   {action}
                   <Icon name={next ? "down" : "grid"} />
                 </button>
