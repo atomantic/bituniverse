@@ -82,8 +82,6 @@ export default function NavigationHistory({ active, onClose, history, currentPat
     <div className="shade" onClick={onClose}>
       <section
         className="panel list-panel"
-        role="dialog"
-        aria-modal="true"
         aria-labelledby="navigation-history-title"
         onClick={(e) => e.stopPropagation()}
       >
@@ -101,24 +99,26 @@ export default function NavigationHistory({ active, onClose, history, currentPat
         <h2 id="navigation-history-title">Navigation history</h2>
         <p className="panel-lead">Click any location to jump back along your path through the keyspace.</p>
 
-        <div ref={listRef} className="list-scroll">
-          {history.length === 0 ? (
+        {history.length === 0 ? (
+          <div ref={listRef} className="list-scroll">
             <p className="list-empty">Start exploring to build your history.</p>
-          ) : (
-            [...history].reverse().map((entry) => {
+          </div>
+        ) : (
+          <ul ref={listRef} className="list-scroll">
+            {[...history].reverse().map((entry) => {
               const isCurrent = entry.path === currentPath;
               return (
-                <div key={entry.id} data-current={isCurrent ? "true" : undefined}>
+                <li key={entry.id} data-current={isCurrent ? "true" : undefined}>
                   <HistoryEntry
                     entry={entry}
                     isCurrent={isCurrent}
                     onClick={() => handleNavigate(entry)}
                   />
-                </div>
+                </li>
               );
-            })
-          )}
-        </div>
+            })}
+          </ul>
+        )}
       </section>
     </div>
   );

@@ -292,7 +292,12 @@ function SceneContent({
   );
 }
 
-function Modal({ children, close }) {
+export const PANEL_LABELS = {
+  ...Object.fromEntries(Object.values(shortcuts)),
+  tools: "Tools",
+};
+
+export function Modal({ children, close, label }) {
   const ref = useRef(null);
   useLayoutEffect(() => {
     const dialog = ref.current;
@@ -300,7 +305,7 @@ function Modal({ children, close }) {
     return () => dialog.close();
   }, []);
   return (
-    <dialog className="modal" ref={ref} onCancel={close}>
+    <dialog className="modal" ref={ref} aria-label={label} onCancel={close}>
       {children}
     </dialog>
   );
@@ -577,7 +582,7 @@ export default function Scene({ view = "galaxy" }) {
       />
       <AutoExplore active={auto} onClose={close} />
       {panel && !auto && (
-        <Modal key={panel} close={close}>
+        <Modal key={panel} close={close} label={PANEL_LABELS[panel]}>
           {panel === "tools" && <Tools show={show} />}
           {panel === "info" && (
             <Inspector

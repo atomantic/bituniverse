@@ -201,6 +201,12 @@ header .actions {
   letter-spacing: 2.2px;
   text-transform: uppercase;
 }
+.explorer .kicker {
+  width: fit-content;
+  padding: 4px 11px;
+  border-radius: 99px;
+  background: #050612b8;
+}
 .kicker span {
   opacity: 0.54;
 }
@@ -1026,6 +1032,10 @@ header .actions {
   border-radius: 12px;
   background: #060817;
 }
+.entry input::placeholder {
+  color: #a9add0;
+  opacity: 1;
+}
 .panel.lookup {
   width: min(540px, 100%);
 }
@@ -1644,6 +1654,11 @@ header .actions {
   scrollbar-width: thin;
   scrollbar-color: #c2adff44 transparent;
 }
+ul.list-scroll {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
 .list-empty {
   text-align: center;
   color: #9ea3c2;
@@ -2238,5 +2253,12 @@ header .actions {
     text-shadow:
       0 1px 4px #000,
       0 0 12px #000;
+  }
+}
+@media (forced-colors: active) {
+  .panel button[aria-pressed="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
   }
 }
