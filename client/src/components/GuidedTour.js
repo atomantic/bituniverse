@@ -110,6 +110,7 @@ export default function GuidedTour({
   const [hidden, setHidden] = useState(() =>
     typeof document !== "undefined" ? document.hidden : false,
   );
+  const primaryRef = useRef(null);
   const remainingRef = useRef(TOUR_STEP_MS);
   const startedAtRef = useRef(null);
   const prevIndexRef = useRef(index);
@@ -121,6 +122,10 @@ export default function GuidedTour({
 
   const meta = describeTourStep(index, { range, label, hex, custom, paused });
   const { last } = meta;
+
+  useEffect(() => {
+    primaryRef.current?.focus({ preventScroll: true });
+  }, []);
 
   useEffect(() => {
     const update = () => setHidden(document.hidden);
@@ -184,22 +189,33 @@ export default function GuidedTour({
         >
           <Icon name="left" />
         </button>
-        {last ? (
-          <button type="button" className="primary" onClick={finish}>
-            Inspect bits
-          </button>
-        ) : (
-          <button type="button" className="primary" onClick={() => setPaused(!paused)}>
-            <Icon name={paused ? "play" : "pause"} size={15} />
-            {paused ? "Resume" : "Pause"}
-          </button>
-        )}
+        <button
+          ref={primaryRef}
+          type="button"
+          className="primary"
+          onClick={last ? finish : () => setPaused(!paused)}
+        >
+          {last ? (
+            "Inspect bits"
+          ) : (
+            <>
+              <Icon name={paused ? "play" : "pause"} size={15} />
+              {paused ? "Resume" : "Pause"}
+            </>
+          )}
+        </button>
         <button
           type="button"
           className="circle"
-          disabled={last}
+          aria-disabled={last}
           aria-label="Next stop"
-          onClick={() => move(index + 1)}
+          onClick={(event) => {
+            if (last) return;
+            if (index === CAPTIONS.length - 2 && event.currentTarget === document.activeElement) {
+              primaryRef.current?.focus({ preventScroll: true });
+            }
+            move(index + 1);
+          }}
         >
           <Icon name="right" />
         </button>

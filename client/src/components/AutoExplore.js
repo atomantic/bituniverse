@@ -37,6 +37,7 @@ function buildPathForStep(stepIdx, choices) {
 export default function AutoExplore({ active, onClose }) {
   const navigate = useNavigate();
   const timerRef = useRef(null);
+  const stopRef = useRef(null);
   const activeRef = useRef(active);
   const [currentStep, setCurrentStep] = useState(0);
   const [cycleCount, setCycleCount] = useState(0);
@@ -84,6 +85,7 @@ export default function AutoExplore({ active, onClose }) {
   // Start/stop the auto-explore loop
   useEffect(() => {
     if (active) {
+      stopRef.current?.focus({ preventScroll: true });
       // Start: generate choices and navigate to the first step
       const choices = generateChoices();
       stepRef.current = 0;
@@ -125,7 +127,7 @@ export default function AutoExplore({ active, onClose }) {
   if (!active) return null;
 
   return (
-    <button className="glass auto-stop" onClick={onClose}>
+    <button ref={stopRef} className="glass auto-stop" onClick={onClose}>
       <Icon name="pause" size={15}/> Stop auto-explore
       <span>{cycleCount + 1} · {currentStep + 1}/{EXPLORE_STEPS.length}</span>
     </button>

@@ -74,10 +74,11 @@
   outline: 2px solid #e7dfff;
   outline-offset: 2px;
 }
-.stage button:disabled {
+.stage button:disabled,
+.stage button[aria-disabled="true"] {
   cursor: default;
 }
-.stage button:not(:disabled):active {
+.stage button:not(:disabled):not([aria-disabled="true"]):active {
   transform: scale(0.95);
 }
 .stage svg {
@@ -669,8 +670,10 @@ header .actions {
   height: 44px;
 }
 .tour button:disabled,
+.tour button[aria-disabled="true"],
 .lookup button:disabled,
-.panel .glass:disabled {
+.panel .glass:disabled,
+.panel .glass[aria-disabled="true"] {
   opacity: 0.48;
 }
 .arrival {
