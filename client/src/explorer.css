@@ -36,8 +36,7 @@
 .actions,
 .camera,
 .angles,
-.bit-flip-banner,
-.siblings {
+.bit-flip-banner {
   pointer-events: auto;
 }
 .stage :is(button, select, input) {
@@ -74,10 +73,8 @@
 }
 .explorer header,
 .readout,
-.name,
 .details,
-.actions,
-.siblings {
+.actions {
   display: flex;
   align-items: center;
 }
@@ -184,8 +181,11 @@ header .actions {
   background: var(--lilac);
   box-shadow: 0 0 12px #a27aff;
 }
+.identity {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .name {
-  gap: 24px;
   margin: 9px 0 11px;
 }
 .name h1 {
@@ -193,17 +193,6 @@ header .actions {
   letter-spacing: -0.065em;
   margin: 0;
   animation: rise 0.55s both;
-}
-.siblings {
-  gap: 7px;
-  padding-top: 6px;
-}
-.siblings .circle {
-  width: 34px;
-  height: 34px;
-}
-.siblings svg {
-  width: 16px;
 }
 .stage .details {
   font-size: 15px;
@@ -233,9 +222,17 @@ header .actions {
 .details:hover:not(:disabled) {
   color: white;
 }
+.descent {
+  flex: none;
+}
 .descent .circle {
   width: 52px;
   height: 52px;
+  touch-action: manipulation;
+}
+.stage .descent .circle:active {
+  transform: none;
+  background: #aba2ed55;
 }
 .track {
   position: relative;
@@ -1693,9 +1690,6 @@ header .actions {
   .track button:last-child {
     margin-right: 10px;
   }
-  .name {
-    gap: 14px;
-  }
   .name h1 {
     font-size: 38px;
   }
@@ -1777,17 +1771,18 @@ header .actions {
   }
   .descent .primary {
     flex: 1;
+    padding: 0 12px;
+    gap: 8px;
+    font-size: 14px;
   }
   .explorer footer {
     padding-bottom: max(12px, env(safe-area-inset-bottom));
   }
   .name {
-    justify-content: space-between;
     margin: 6px 0 8px;
   }
   .name h1 {
     font-size: clamp(27px, 8vw, 39px);
-    overflow-wrap: anywhere;
   }
   .kicker {
     font-size: 10px;
@@ -1930,13 +1925,6 @@ header .actions {
   header .actions button[aria-label="Find a location"] {
     display: none;
   }
-  .siblings .circle {
-    width: 30px;
-    height: 30px;
-  }
-  .siblings {
-    gap: 4px;
-  }
   .panel .actions button.primary {
     flex: 1 0 100%;
   }
@@ -1977,29 +1965,17 @@ header .actions {
     max-width: calc(100vw - 2 * var(--pad));
   }
   .readout {
-    display: flex;
     padding-bottom: 6px;
   }
   .name h1 {
     font-size: 26px;
-  }
-  .name {
-    gap: 8px;
-  }
-  .name .siblings {
-    padding: 0;
   }
   .descent {
     margin: 0 0 8px;
   }
   .descent .primary {
     padding: 0 12px;
-    height: 40px;
     font-size: 13px;
-  }
-  .descent .circle {
-    width: 40px;
-    height: 40px;
   }
   .tour {
     align-items: end;
@@ -2064,6 +2040,38 @@ header .actions {
   }
   .track button:not(:last-child)::after {
     top: 16px;
+  }
+}
+@media (max-width: 960px), (max-height: 580px) {
+  .descent {
+    gap: 8px;
+  }
+  .descent .circle {
+    width: 44px;
+    height: 44px;
+  }
+  .descent .primary {
+    height: 44px;
+  }
+}
+@media (max-height: 580px) and (min-width: 610px) {
+  .readout {
+    display: flex;
+  }
+  .descent .primary {
+    flex: none;
+  }
+}
+@media (max-width: 374px) {
+  .descent {
+    gap: 6px;
+  }
+  .descent .primary {
+    font-size: 13px;
+    padding: 0 4px;
+  }
+  .descent .primary svg {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

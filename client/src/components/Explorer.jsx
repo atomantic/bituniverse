@@ -482,13 +482,6 @@ export default function Explorer({
               <h1 key={title} aria-live="polite">
                 {title}
               </h1>
-              {!tour && !auto && (
-                <div className="siblings">
-                  <Button name="left" label={"Previous " + level.name} onClick={() => step(-1)} />
-                  <Button name="right" label={"Next " + level.name} onClick={() => step(1)} />
-                  {index === 0 && <Button name="shuffle" label="Random galaxy" onClick={random} />}
-                </div>
-              )}
             </div>
             <button className="details" onClick={() => show("info")} disabled={!!tour || auto}>
               {detail && (
@@ -509,8 +502,12 @@ export default function Explorer({
             <GuidedTour index={index} move={move} {...tour} />
           ) : (
             !auto && (
-              <div className="actions descent">
-                {index > 0 && (
+              <div className="actions descent" role="group" aria-label={level.name + " navigation"}>
+                <Button name="left" label={"Previous " + level.name} onClick={() => step(-1)} />
+                <Button name="right" label={"Next " + level.name} onClick={() => step(1)} />
+                {index === 0 ? (
+                  <Button name="shuffle" label="Random galaxy" onClick={random} />
+                ) : (
                   <Button
                     name="up"
                     label={"Back to " + levels[index - 1].name}
