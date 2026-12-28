@@ -162,9 +162,7 @@ export function BitEditor({ value, move, close, onBitInspect }) {
               <Icon name={BIT_SCALES[0].level.id} size={13} />
               {BIT_SCALES[0].level.name}
             </span>
-            <span className="bit-detail">
-              Hover or arrow through bits · top-left flips {BIT_SCALES[0].jumpText}
-            </span>
+            <span className="bit-detail">Hover or arrow through bits</span>
           </>
         )}
       </div>
