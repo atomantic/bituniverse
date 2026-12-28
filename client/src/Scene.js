@@ -301,13 +301,29 @@ export const PANEL_LABELS = {
 
 export function Modal({ children, close, label }) {
   const ref = useRef(null);
+  const pressedShade = useRef(false);
   useLayoutEffect(() => {
     const dialog = ref.current;
     dialog.showModal();
     return () => dialog.close();
   }, []);
   return (
-    <dialog className="modal" ref={ref} aria-label={label} onCancel={close}>
+    <dialog
+      className="modal"
+      ref={ref}
+      aria-label={label}
+      onCancel={close}
+      onPointerDownCapture={(event) => {
+        pressedShade.current = event.target.classList?.contains("shade");
+      }}
+      onClickCapture={(event) => {
+        // A drag out of the panel can dispatch its click on the common ancestor.
+        if (event.target.classList?.contains("shade") && !pressedShade.current) {
+          event.stopPropagation();
+        }
+        pressedShade.current = false;
+      }}
+    >
       {children}
     </dialog>
   );
