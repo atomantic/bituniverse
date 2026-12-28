@@ -18,7 +18,6 @@ The v1.0 (Explorable Universe) and v2.0 (Educational Depth) milestones from GOAL
 
 ## Backlog
 
-- [ ] Add a minimal test setup — `npm test` currently exits with an error. Start with smoke tests for `keyspaceHierarchy.js` (round-trip `keyToLocation` ↔ `locationToKey`) since that's the most logic-heavy pure module.
 - [ ] Audit mobile/touch UX — the visualization is keyboard-first, but kiosk/conference use cases benefit from touch gestures (pinch zoom, tap-to-drill-down).
 - [ ] Lighthouse / performance pass — measure FPS and main-thread time at each zoom level on a mid-tier laptop; identify the most expensive view (likely `GlobeView` or instanced `GroundView`).
 - [ ] Mempool "real used keys" overlay — a dot on the map at the location of every key that has ever been used on-chain, to make the sparseness viscerally tangible. Aligns with GOALS.md v2.0 "probability context" milestone.
@@ -30,5 +29,5 @@ The v1.0 (Explorable Universe) and v2.0 (Educational Depth) milestones from GOAL
 
 - Multi-language narration for Guided Tour — broaden classroom reach
 - Embed mode (`/embed?...`) — minimal-chrome iframe for blog posts and presentations
-- WebGPU renderer path — `@webgpu/types` is already in deps; explore a Three.js WebGPU pipeline for higher particle counts on capable browsers
+- WebGPU renderer path — explore a Three.js WebGPU pipeline for higher particle counts on capable browsers
 - Sound design / ambient audio toggle — subtle drones tied to zoom depth for immersion

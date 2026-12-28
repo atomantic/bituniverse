@@ -22,8 +22,6 @@ export default defineConfig({
     // Vite rejects requests whose Host header it does not recognise; allow the
     // Tailscale MagicDNS names the dev server is opened from.
     allowedHosts: [".ts.net"],
-    // Forward API calls to the Express server during development.
-    proxy: { "/api": "http://localhost:3233" },
   },
   build: { outDir: "build", sourcemap: false },
   test: { environment: "node", include: ["src/**/*.{test,spec}.{js,jsx}"], globals: true },

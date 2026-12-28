@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useMemo } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState, useMemo } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls } from "../components/3d/ScenePrimitives";
 import SceneCallout from "../components/3d/SceneCallout";
@@ -178,7 +178,7 @@ function AsteroidBelt({ seed, starColor }) {
     return { geometry: geo, material: mat, transforms: list, colors: cols };
   }, [seed, starColor]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!meshRef.current) return;
     const dummy = new THREE.Object3D();
     for (let i = 0; i < count; i++) {

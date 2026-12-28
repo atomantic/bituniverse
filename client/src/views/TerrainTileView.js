@@ -434,7 +434,7 @@ function EnvironmentalProps({ seedVal, cfg, theme }) {
     return { primaryGeo: pGeo, primaryMat: pMat, accentGeo: aGeo, accentMat: aMat, primaries: pList, accents: aList };
   }, [seedVal, cfg, theme]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dummy = new THREE.Object3D();
     if (primaryRef.current) {
       primaries.forEach((p, i) => {

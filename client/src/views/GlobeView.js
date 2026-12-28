@@ -1,4 +1,4 @@
-import React, { useRef, useMemo, useCallback, useEffect } from "react";
+import React, { useRef, useMemo, useCallback, useEffect, useLayoutEffect } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { OrbitControls } from "../components/3d/ScenePrimitives";
@@ -216,7 +216,7 @@ function BiomeLandmarks({ seedVal, theme }) {
     return { geometry: geo, material: mat, instances: list };
   }, [seedVal, theme]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!meshRef.current) return;
     const dummy = new THREE.Object3D();
     instances.forEach((p, i) => {

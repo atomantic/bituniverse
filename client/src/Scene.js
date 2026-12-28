@@ -45,6 +45,9 @@ import { describeLocationContext, generateSystemPlanets, planetSeed } from "./ut
 import "./explorer.css";
 
 export const CAMERA_EVENT = "bituniverse:camera";
+export function formatDocumentTitle(title) {
+  return title ? `${title} • BitUniverse` : "BitUniverse • Bitcoin Keyspace Explorer";
+}
 function onCamera(command) {
   window.dispatchEvent(new CustomEvent(CAMERA_EVENT, { detail: command }));
 }
@@ -323,6 +326,12 @@ export default function Scene({ view = "galaxy" }) {
     .slice(0, index + 1)
     .map((l, i) => (i === 0 ? generateGalaxyName(params.galaxyId) : l.name + " " + params[l.paramName]))
     .join(" › ");
+
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.title = formatDocumentTitle(title);
+    }
+  }, [title]);
 
   useEffect(() => {
     if (range.path !== pathname) {

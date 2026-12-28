@@ -138,7 +138,7 @@ bituniverse/
 │       ├── utils/           # BigInt keyspace hierarchy, Bitcoin key metrics & camera rig
 │       └── config/          # Render settings, star distributions & 10 planet biomes
 ├── docs/                    # README demo video/GIF and scale showcase stills
-├── server/                  # Express.js static & API server
+├── server/                  # Node.js static file server (node:http)
 └── Dockerfile               # Multi-stage production container build
 ```
 

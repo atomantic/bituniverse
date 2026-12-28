@@ -1,4 +1,4 @@
-import React, { useRef, useMemo, useCallback, useEffect } from "react";
+import React, { useRef, useMemo, useCallback, useEffect, useLayoutEffect } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { OrbitControls } from "../components/3d/ScenePrimitives";
@@ -136,7 +136,7 @@ function MacroGrainField({ seedVal, theme, interactive = true, onGrainHover, onG
     return { geometry: geo, material: mat, grains: list };
   }, [seedVal, theme]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!meshRef.current) return;
     const dummy = new THREE.Object3D();
     for (let i = 0; i < GRAIN_COUNT; i++) {

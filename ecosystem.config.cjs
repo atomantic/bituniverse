@@ -2,7 +2,7 @@
 // Port Configuration - All ports defined here as single source of truth
 // =============================================================================
 const PORTS = {
-  API: 3233,    // Express API server
+  API: 3233,    // Node.js static file server
   UI: 3218      // Vite dev server (client)
 };
 
