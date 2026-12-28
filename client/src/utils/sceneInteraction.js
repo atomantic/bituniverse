@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 
 export const DRAG_CLICK_THRESHOLD_PX = 6;
@@ -73,11 +73,13 @@ function captureSnapshot(target, pointer, camera) {
  * - For static meshes (dynamic=false), skips raycasting when neither pointer
  *   nor camera moved.
  * - For rotating/animated meshes (dynamic=true), throttles hover picking.
+ * - A custom pick(raycaster) can return a stable hover value or null.
  */
 export function useHoverPick(
   targetRef,
   {
     extractHit,
+    pick,
     onHover,
     dynamic = false,
     throttleMs = DEFAULT_HOVER_THROTTLE_MS,
@@ -133,35 +135,21 @@ export function useHoverPick(
     };
   }, [events, gl]);
 
-  useEffect(() => {
-    if (enabled) {
-      snapshotRef.current.valid = false;
-      return;
+  const commit = useCallback((next) => {
+    if (next === hoveredRef.current) return;
+    hoveredRef.current = next;
+    setHovered(next);
+    onHoverRef.current?.(next);
+    if (typeof document !== "undefined") {
+      document.body.style.cursor = next !== null ? "pointer" : "default";
     }
-    snapshotRef.current.valid = false;
-    lastCheckRef.current = -Infinity;
-    if (hoveredRef.current !== null) {
-      hoveredRef.current = null;
-      setHovered(null);
-      onHoverRef.current?.(null);
-      if (typeof document !== "undefined") {
-        document.body.style.cursor = "default";
-      }
-    }
-  }, [enabled]);
+  }, []);
 
   useEffect(() => {
     snapshotRef.current.valid = false;
     lastCheckRef.current = -Infinity;
-    if (hoveredRef.current !== null) {
-      hoveredRef.current = null;
-      setHovered(null);
-      onHoverRef.current?.(null);
-      if (typeof document !== "undefined") {
-        document.body.style.cursor = "default";
-      }
-    }
-  }, [resetKey]);
+    commit(null);
+  }, [enabled, resetKey, commit]);
 
   useEffect(
     () => () => {
@@ -173,17 +161,7 @@ export function useHoverPick(
   );
 
   useFrame(() => {
-    const commit = (next) => {
-      if (next === hoveredRef.current) return;
-      hoveredRef.current = next;
-      setHovered(next);
-      onHoverRef.current?.(next);
-      if (typeof document !== "undefined") {
-        document.body.style.cursor = next !== null ? "pointer" : "default";
-      }
-    };
-
-    if (!enabledRef.current || !targetRef.current) {
+    if (!enabledRef.current || (!pick && !targetRef.current)) {
       snapshotRef.current.valid = false;
       commit(null);
       return;
@@ -211,6 +189,11 @@ export function useHoverPick(
 
     lastCheckRef.current = now;
     raycaster.setFromCamera(pointer, camera);
+    if (pick) {
+      commit(pick(raycaster));
+      return;
+    }
+
     const hits = raycaster.intersectObject(targetRef.current);
     const next = hits.length > 0 ? (extractHitRef.current?.(hits[0]) ?? null) : null;
     commit(next);
