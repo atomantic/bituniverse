@@ -4,6 +4,7 @@ import http from "node:http";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { Readable } from "node:stream";
 import { createAppServer } from "./index.js";
 
 function sendRequest(port, { method = "GET", path: reqPath = "/", headers = {} } = {}) {
@@ -124,6 +125,53 @@ describe("createAppServer", () => {
     assert.ok(Number(res.headers["content-length"]) > 0);
     assert.ok(res.headers["last-modified"]);
     assert.match(res.body, /bituniverse-spa/);
+  });
+
+  it("logs stream failures with the request path and without query strings", async () => {
+    const originalCreateReadStream = fs.createReadStream;
+    const originalConsoleError = console.error;
+    const logged = [];
+    fs.createReadStream = () => {
+      const stream = new Readable({ read() {} });
+      queueMicrotask(() => stream.destroy(new Error("synthetic read failure")));
+      return stream;
+    };
+    console.error = (...args) => logged.push(args.join(" "));
+
+    try {
+      await assert.rejects(sendRequest(port, { path: "/index.html?token=private-value" }));
+    } finally {
+      fs.createReadStream = originalCreateReadStream;
+      console.error = originalConsoleError;
+    }
+
+    assert.equal(logged.length, 1);
+    assert.match(logged[0], /Request failed: GET \/index\.html: Error: synthetic read failure/);
+    assert.doesNotMatch(logged[0], /private-value|\?/);
+  });
+
+  it("logs request handler failures and keeps the existing 500 response", async () => {
+    const originalStat = fs.promises.stat;
+    const originalConsoleError = console.error;
+    const logged = [];
+    fs.promises.stat = async () => {
+      throw new Error("synthetic stat failure");
+    };
+    console.error = (...args) => logged.push(args.join(" "));
+
+    let res;
+    try {
+      res = await sendRequest(port, { path: "/index.html?token=private-value" });
+    } finally {
+      fs.promises.stat = originalStat;
+      console.error = originalConsoleError;
+    }
+
+    assert.equal(res.status, 500);
+    assert.equal(res.body, "Internal Server Error");
+    assert.equal(logged.length, 1);
+    assert.match(logged[0], /Request failed: GET \/index\.html: Error: synthetic stat failure/);
+    assert.doesNotMatch(logged[0], /private-value|\?/);
   });
 
   it("serves static assets with expected MIME types and strips query strings", async () => {
