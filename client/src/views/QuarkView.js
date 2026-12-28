@@ -7,7 +7,13 @@ import { useParams, useNavigate, useLocation } from "../utils/router";
 import { hashString } from "../config/planetTypes";
 import { computeHexKey } from "../utils/keyspaceHierarchy";
 import { hexToBits } from "../utils/bitcoinKeyUtils";
-import { CameraArrival, createSeededRandom } from "../utils/sceneKit";
+import {
+  CameraArrival,
+  createSeededRandom,
+  motionDelta,
+  motionTime,
+  prefersReducedMotion,
+} from "../utils/sceneKit";
 import {
   DEFAULT_HOVER_THROTTLE_MS,
   isDragEvent,
@@ -237,14 +243,12 @@ function BitcoinKeySingularity({
   );
 
   useFrame(({ clock }, delta) => {
-    const reduced =
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const t = clock.getElapsedTime();
+    const reduced = prefersReducedMotion();
+    const t = motionTime(clock);
     clockTimeRef.current = t;
-    coreFieldMat.uniforms.time.value = reduced ? 0 : t;
+    coreFieldMat.uniforms.time.value = t;
     if (!reduced && groupRef.current) {
-      groupRef.current.rotation.y += delta * 0.22;
+      groupRef.current.rotation.y += motionDelta(delta) * 0.22;
       groupRef.current.rotation.z = Math.sin(t * 0.45) * 0.12;
     }
     if (!reduced && coreRingRef.current) {
@@ -511,11 +515,8 @@ function SiblingKeyField({
   }, [hoveredIdx, nodes, activeStringId]);
 
   useFrame((_, delta) => {
-    const reduced =
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (!reduced && groupRef.current) {
-      groupRef.current.rotation.y -= delta * 0.04;
+    if (groupRef.current) {
+      groupRef.current.rotation.y -= motionDelta(delta) * 0.04;
     }
   });
 

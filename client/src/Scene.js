@@ -42,6 +42,7 @@ import {
 import { RESET_CAMERA_EVENT } from "./utils/sceneKit";
 import { describeLocationContext, generateSystemPlanets } from "./utils/solarSystemData";
 import "./explorer.css";
+import { prefersReducedMotion } from "./utils/sceneKit";
 
 export const CAMERA_EVENT = "bituniverse:camera";
 function onCamera(command) {
@@ -110,7 +111,7 @@ function SceneContent({
       }[detail];
       if (!end) return;
       const to = new THREE.Vector3(...end);
-      if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      if (prefersReducedMotion()) {
         camera.position.copy(to);
         if (controlsRef.current) {
           controlsRef.current.target.set(0, 0, 0);
@@ -130,7 +131,7 @@ function SceneContent({
   }, [camera, galaxy, galaxyId]);
 
   useFrame((_, dt) => {
-    if (playing && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (playing && !prefersReducedMotion()) {
       const turn = Math.min(dt, 0.06) * (galaxy ? 0.064 : 0.105);
       const { x, z } = camera.position;
       camera.position.x = x * Math.cos(turn) + z * Math.sin(turn);

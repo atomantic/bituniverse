@@ -14,7 +14,14 @@ import {
   starCoronaVertexShader,
   starCoronaFragmentShader,
 } from "../shaders/CosmicShaders";
-import { CameraArrival, RESET_CAMERA_EVENT, createSeededRandom } from "../utils/sceneKit";
+import {
+  CameraArrival,
+  RESET_CAMERA_EVENT,
+  createSeededRandom,
+  motionDelta,
+  motionTime,
+  prefersReducedMotion,
+} from "../utils/sceneKit";
 import {
   PLANET_ORBITAL_RATE,
   computePlanetFrameCamera,
@@ -50,7 +57,7 @@ function PlanetMoons({ moons }) {
   const groupRefs = useRef([]);
 
   useFrame(({ clock }) => {
-    const t = clock.getElapsedTime();
+    const t = motionTime(clock);
     moons.forEach((m, idx) => {
       const ref = groupRefs.current[idx];
       if (!ref) return;
@@ -82,7 +89,7 @@ function OrbitingPlanet({ planet, isSelected, isHovered, onHover, onUnhover, onC
 
   useFrame(({ clock }) => {
     if (!groupRef.current) return;
-    const elapsed = clock.getElapsedTime();
+    const elapsed = motionTime(clock);
     const angle = -(planet.rotationOffset + planet.orbitalSpeed * elapsed * PLANET_ORBITAL_RATE);
     groupRef.current.position.set(Math.cos(angle) * planet.distance, 0, Math.sin(angle) * planet.distance);
   });
@@ -197,7 +204,7 @@ function AsteroidBelt({ seed, starColor }) {
 
   useFrame((_, delta) => {
     if (groupRef.current) {
-      groupRef.current.rotation.y += delta * 0.012;
+      groupRef.current.rotation.y += motionDelta(delta) * 0.012;
     }
   });
 
@@ -298,7 +305,7 @@ function LivingStar({ starColor, seed, isHovered, onHover, onUnhover, onClick })
   );
 
   useFrame(({ clock }, delta) => {
-    const t = clock.getElapsedTime();
+    const t = motionTime(clock);
     photosphereMat.uniforms.time.value = t;
     photosphereMat.uniforms.boost.value = THREE.MathUtils.lerp(
       photosphereMat.uniforms.boost.value,
@@ -307,8 +314,8 @@ function LivingStar({ starColor, seed, isHovered, onHover, onUnhover, onClick })
     );
     innerCoronaMat.uniforms.time.value = t;
     outerCoronaMat.uniforms.time.value = t * 0.75;
-    if (starRef.current) starRef.current.rotation.y += delta * 0.06;
-    if (flareGroupRef.current) flareGroupRef.current.rotation.y += delta * 0.08;
+    if (starRef.current) starRef.current.rotation.y += motionDelta(delta) * 0.06;
+    if (flareGroupRef.current) flareGroupRef.current.rotation.y += motionDelta(delta) * 0.08;
   });
 
   return (
@@ -390,9 +397,9 @@ function PlanetFocusRig({ planet, controlsRef }) {
       flightRef.current = null;
       return;
     }
-    const [tx, ty, tz] = computePlanetFrameCamera(planet, clock.getElapsedTime());
+    const [tx, ty, tz] = computePlanetFrameCamera(planet, motionTime(clock));
     const to = new THREE.Vector3(tx, ty, tz);
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+    if (prefersReducedMotion()) {
       flightRef.current = null;
       camera.position.copy(to);
       if (controlsRef?.current) {

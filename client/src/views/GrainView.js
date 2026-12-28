@@ -5,7 +5,11 @@ import { OrbitControls } from "../components/3d/ScenePrimitives";
 import SceneCallout from "../components/3d/SceneCallout";
 import { useParams, useNavigate } from "../utils/router";
 import { hashString } from "../config/planetTypes";
-import { CameraArrival } from "../utils/sceneKit";
+import {
+  CameraArrival,
+  motionDelta,
+  motionTime,
+} from "../utils/sceneKit";
 import { isDragEvent, useHoverPick } from "../utils/sceneInteraction";
 
 // 9^3 = 729 crystal lattice sites (matches VISIBLE_MOLECULES in keyspaceHierarchy.js)
@@ -26,7 +30,7 @@ function QuartzGrainShell() {
 
   useFrame((_, delta) => {
     if (shellRef.current) {
-      shellRef.current.rotation.y += delta * 0.035;
+      shellRef.current.rotation.y += motionDelta(delta) * 0.035;
     }
   });
 
@@ -184,7 +188,7 @@ function CrystalLattice({ seedVal, interactive = true, onMoleculeHover, onMolecu
   }, [hoveredIdx, nodes]);
 
   useFrame(({ clock }) => {
-    const t = clock.getElapsedTime();
+    const t = motionTime(clock);
     if (meshRef.current) {
       // Subtle harmonic phonon vibration wave rippling through the crystal lattice
       for (let i = 0; i < NODE_COUNT; i++) {
