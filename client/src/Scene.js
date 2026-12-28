@@ -109,6 +109,10 @@ function SceneContent({
   }, [camera, size, view, galaxy]);
 
   useEffect(() => {
+    if (galaxy) {
+      controlsRef.current?.target.set(0, 0, 0);
+      controlsRef.current?.update?.();
+    }
     const command = ({ detail }) => {
       flight.current = null;
       if (detail === "in" || detail === "out") {
@@ -192,9 +196,7 @@ function SceneContent({
           count={view === "galaxy" ? 14000 : view === "solarSystem" || view === "planet" ? 5000 : 1200}
           factor={view === "galaxy" ? 2.4 : 3}
           saturation={0.75}
-          fade
           speed={0.0006}
-          color="#dce8ff"
         />
       )}
 
@@ -292,7 +294,12 @@ function SceneContent({
   );
 }
 
-function Modal({ children, close }) {
+export const PANEL_LABELS = {
+  ...Object.fromEntries(Object.values(shortcuts)),
+  tools: "Tools",
+};
+
+export function Modal({ children, close, label }) {
   const ref = useRef(null);
   useLayoutEffect(() => {
     const dialog = ref.current;
@@ -300,7 +307,7 @@ function Modal({ children, close }) {
     return () => dialog.close();
   }, []);
   return (
-    <dialog className="modal" ref={ref} onCancel={close}>
+    <dialog className="modal" ref={ref} aria-label={label} onCancel={close}>
       {children}
     </dialog>
   );
@@ -398,6 +405,15 @@ export default function Scene({ view = "galaxy" }) {
     setPaused(false);
     navigate(resolveLocation("galaxy", destination).path, { replace: true });
   }, [hash, navigate]);
+
+  useEffect(() => {
+    const stop = () => {
+      setTour(null);
+      show((p) => (p === "auto" ? null : p));
+    };
+    window.addEventListener("popstate", stop);
+    return () => window.removeEventListener("popstate", stop);
+  }, []);
 
   const move = useCallback(
     (i) => {
@@ -577,7 +593,7 @@ export default function Scene({ view = "galaxy" }) {
       />
       <AutoExplore active={auto} onClose={close} />
       {panel && !auto && (
-        <Modal key={panel} close={close}>
+        <Modal key={panel} close={close} label={PANEL_LABELS[panel]}>
           {panel === "tools" && <Tools show={show} />}
           {panel === "info" && (
             <Inspector

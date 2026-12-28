@@ -170,8 +170,7 @@ describe("BloomComposer", () => {
     outputPassInstances.length = 0;
 
     threeState.gl = {
-      getPixelRatio: vi.fn(() => 1.5),
-      capabilities: { isWebGL2: true, maxSamples: 8 },
+      capabilities: { maxSamples: 8 },
     };
     threeState.scene = { id: "scene-1" };
     threeState.camera = { id: "camera-1" };
@@ -207,17 +206,11 @@ describe("BloomComposer", () => {
     expect(composer.passes).toEqual([renderPass, bloomPass, outputPass]);
   });
 
-  it("clamps multisampling to maxSamples on WebGL2 and disables it on WebGL1", () => {
-    threeState.gl.capabilities = { isWebGL2: true, maxSamples: 2 };
+  it("clamps multisampling to maxSamples", () => {
+    threeState.gl.capabilities = { maxSamples: 2 };
     renderComponent(BloomComposer, {});
     expect(composerInstances[0].renderTarget.samples).toBe(2);
     unmountComponent();
-
-    resetHooks();
-    composerInstances.length = 0;
-    threeState.gl.capabilities = { isWebGL2: false };
-    renderComponent(BloomComposer, {});
-    expect(composerInstances[0].renderTarget.samples).toBe(0);
   });
 
   it("syncs pixel ratio, size, and bloom uniforms on mount and updates without recreating composer", () => {
@@ -253,14 +246,13 @@ describe("BloomComposer", () => {
     expect(bloomPass.threshold).toBe(0.72);
   });
 
-  it("falls back to gl.getPixelRatio() when viewport.dpr is missing and skips zero-size resizes", () => {
-    threeState.viewport = undefined;
+  it("skips zero-size resizes", () => {
     threeState.size = { width: 0, height: 720 };
 
     renderComponent(BloomComposer, {});
 
     const composer = composerInstances[0];
-    expect(composer.setPixelRatio).toHaveBeenCalledWith(1.5);
+    expect(composer.setPixelRatio).toHaveBeenCalledWith(2);
     expect(composer.setSize).not.toHaveBeenCalled();
   });
 

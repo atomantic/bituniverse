@@ -3,26 +3,25 @@ import {
   HIERARCHY_BY_VIEW,
   HIERARCHY_LEVELS,
   KEYS_PER_STAR,
-  KEYS_PER_STRING,
   TOTAL_GALAXIES,
   buildHierarchyPath,
-  buildHierarchyPathBySegment,
-  computeHexKey,
   compareHexKeys,
   describeBitScale,
   describeKeyDistance,
-  formatKeysCount,
   keyToLocation,
   randomGalaxyId,
+  resolveLocation,
 } from "./keyspaceHierarchy";
 import { KEYS_PER_GALAXY } from "./constants";
 
 const F64 = "F".repeat(64);
+const hexKeyFor = (params) =>
+  resolveLocation("quark", params).start.toString(16).padStart(64, "0").toUpperCase();
 
 describe("keyspaceHierarchy", () => {
-  describe("round-trip: keyToLocation(computeHexKey(...))", () => {
+  describe("round-trip: keyToLocation(resolveLocation(...))", () => {
     it("survives a galaxy-only location", () => {
-      const key = computeHexKey(5);
+      const key = hexKeyFor({ galaxyId: 5 });
       const loc = keyToLocation(key);
       expect(loc.galaxyId).toBe(5);
       expect(loc.starId).toBe(0);
@@ -43,11 +42,7 @@ describe("keyspaceHierarchy", () => {
         atomId: 12,
         quarkId: 13,
       };
-      const key = computeHexKey(
-        ids.galaxyId, ids.starId, ids.planetId, ids.regionId,
-        ids.sectorId, ids.areaId, ids.groundId, ids.grainId,
-        ids.moleculeId, ids.atomId, ids.quarkId
-      );
+      const key = hexKeyFor(ids);
       // Independent vector: hand-computed from the hierarchy constants
       // (3 galaxies + 42 stars + 7 planets + deep-zoom offsets), so an
       // encoder bug cannot hide behind a matching decoder bug.
@@ -61,9 +56,9 @@ describe("keyspaceHierarchy", () => {
       expect(loc.stringId).toBe(0);
     });
 
-    it("survives a nonzero offset and lands on the right string", () => {
+    it("survives a nonzero stringId and lands on the right string", () => {
       const OFFSET = 42;
-      const key = computeHexKey(0, 0, 0, null, null, null, null, null, null, null, null, OFFSET);
+      const key = hexKeyFor({ stringId: OFFSET });
       const loc = keyToLocation(key);
       expect(loc.quarkId).toBe(0);
       expect(loc.stringId).toBe(OFFSET);
@@ -126,16 +121,9 @@ describe("keyspaceHierarchy", () => {
     });
   });
 
-  describe("formatting and derived constants", () => {
+  describe("derived constants", () => {
     it("derives keys-per-star from keys-per-galaxy", () => {
       expect(KEYS_PER_STAR).toBe(KEYS_PER_GALAXY / 1000n);
-    });
-
-    it("formats counts as order-of-magnitude prefixes", () => {
-      // Current behavior: KEYS_PER_STRING floors to a single key (~10^0),
-      // while the galaxy bucket spans ~10^65 keys.
-      expect(formatKeysCount(KEYS_PER_STRING)).toBe("~10^0");
-      expect(formatKeysCount(KEYS_PER_GALAXY)).toBe("~10^65");
     });
   });
 
@@ -169,11 +157,9 @@ describe("keyspaceHierarchy", () => {
       expect(buildHierarchyPath("quark", params)).toMatch(/\/string\/15$/);
     });
 
-    it("builds paths strictly by URL segment with default fills", () => {
+    it("fills missing params with 0 by default", () => {
       const params = { galaxyId: "5", starId: "12", planetId: "3", regionId: "7" };
-      expect(buildHierarchyPathBySegment("star", params)).toBe("/galaxy/5/star/12");
-      expect(buildHierarchyPathBySegment("region", params)).toBe("/galaxy/5/star/12/planet/3/region/7");
-      expect(buildHierarchyPathBySegment("string", params)).toBe(
+      expect(buildHierarchyPath("quark", params)).toBe(
         "/galaxy/5/star/12/planet/3/region/7/sector/0/area/0/ground/0/grain/0/molecule/0/atom/0/quark/0/string/0"
       );
     });

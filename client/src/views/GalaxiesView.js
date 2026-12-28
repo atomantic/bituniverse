@@ -3,7 +3,7 @@ import { useThree, useFrame } from "@react-three/fiber";
 import { Galaxy } from "../components/3d/Galaxy";
 import SceneCallout from "../components/3d/SceneCallout";
 import { CAMERA } from "../config/renderConfig";
-import { STARS_PER_GALAXY } from "../utils/keyspaceHierarchy";
+import { buildHierarchyPath, STARS_PER_GALAXY } from "../utils/keyspaceHierarchy";
 import { useNavigate } from "../utils/router";
 
 export default function GalaxiesView({
@@ -129,7 +129,7 @@ export default function GalaxiesView({
     galaxyInstanceRef.current.onStarClick = (star) => {
       if (star) {
         const starId = star.starId ?? star.index % Number(STARS_PER_GALAXY);
-        navigate(`/galaxy/${index}/star/${starId}`);
+        navigate(buildHierarchyPath("solarSystem", { galaxyId: index, starId }));
       }
     };
 

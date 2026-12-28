@@ -29,7 +29,7 @@ export default function ControlsOverlay({ isVisible, onClose }) {
   if (!isVisible) return null;
   return (
     <div className="shade" onClick={onClose}>
-      <section className="panel" role="dialog" aria-label="Controls" onClick={(e) => e.stopPropagation()}>
+      <section className="panel" onClick={(e) => e.stopPropagation()}>
         <button className="circle dismiss" aria-label="Close" onClick={onClose}>
           <Icon name="close" />
         </button>

@@ -104,7 +104,7 @@ export function Rail({ index, move }) {
 export function Tools({ show }) {
   return (
     <div className="shade" onClick={() => show(null)}>
-      <section className="panel tools" role="dialog" aria-label="Tools" onClick={(e) => e.stopPropagation()}>
+      <section className="panel tools" onClick={(e) => e.stopPropagation()}>
         <Button className="circle dismiss" name="close" label="Close" onClick={() => show(null)} />
         <h2>Tools</h2>
         {Object.entries(shortcuts).map(([key, [id, label]]) => (
@@ -290,7 +290,7 @@ export default function Explorer({
           {typeof AudioContext !== "undefined" && (
             <Button
               name={sound.enabled ? "sound" : "muted"}
-              label={sound.enabled ? "Mute sound" : "Enable sound"}
+              label="Sound"
               aria-pressed={sound.enabled}
               onClick={sound.toggle}
             />

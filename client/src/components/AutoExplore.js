@@ -78,7 +78,7 @@ export default function AutoExplore({ active, onClose }) {
     }
     stepRef.current = next;
     setCurrentStep(next);
-    navigate(buildPathForStep(next, choicesRef.current));
+    navigate(buildPathForStep(next, choicesRef.current), { replace: true });
     timerRef.current = setTimeout(() => advanceStep(), EXPLORE_STEPS[next].pause);
   }, [navigate, generateChoices]);
 

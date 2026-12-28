@@ -4,6 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { OrbitControls } from "../components/3d/ScenePrimitives";
 import SceneCallout from "../components/3d/SceneCallout";
 import { useParams, useNavigate } from "../utils/router";
+import { buildHierarchyPath, VISIBLE_QUARKS } from "../utils/keyspaceHierarchy";
 import { hashString } from "../config/planetTypes";
 import {
   CameraArrival,
@@ -17,8 +18,7 @@ import {
   quantumFieldFragmentShader,
 } from "../shaders/CosmicShaders";
 
-// Matches VISIBLE_QUARKS = 500 in keyspaceHierarchy.js
-const ATOM_COUNT = 500;
+const ATOM_COUNT = VISIBLE_QUARKS;
 
 const ELEMENTS = [
   { symbol: "Si", name: "Silicon", z: 14, color: "#ffaa44", radius: 0.36 },
@@ -295,11 +295,11 @@ function MolecularAssembly({ seedVal, interactive = true, onAtomHover, onAtomCli
 }
 
 export default function MoleculeView({ interactive = true, onAtomHover }) {
-  const { galaxyId, starId, planetId, regionId, sectorId, areaId, groundId, grainId, moleculeId, atomId } = useParams();
+  const params = useParams();
+  const { galaxyId, starId, planetId, regionId, sectorId, areaId, groundId, grainId, moleculeId, atomId } = params;
   const navigate = useNavigate();
   const controlsRef = useRef();
 
-  const base = `/galaxy/${galaxyId}/star/${starId}/planet/${planetId}/region/${regionId}/sector/${sectorId}/area/${areaId}/ground/${groundId}/grain/${grainId}/molecule/${moleculeId}/atom/${atomId}`;
   const seedStr = `${galaxyId}:${starId}:${planetId}:r${regionId}:s${sectorId}:a${areaId}:g${groundId}:gr${grainId}:m${moleculeId}:a${atomId}`;
   const seedVal = useMemo(() => hashString(seedStr), [seedStr]);
 
@@ -307,9 +307,9 @@ export default function MoleculeView({ interactive = true, onAtomHover }) {
 
   const handleAtomClick = useCallback(
     (idx) => {
-      navigate(`${base}/quark/${idx}`);
+      navigate(buildHierarchyPath("atom", { ...params, quarkId: idx }));
     },
-    [navigate, base]
+    [navigate, params]
   );
 
   return (

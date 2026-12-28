@@ -142,7 +142,7 @@ export function BitEditor({ value, move, close, onBitInspect }) {
           );
         })}
       </div>
-      <div className={displayScale ? "bit-readout" : "bit-readout idle"} aria-live="polite">
+      <div className={displayScale ? "bit-readout" : "bit-readout idle"}>
         {displayScale ? (
           <>
             <span className="bit-pill">
@@ -278,8 +278,6 @@ export default function Inspector({
     <div className="shade inspector" onClick={close}>
       <section
         className={index === 11 ? "panel bit-inspector" : "panel"}
-        role="dialog"
-        aria-modal="true"
         aria-labelledby="inspector-title"
         onClick={(e) => e.stopPropagation()}
       >

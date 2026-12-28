@@ -44,57 +44,16 @@ function safeDecodeURIComponent(value) {
   }
 }
 
-export function parseLocation(input) {
-  if (!input) {
-    return { pathname: "/", search: "", hash: "" };
-  }
-
-  if (typeof input === "object") {
-    const rawPath = input.pathname || "/";
-    const pathname = rawPath.startsWith("/") ? rawPath : `/${rawPath}`;
-    const search = input.search
-      ? input.search.startsWith("?")
-        ? input.search
-        : `?${input.search}`
-      : "";
-    const hash = input.hash
-      ? input.hash.startsWith("#")
-        ? input.hash
-        : `#${input.hash}`
-      : "";
-    return { pathname, search, hash };
-  }
-
-  let str = String(input);
-  let hash = "";
-  const hashIdx = str.indexOf("#");
-  if (hashIdx >= 0) {
-    hash = str.slice(hashIdx);
-    str = str.slice(0, hashIdx);
-  }
-
-  let search = "";
-  const searchIdx = str.indexOf("?");
-  if (searchIdx >= 0) {
-    search = str.slice(searchIdx);
-    str = str.slice(0, searchIdx);
-  }
-
-  const pathname = !str ? "/" : str.startsWith("/") ? str : `/${str}`;
+export function parseLocation(path) {
+  const { pathname, search, hash } = new URL(path || "/", "http://local");
   return { pathname, search, hash };
 }
 
-export function readWindowLocation(
-  win = typeof window !== "undefined" ? window : undefined,
-  basename = ""
-) {
-  if (!win || !win.location) {
-    return { pathname: "/", search: "", hash: "" };
-  }
+function readWindowLocation(basename = "") {
   return {
-    pathname: stripBasename(win.location.pathname || "/", basename),
-    search: win.location.search || "",
-    hash: win.location.hash || "",
+    pathname: stripBasename(window.location.pathname || "/", basename),
+    search: window.location.search || "",
+    hash: window.location.hash || "",
   };
 }
 
@@ -104,19 +63,15 @@ function splitPath(path) {
 }
 
 export function matchPath(pattern, pathname) {
+  if (pattern === "*") return {};
   if (pattern == null) return null;
 
   const patternSegments = splitPath(pattern);
   const pathSegments = splitPath(pathname);
-  const hasTrailingSplat = patternSegments[patternSegments.length - 1] === "*";
-  const staticLen = hasTrailingSplat ? patternSegments.length - 1 : patternSegments.length;
-
-  if (hasTrailingSplat ? pathSegments.length < staticLen : pathSegments.length !== staticLen) {
-    return null;
-  }
+  if (pathSegments.length !== patternSegments.length) return null;
 
   const params = {};
-  for (let i = 0; i < staticLen; i++) {
+  for (let i = 0; i < patternSegments.length; i++) {
     const pSeg = patternSegments[i];
     const uSeg = pathSegments[i];
     if (pSeg.startsWith(":")) {
@@ -127,55 +82,7 @@ export function matchPath(pattern, pathname) {
     }
   }
 
-  if (hasTrailingSplat) {
-    params["*"] = pathSegments.slice(staticLen).map(safeDecodeURIComponent).join("/");
-  }
-
   return params;
-}
-
-export function applyHistoryNavigation(
-  to,
-  options = {},
-  win = typeof window !== "undefined" ? window : undefined,
-  basename = ""
-) {
-  if (typeof to === "number") {
-    if (win?.history && typeof win.history.go === "function") {
-      win.history.go(to);
-    }
-    return null;
-  }
-
-  const next = parseLocation(to);
-  const fullPath = prependBasename(next.pathname, basename);
-  const url = `${fullPath}${next.search}${next.hash}`;
-  if (win?.history) {
-    if (options?.replace && typeof win.history.replaceState === "function") {
-      win.history.replaceState(options.state ?? null, "", url);
-    } else if (typeof win.history.pushState === "function") {
-      win.history.pushState(options.state ?? null, "", url);
-    }
-  }
-
-  return next;
-}
-
-export function subscribePopState(
-  onPopState,
-  win = typeof window !== "undefined" ? window : undefined,
-  basename = ""
-) {
-  if (!win || typeof win.addEventListener !== "function") {
-    return () => {};
-  }
-  const handler = () => onPopState(readWindowLocation(win, basename));
-  win.addEventListener("popstate", handler);
-  return () => {
-    if (typeof win.removeEventListener === "function") {
-      win.removeEventListener("popstate", handler);
-    }
-  };
 }
 
 function shallowEqualParams(a, b) {
@@ -191,30 +98,25 @@ function shallowEqualParams(a, b) {
   return true;
 }
 
-function collectRoutes(children, out = []) {
-  React.Children.forEach(children, (child) => {
-    if (!React.isValidElement(child)) return;
-    if (child.type === React.Fragment) {
-      collectRoutes(child.props.children, out);
-      return;
-    }
-    if (child.props && child.props.path !== undefined) {
-      out.push(child);
-    }
-  });
-  return out;
-}
-
 export function BrowserRouter({ basename = "", children }) {
   const normalizedBase = useMemo(() => normalizeBasename(basename), [basename]);
-  const [location, setLocation] = useState(() => readWindowLocation(undefined, normalizedBase));
+  const [location, setLocation] = useState(() => readWindowLocation(normalizedBase));
 
-  React.useEffect(() => subscribePopState(setLocation, undefined, normalizedBase), [normalizedBase]);
+  React.useEffect(() => {
+    const onPopState = () => setLocation(readWindowLocation(normalizedBase));
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [normalizedBase]);
 
   const navigate = useCallback(
-    (to, options = {}) => {
-      const next = applyHistoryNavigation(to, options, undefined, normalizedBase);
-      if (!next) return;
+    (to, { replace = false } = {}) => {
+      const next = parseLocation(to);
+      const url = `${prependBasename(next.pathname, normalizedBase)}${next.search}${next.hash}`;
+      if (replace) {
+        window.history.replaceState(null, "", url);
+      } else {
+        window.history.pushState(null, "", url);
+      }
       setLocation((prev) =>
         prev.pathname === next.pathname &&
         prev.search === next.search &&
@@ -233,8 +135,6 @@ export function BrowserRouter({ basename = "", children }) {
 
   return <RouterContext.Provider value={value}>{children}</RouterContext.Provider>;
 }
-
-export { BrowserRouter as Router };
 
 export function StaticRouter({ location = "/", basename = "", children }) {
   const normalizedBase = useMemo(() => normalizeBasename(basename), [basename]);
@@ -259,17 +159,17 @@ export function Route() {
 export function Routes({ children }) {
   const { location } = useContext(RouterContext);
   const prevParamsRef = useRef(EMPTY_PARAMS);
-  const routes = collectRoutes(children);
 
-  for (const route of routes) {
-    const matched = matchPath(route.props.path, location.pathname);
+  for (const child of React.Children.toArray(children)) {
+    if (!React.isValidElement(child) || child.props.path === undefined) continue;
+    const matched = matchPath(child.props.path, location.pathname);
     if (matched !== null) {
       if (!shallowEqualParams(prevParamsRef.current, matched)) {
         prevParamsRef.current = matched;
       }
       return (
         <ParamsContext.Provider value={prevParamsRef.current}>
-          {route.props.element ?? null}
+          {child.props.element ?? null}
         </ParamsContext.Provider>
       );
     }
@@ -278,12 +178,12 @@ export function Routes({ children }) {
   return null;
 }
 
-export function Navigate({ to, replace = false, state }) {
+export function Navigate({ to, replace = false }) {
   const navigate = useNavigate();
 
   React.useEffect(() => {
-    navigate(to, { replace, state });
-  }, [navigate, to, replace, state]);
+    navigate(to, { replace });
+  }, [navigate, to, replace]);
 
   return null;
 }

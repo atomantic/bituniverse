@@ -1,8 +1,8 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { StaticRouter } from "../utils/router";
-import Explorer, { Power, Rail, GALAXY_CAMERA_VIEWS, formatLiveAnnouncement } from "./Explorer";
-import { formatDocumentTitle, getCameraRotateCommand } from "../Scene";
+import Explorer, { Power, Rail, Tools, GALAXY_CAMERA_VIEWS, formatLiveAnnouncement, shortcuts } from "./Explorer";
+import { PANEL_LABELS, formatDocumentTitle, getCameraRotateCommand } from "../Scene";
 import ControlsOverlay from "./ControlsOverlay";
 import { HIERARCHY_LEVELS } from "../utils/keyspaceHierarchy";
 import KeyLookup from "./KeyLookup";
@@ -47,7 +47,7 @@ describe("Accessibility semantics", () => {
     });
   });
 
-  it("Modal dialogs expose role=dialog, aria-modal=true, labelled headings, and native buttons", () => {
+  it("Panel overlays omit nested dialog roles while exposing labelled headings and native buttons, and Modal maps every panel label", () => {
     const dialogs = [
       <KeyLookup active onClose={() => {}} />,
       <Bookmarks active onClose={() => {}} currentPath="/galaxy/0" currentView="galaxy" currentLabel="Galaxy 0" />,
@@ -59,13 +59,26 @@ describe("Accessibility semantics", () => {
 
     for (const el of dialogs) {
       const html = renderToStaticMarkup(<StaticRouter location="/galaxy/0">{el}</StaticRouter>);
-      expect(html).toContain('role="dialog"');
-      expect(html).toContain('aria-modal="true"');
+      expect(html).not.toContain('role="dialog"');
+      expect(html).not.toContain('aria-modal="true"');
       expect(html).toContain("aria-labelledby=");
       expect(html).toMatch(/<button[^>]*type="button"/);
       expect(html).toContain('class="shade"');
       expect(html).toContain('class="circle dismiss"');
     }
+
+    const controlsHtml = renderToStaticMarkup(<ControlsOverlay isVisible onClose={() => {}} />);
+    expect(controlsHtml).not.toContain('role="dialog"');
+    expect(controlsHtml).not.toContain('aria-modal="true"');
+
+    const toolsHtml = renderToStaticMarkup(<Tools show={() => {}} />);
+    expect(toolsHtml).not.toContain('role="dialog"');
+    expect(toolsHtml).not.toContain('aria-modal="true"');
+
+    for (const [, [panelKey, expectedLabel]] of Object.entries(shortcuts)) {
+      expect(PANEL_LABELS[panelKey]).toBe(expectedLabel);
+    }
+    expect(PANEL_LABELS.tools).toBe("Tools");
   });
 
   it("BruteForceCalculator exposes computing-power presets as pressed-state buttons and a live Insight region", () => {
@@ -93,6 +106,8 @@ describe("Accessibility semantics", () => {
         <Bookmarks active onClose={() => {}} currentPath="/galaxy/0" currentView="galaxy" currentLabel="Xaremias" />
       </StaticRouter>
     );
+    expect(bookmarksHtml).toContain('<ul class="list-scroll">');
+    expect(bookmarksHtml).toContain('<li class="list-row current">');
     expect(bookmarksHtml).toContain('<button type="button" class="glass bookmark-add" aria-disabled="true">');
     expect(bookmarksHtml).toContain("Current location bookmarked");
     expect(bookmarksHtml).toContain('aria-current="location"');
@@ -112,12 +127,14 @@ describe("Accessibility semantics", () => {
         />
       </StaticRouter>
     );
+    expect(historyHtml).toContain('<ul class="list-scroll">');
+    expect(historyHtml).toContain('<li data-current="true">');
     expect(historyHtml).toContain('aria-current="location"');
     expect(historyHtml).toContain("Xaremias");
     expect(historyHtml).toContain("Valen");
   });
 
-  it("Inspector and BitEditor expose modal semantics, a single matrix tab stop, and bit scale labels", () => {
+  it("Inspector and BitEditor omit nested dialog roles, expose a single matrix tab stop, and announce metrics without duplicating readout", () => {
     const keyRange = {
       start: 42n,
       count: 1n,
@@ -128,8 +145,8 @@ describe("Accessibility semantics", () => {
         <Inspector range={keyRange} index={11} title="0000002A" move={() => {}} close={() => {}} />
       </StaticRouter>
     );
-    expect(inspectorHtml).toContain('role="dialog"');
-    expect(inspectorHtml).toContain('aria-modal="true"');
+    expect(inspectorHtml).not.toContain('role="dialog"');
+    expect(inspectorHtml).not.toContain('aria-modal="true"');
     expect(inspectorHtml).toContain('aria-labelledby="inspector-title"');
     expect(inspectorHtml).toContain('id="inspector-title"');
     expect(inspectorHtml).toContain('aria-label="256-bit binary matrix"');
@@ -141,6 +158,8 @@ describe("Accessibility semantics", () => {
         <BitEditor value={42n} move={() => {}} close={() => {}} />
       </StaticRouter>
     );
+    expect(editorHtml).not.toMatch(/class="bit-readout[^"]*"[^>]*aria-live/);
+    expect(editorHtml).toContain('<p class="bit-metrics" aria-live="polite">');
     expect(editorHtml).toMatch(/<button type="button" class="glass" aria-disabled="true">Undo all<\/button>/);
     const matrixChunk = editorHtml.split('aria-label="256-bit binary matrix"')[1].split("</div>")[0];
     const bitButtons = matrixChunk.match(/<button[^>]*>/g) ?? [];
@@ -170,6 +189,46 @@ describe("Accessibility semantics", () => {
     const buttons = html.match(/<button[^>]*>/g) ?? [];
     expect(buttons).toHaveLength(4);
     buttons.forEach((btn) => expect(btn).toContain('type="button"'));
+  });
+
+  it("Explorer uses a fixed Sound label with aria-pressed and KeyLookup keeps aria-live off the hex card", () => {
+    const origDocument = globalThis.document;
+    const origAudioContext = globalThis.AudioContext;
+    globalThis.document = { fullscreenEnabled: false };
+    globalThis.AudioContext = function AudioContext() {};
+    try {
+      const html = renderToStaticMarkup(
+        <Explorer
+          index={0}
+          title="Xaremias"
+          range={resolveLocation("galaxy", { galaxyId: "0" })}
+          move={() => {}}
+          step={() => {}}
+          random={() => {}}
+          show={() => {}}
+          startTour={() => {}}
+          tour={null}
+          onCamera={() => {}}
+          detail="Grand-Design Spiral"
+          auto={false}
+        />
+      );
+      expect(html).toContain('aria-label="Sound"');
+      expect(html).toContain('aria-pressed="false"');
+      expect(html).not.toContain("Mute sound");
+      expect(html).not.toContain("Enable sound");
+    } finally {
+      globalThis.document = origDocument;
+      globalThis.AudioContext = origAudioContext;
+    }
+
+    const lookupHtml = renderToStaticMarkup(
+      <StaticRouter location="/galaxy/0">
+        <KeyLookup active onClose={() => {}} />
+      </StaticRouter>
+    );
+    expect(lookupHtml).not.toMatch(/class="result lookup-card[^"]*"[^>]*aria-live/);
+    expect(lookupHtml).toContain('<div class="sr-only" aria-live="polite" aria-atomic="true"></div>');
   });
 
   it("Explorer exposes the Galaxy camera viewpoint dropdown without menu roles", () => {

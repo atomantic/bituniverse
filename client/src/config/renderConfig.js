@@ -1,6 +1,3 @@
-// Star count used to validate star ids until issue #137 removes the duplicate range check.
-export const NUM_STARS = 100000000000;
-
 // Camera settings — Y-up cinematic 3D oblique hero framing with breathing room for halo clusters
 export const CAMERA = {
   position: [0, 10500, 18500],
