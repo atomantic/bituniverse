@@ -165,21 +165,16 @@ describe("ScenePrimitives parity tests", () => {
     });
 
     it("configures StarfieldMaterial uniforms, blending, and modern colorspace chunk", () => {
-      const mat = new StarfieldMaterial(true);
+      const mat = new StarfieldMaterial();
       expect(mat).toBeInstanceOf(THREE.ShaderMaterial);
       expect(mat.uniforms.time.value).toBe(0);
-      expect(mat.uniforms.fade.value).toBe(1);
       expect(mat.blending).toBe(THREE.AdditiveBlending);
       expect(mat.depthWrite).toBe(false);
       expect(mat.transparent).toBe(true);
       expect(mat.vertexColors).toBe(true);
       expect(mat.fragmentShader).toContain("#include <tonemapping_fragment>");
       expect(mat.fragmentShader).toContain("#include <colorspace_fragment>");
-
-      const noFade = new StarfieldMaterial(false);
-      expect(noFade.uniforms.fade.value).toBe(0);
       mat.dispose();
-      noFade.dispose();
     });
   });
 
@@ -220,7 +215,7 @@ describe("ScenePrimitives parity tests", () => {
       expect(isObjectBehindCamera(behind, camera)).toBe(true);
     });
 
-    it("assigns higher zIndex to closer objects within zIndexRange", () => {
+    it("assigns higher zIndex to closer objects", () => {
       const camera = makeCamera([0, 0, 10], [0, 0, 0]);
       const nearObj = new THREE.Group();
       nearObj.position.set(0, 0, 5);
@@ -230,18 +225,17 @@ describe("ScenePrimitives parity tests", () => {
       farObj.position.set(0, 0, -50);
       farObj.updateMatrixWorld(true);
 
-      const range = [16777271, 0];
-      const zNear = calculateObjectZIndex(nearObj, camera, range);
-      const zFar = calculateObjectZIndex(farObj, camera, range);
+      const zNear = calculateObjectZIndex(nearObj, camera);
+      const zFar = calculateObjectZIndex(farObj, camera);
 
       expect(zNear).toBeGreaterThan(zFar);
-      expect(zNear).toBeLessThanOrEqual(range[0]);
-      expect(zFar).toBeGreaterThanOrEqual(range[1]);
+      expect(zNear).toBeLessThanOrEqual(16777271);
+      expect(zFar).toBeGreaterThanOrEqual(0);
     });
 
     it("returns undefined zIndex for non-camera objects", () => {
       const obj = new THREE.Group();
-      expect(calculateObjectZIndex(obj, new THREE.Object3D(), [100, 0])).toBeUndefined();
+      expect(calculateObjectZIndex(obj, new THREE.Object3D())).toBeUndefined();
     });
 
     it("updates DOM transform, zIndex, display, and skips sub-epsilon updates via updateHtmlOverlay", () => {
@@ -354,7 +348,7 @@ describe("ScenePrimitives parity tests", () => {
         });
       try {
         const html = renderToStaticMarkup(
-          <Stars radius={420} depth={50} count={100} factor={3} saturation={1} fade speed={0.5} />
+          <Stars radius={420} depth={50} count={100} factor={3} saturation={1} speed={0.5} />
         );
         expect(html).toContain("<points");
         expect(createdMaterial).toBeInstanceOf(StarfieldMaterial);

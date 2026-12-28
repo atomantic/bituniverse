@@ -1,7 +1,7 @@
 import Scene from "./Scene";
 import React from "react";
 import "./theme.css";
-import { BrowserRouter as Router, Routes, Route, Navigate } from "./utils/router";
+import { BrowserRouter, Routes, Route, Navigate } from "./utils/router";
 
 import { HIERARCHY_LEVELS } from "./utils/keyspaceHierarchy";
 
@@ -31,9 +31,9 @@ function AppContent() {
 function App() {
   return (
     <div className="App">
-      <Router basename={import.meta.env.BASE_URL}>
+      <BrowserRouter basename={import.meta.env.BASE_URL}>
         <AppContent />
-      </Router>
+      </BrowserRouter>
     </div>
   );
 }
