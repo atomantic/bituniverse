@@ -16,5 +16,5 @@
     "portos:update": "npm ci && npm ci --prefix client && npm run build --prefix client"
   },
   "author": "zap-o-matic",
-  "license": "ISC"
+  "license": "MIT"
 }

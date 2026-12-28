@@ -41,7 +41,6 @@ src/
 ## Rendering Pipeline
 
 The scene uses a multi-layer approach:
-1. Background star field (100k stars at far distance)
-2. Foreground star field (50k stars, closer)
-3. Galaxy/Solar System/Planet geometry
-4. Bloom post-processing pass
+1. Background star field (14,000 stars at Galaxy, 5,000 at Star System and Planet, and 1,200 at Molecule and deeper; Region to Grain have none)
+2. Galaxy/Solar System/Planet geometry
+3. Bloom post-processing pass
