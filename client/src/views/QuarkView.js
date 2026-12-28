@@ -1,4 +1,4 @@
-import React, { useRef, useMemo, useState, useCallback, useEffect } from "react";
+import React, { useRef, useMemo, useState, useCallback, useEffect, useLayoutEffect } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { OrbitControls } from "../components/3d/ScenePrimitives";
@@ -120,7 +120,7 @@ function BitcoinKeySingularity({
     }
   }, [bits]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!bitMeshRef.current) return;
     const colOneA = new THREE.Color("#ff61d8");
     const colOneB = new THREE.Color("#ffd166");
@@ -387,7 +387,7 @@ function SiblingKeyField({
   );
   const dummy = useMemo(() => new THREE.Object3D(), []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!meshRef.current) return;
     nodes.forEach((n, i) => {
       dummy.position.copy(n.pos);

@@ -1,4 +1,4 @@
-import React, { useRef, useMemo, useCallback, useEffect } from "react";
+import React, { useRef, useMemo, useCallback, useEffect, useLayoutEffect } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { OrbitControls } from "../components/3d/ScenePrimitives";
@@ -186,7 +186,7 @@ function MolecularAssembly({ seedVal, interactive = true, onAtomHover, onAtomCli
     []
   );
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dummy = new THREE.Object3D();
     if (atomMeshRef.current) {
       atoms.forEach((a, i) => {
