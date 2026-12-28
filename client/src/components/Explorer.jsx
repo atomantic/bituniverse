@@ -298,6 +298,10 @@ export default function Explorer({
                 if (!e.currentTarget.contains(e.relatedTarget)) setAngles(false);
               }}
               onKeyDown={(e) => {
+                if (angles && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }
                 if (angles && e.key === "Escape") {
                   e.preventDefault();
                   e.stopPropagation();
@@ -311,29 +315,28 @@ export default function Explorer({
                 type="button"
                 className="glass"
                 onClick={() => setAngles(!angles)}
-                aria-haspopup="menu"
                 aria-expanded={angles}
-                aria-controls="galaxy-view-menu"
+                aria-controls={angles ? "galaxy-view-menu" : undefined}
               >
                 <Icon name="planet" size={17} />
                 {angle} view
                 <Icon name="down" size={14} />
               </button>
               {angles && (
-                <div id="galaxy-view-menu" role="menu" aria-label="Galaxy camera viewpoints">
+                <div id="galaxy-view-menu" role="group" aria-label="Galaxy camera viewpoints">
                   {GALAXY_CAMERA_VIEWS.map((view) => {
                     const active = angle === view.label;
                     return (
                       <button
                         key={view.command}
                         type="button"
-                        role="menuitemradio"
-                        aria-checked={active}
+                        aria-pressed={active}
                         className={active ? "active" : undefined}
                         onClick={() => {
                           setAngle(view.label);
                           setAngles(false);
                           onCamera(view.command);
+                          angleTriggerRef.current?.focus({ preventScroll: true });
                         }}
                       >
                         <span>{view.label}</span>
@@ -355,6 +358,10 @@ export default function Explorer({
                 }
               }}
               onKeyDown={(e) => {
+                if (worldsOpen && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }
                 if (worldsOpen && e.key === "Escape") {
                   e.preventDefault();
                   e.stopPropagation();
@@ -373,9 +380,8 @@ export default function Explorer({
                   setWorldsOpen(nextOpen);
                   if (!nextOpen) onPlanetFocus?.(null);
                 }}
-                aria-haspopup="menu"
                 aria-expanded={worldsOpen}
-                aria-controls="system-worlds-menu"
+                aria-controls={worldsOpen ? "system-worlds-menu" : undefined}
               >
                 <Icon name="planet" size={17} />
                 {focusedPlanet
@@ -388,7 +394,7 @@ export default function Explorer({
                   id="system-worlds-menu"
                   ref={worldsMenuRef}
                   className="worlds-menu"
-                  role="menu"
+                  role="group"
                   aria-label="Planets in this star system"
                   onMouseLeave={() => {
                     if (!worldsMenuRef.current?.contains(document.activeElement)) {
@@ -402,7 +408,6 @@ export default function Explorer({
                       <button
                         key={p.id}
                         type="button"
-                        role="menuitem"
                         className={active ? "world-item active" : "world-item"}
                         onMouseEnter={() => onPlanetFocus?.(p.id)}
                         onFocus={() => onPlanetFocus?.(p.id)}
@@ -411,6 +416,7 @@ export default function Explorer({
                           setWorldsOpen(false);
                           onPlanetFocus?.(null);
                           onPlanetSelect?.(p.id);
+                          primaryRef.current?.focus({ preventScroll: true });
                         }}
                       >
                         <span
