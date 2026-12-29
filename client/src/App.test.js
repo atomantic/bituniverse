@@ -396,3 +396,89 @@ describe("App", () => {
     expect(at()).toBe("/galaxy/7");
   });
 });
+
+describe("App shared tour links", () => {
+  const ONES = "1".repeat(64);
+  const EFFS = "f".repeat(64);
+  const stop = (hex, level = "galaxy") => resolveLocation(level, keyToLocation(hex)).path;
+  const context = () => document.querySelector(".tour-context")?.textContent ?? null;
+  const tracing = (hex) => `Tracing ···${hex.slice(-8).toUpperCase()}`;
+
+  // Chromium renders and runs effects between two popstate listeners; happy-dom does not,
+  // so each listener gets its own act().
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    const add = window.addEventListener.bind(window);
+    const remove = window.removeEventListener.bind(window);
+    const wrapped = new Map();
+    vi.spyOn(window, "addEventListener").mockImplementation((type, fn, options) => {
+      if (type === "popstate") wrapped.set(fn, (event) => act(() => fn(event)));
+      add(type, wrapped.get(fn) ?? fn, options);
+    });
+    vi.spyOn(window, "removeEventListener").mockImplementation((type, fn, options) =>
+      remove(type, wrapped.get(fn) ?? fn, options),
+    );
+  });
+
+  // What a same-document link or a history traversal does: change the URL, then fire popstate.
+  const visit = async (url) => {
+    window.history.pushState(null, "", url);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await act(async () => {});
+  };
+
+  it("keeps a tour opened by a same-document link, then switches to a second one", async () => {
+    await open("/");
+    await visit("/galaxy/0#tour=" + ONES);
+    expect(context()).toBe(tracing(ONES));
+    expect(at()).toBe(stop(ONES));
+    expect(window.location.hash).toBe("");
+    await wait(5500);
+    expect(at()).toBe(stop(ONES, "star"));
+
+    await visit("/galaxy/0#tour=" + EFFS);
+    expect(context()).toBe(tracing(EFFS));
+    expect(at()).toBe(stop(EFFS));
+    await wait(5500);
+    expect(at()).toBe(stop(EFFS, "star"));
+  });
+
+  it.each(["/", "/no/such/page"])("starts a tour shared as %s#tour=", async (path) => {
+    await open(path + "#tour=" + EFFS);
+    expect(context()).toBe(tracing(EFFS));
+    expect(at()).toBe(stop(EFFS));
+  });
+
+  it("closes an open modal when a tour link arrives", async () => {
+    await open("/galaxy/0");
+    await press("h");
+    expect(panel()).toBe("Navigation history");
+    await visit("/galaxy/0#tour=" + EFFS);
+    expect(panel()).toBeNull();
+    expect(context()).toBe(tracing(EFFS));
+  });
+
+  it("closes Auto-Explore when a tour link arrives", async () => {
+    await open("/galaxy/0");
+    await press("a");
+    await visit("/galaxy/0#tour=" + EFFS);
+    expect(document.querySelector(".auto-stop")).toBeNull();
+    expect(context()).toBe(tracing(EFFS));
+    await wait(5500);
+    expect(at()).toBe(stop(EFFS, "star"));
+  });
+
+  it("stops a linked tour on Back, including when the path does not change", async () => {
+    await open("/galaxy/7");
+    await visit("/galaxy/0#tour=" + EFFS);
+    await act(async () => window.history.back());
+    expect(at()).toBe("/galaxy/7");
+    expect(context()).toBeNull();
+
+    await visit("/galaxy/7#tour=" + EFFS);
+    await visit(stop(EFFS));
+    expect(context()).toBeNull();
+    await wait(20000);
+    expect(at()).toBe(stop(EFFS));
+  });
+});
