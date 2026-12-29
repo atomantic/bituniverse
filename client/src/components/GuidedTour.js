@@ -182,9 +182,15 @@ export default function GuidedTour({
         <button
           type="button"
           className="circle"
-          disabled={!index}
+          aria-disabled={!index}
           aria-label="Previous stop"
-          onClick={() => move(index - 1)}
+          onClick={(event) => {
+            if (!index) return;
+            if (index === 1 && event.currentTarget === document.activeElement) {
+              primaryRef.current?.focus({ preventScroll: true });
+            }
+            move(index - 1);
+          }}
         >
           <Icon name="left" />
         </button>
