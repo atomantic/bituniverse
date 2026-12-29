@@ -9,8 +9,10 @@ import { hashString } from "../config/planetTypes";
 import {
   CameraArrival,
   createSeededRandom,
+  createStaticFrameGate,
   motionDelta,
   motionTime,
+  prefersReducedMotion,
 } from "../utils/sceneKit";
 import { isDragEvent, useHoverPick } from "../utils/sceneInteraction";
 import {
@@ -66,7 +68,7 @@ function NuclearContainmentField() {
 }
 
 // 500 QCD quarks clustered into nucleon triplets with shimmering gluon exchange lines
-function QuantumNucleus({ seedVal, interactive = true, onChildHover, onQuarkClick }) {
+export function QuantumNucleus({ seedVal, interactive = true, onChildHover, onQuarkClick }) {
   const meshRef = useRef();
   const groupRef = useRef();
   const reticleRef = useRef();
@@ -165,6 +167,7 @@ function QuantumNucleus({ seedVal, interactive = true, onChildHover, onQuarkClic
     [quarkGeo, quarkMat, gluonGeo]
   );
 
+  const staticGate = useMemo(() => createStaticFrameGate(), []);
   const prevHoverRef = useRef(null);
   useEffect(() => {
     if (!meshRef.current || !meshRef.current.instanceColor) {
@@ -188,7 +191,8 @@ function QuantumNucleus({ seedVal, interactive = true, onChildHover, onQuarkClic
       groupRef.current.rotation.y += motionDelta(delta) * 0.14;
       groupRef.current.rotation.x = Math.sin(t * 0.3) * 0.12;
     }
-    if (meshRef.current) {
+    const frameInputs = [meshRef.current, quarks, hoveredIdx];
+    if (meshRef.current && !staticGate(prefersReducedMotion(), frameInputs)) {
       // Zero-point quantum jitter inside the nucleus
       for (let i = 0; i < QUARK_COUNT; i++) {
         const q = quarks[i];

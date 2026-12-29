@@ -186,7 +186,7 @@ function BiomeLandmarks({ seedVal, theme }) {
 }
 
 // Floating atmospheric cloud/ember wisps drifting over the region
-function AtmosphericWisps({ seedVal, theme }) {
+export function AtmosphericWisps({ seedVal, theme }) {
   const ptsRef = useRef();
   const count = 240;
 
@@ -207,9 +207,11 @@ function AtmosphericWisps({ seedVal, theme }) {
 
   useFrame((_, delta) => {
     if (!ptsRef.current) return;
+    const step = motionDelta(delta) * 0.65;
+    if (step === 0) return;
     const pos = ptsRef.current.geometry.attributes.position;
     for (let i = 0; i < count; i++) {
-      let x = pos.getX(i) + motionDelta(delta) * 0.65;
+      let x = pos.getX(i) + step;
       if (x > SLAB_W * 0.55) x = -SLAB_W * 0.55;
       pos.setX(i, x);
     }
