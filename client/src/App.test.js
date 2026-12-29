@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { vi } from "vitest";
 import { HIERARCHY_LEVELS, keyToLocation, resolveLocation } from "./utils/keyspaceHierarchy";
 import { TOUR_TARGET } from "./components/GuidedTour";
+import { describeLocationContext } from "./utils/solarSystemData";
 
 // The 3D scene needs WebGL. Everything around it is ordinary DOM.
 vi.mock("@react-three/fiber", async (original) => ({ ...(await original()), Canvas: () => null }));
@@ -57,6 +58,28 @@ describe("App", () => {
     await act(async () => root.unmount());
     await open("/galaxy/0/star/1005");
     expect(at()).toBe("/galaxy/0/star/4");
+  });
+
+  it("shows Galaxy and Planet telemetry without the 3D view", async () => {
+    const rows = () => [...document.querySelectorAll("dialog div.line")].map((row) => row.firstChild.textContent);
+    const galaxy = (id) => describeLocationContext(0, { galaxyId: id }).detail;
+    await open("/galaxy/0");
+    expect(document.body.textContent).toContain(galaxy("0"));
+
+    await press("ArrowRight");
+    expect(at()).toBe("/galaxy/1");
+    expect(document.body.textContent).toContain(galaxy("1"));
+    expect(document.body.textContent).not.toContain(galaxy("0"));
+    await press("i");
+    expect(rows()).toEqual(["Morphology", "Palette", "Spiral arms", "Halo clusters"]);
+
+    await act(async () => root.unmount());
+    await open("/galaxy/0/star/42/planet/3");
+    expect(document.body.textContent).toContain(
+      describeLocationContext(2, { galaxyId: "0", starId: "42", planetId: "3" }).detail
+    );
+    await press("i");
+    expect(rows()).toEqual(["Biome", "Gravity", "Temperature", "Orbit", "Rotation", "Atmosphere"]);
   });
 
   it("goes down through all 12 levels and back up from the keyboard", async () => {

@@ -8,13 +8,18 @@ import { useNavigate } from "../utils/router";
 const STORAGE_KEY = "bituniverse_bookmarks";
 
 function loadBookmarks() {
+  let raw;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
+    raw = localStorage.getItem(STORAGE_KEY);
+  } catch {
+    // Storage may be unavailable in a restricted browser. null means "could not read".
+    return null;
+  }
+  if (!raw) return [];
+  try {
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
   } catch {
-    // Storage may be unavailable in a restricted browser.
     return [];
   }
 }
@@ -148,8 +153,11 @@ function BookmarkEntry({ bookmark, isCurrent, onNavigate, onDelete, onRename, re
 
 export default function Bookmarks({ label, onClose, currentPath, currentLabel }) {
   const navigate = useNavigate();
-  const [bookmarks, setBookmarks] = useState(() => loadBookmarks());
-  const [saved, setSaved] = useState(true);
+  const [initialRead] = useState(loadBookmarks);
+  const [bookmarks, setBookmarks] = useState(() => initialRead ?? []);
+  const [saved, setSaved] = useState(initialRead !== null);
+  const bookmarksRef = useRef(bookmarks);
+  const lastSaveOkRef = useRef(true);
   const [removed, setRemoved] = useState(null);
   const addButtonRef = useRef(null);
   const undoRef = useRef(null);
@@ -168,8 +176,14 @@ export default function Bookmarks({ label, onClose, currentPath, currentLabel })
   }, [removed]);
 
   const update = useCallback((change) => {
-    const next = change(loadBookmarks());
-    setSaved(saveBookmarks(next));
+    // Re-read storage so other tabs' changes merge in. After a failed save, or if
+    // it cannot be read, only the in-memory list is current.
+    const stored = lastSaveOkRef.current ? loadBookmarks() : null;
+    const next = change(stored ?? bookmarksRef.current);
+    const ok = saveBookmarks(next);
+    lastSaveOkRef.current = ok;
+    bookmarksRef.current = next;
+    setSaved(ok);
     setBookmarks(next);
   }, []);
 

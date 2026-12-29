@@ -1,5 +1,7 @@
-import React from "react";
+import React, { act } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { createRoot } from "react-dom/client";
+import { Window } from "happy-dom";
 import { vi } from "vitest";
 import {
   BrowserRouter,
@@ -235,6 +237,18 @@ describe("router parity tests", () => {
       expect(parseLocation("")).toEqual({ pathname: "/", search: "", hash: "" });
       expect(parseLocation(null)).toEqual({ pathname: "/", search: "", hash: "" });
     });
+
+    it("falls back to the default root location for malformed strings", () => {
+      expect(parseLocation("//")).toEqual({ pathname: "/", search: "", hash: "" });
+      expect(parseLocation("http://[")).toEqual({ pathname: "/", search: "", hash: "" });
+    });
+
+    it("returns a fresh object on fallback so callers cannot mutate shared state", () => {
+      const first = parseLocation("//");
+      first.pathname = "/mutated";
+      expect(parseLocation("//")).toEqual({ pathname: "/", search: "", hash: "" });
+      expect(parseLocation("//")).not.toBe(first);
+    });
   });
 
   describe("matchPath", () => {
@@ -446,6 +460,106 @@ describe("router parity tests", () => {
       } finally {
         effectSpy.mockRestore();
         globalThis.window = origWindow;
+      }
+    });
+  });
+
+  describe("History API failures", () => {
+    const securityError = () => new DOMException("The operation is insecure.", "SecurityError");
+
+    // Real React effects need a DOM; happy-dom is scoped to these tests and restored afterwards.
+    function useHappyDom(url) {
+      const happy = new Window({ url: `http://localhost${url}` });
+      const saved = {
+        window: globalThis.window,
+        document: globalThis.document,
+        act: globalThis.IS_REACT_ACT_ENVIRONMENT,
+      };
+      globalThis.window = happy;
+      globalThis.document = happy.document;
+      globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+      const host = happy.document.createElement("div");
+      happy.document.body.appendChild(host);
+      const root = createRoot(host);
+      const restore = () => {
+        globalThis.window = saved.window;
+        globalThis.document = saved.document;
+        globalThis.IS_REACT_ACT_ENVIRONMENT = saved.act;
+        happy.close();
+      };
+      return { happy, host, root, restore };
+    }
+
+    it("still renders the redirect target when replaceState throws SecurityError", () => {
+      const { happy, host, root, restore } = useHappyDom("/");
+      // Spy on the same window instance that BrowserRouter reads from.
+      const spy = vi.spyOn(happy.history, "replaceState").mockImplementation(() => {
+        throw securityError();
+      });
+
+      function GalaxyView() {
+        const params = useParams();
+        return React.createElement("div", { "data-view": "galaxy" }, params.galaxyId);
+      }
+
+      try {
+        expect(() =>
+          act(() =>
+            root.render(
+              <BrowserRouter>
+                <Routes>
+                  <Route path="/" element={<Navigate to="/galaxy/0" replace />} />
+                  <Route path="/galaxy/:galaxyId" element={<GalaxyView />} />
+                </Routes>
+              </BrowserRouter>
+            )
+          )
+        ).not.toThrow();
+
+        expect(spy).toHaveBeenCalled();
+        expect(host.querySelector('[data-view="galaxy"]').textContent).toBe("0");
+      } finally {
+        act(() => root.unmount());
+        spy.mockRestore();
+        restore();
+      }
+    });
+
+    it("updates the route on navigate when pushState throws, and syncs the URL after recovery", () => {
+      const { happy, root, restore } = useHappyDom("/");
+      const spy = vi.spyOn(happy.history, "pushState").mockImplementation(() => {
+        throw securityError();
+      });
+
+      let nav = null;
+      let loc = null;
+      function Probe() {
+        nav = useNavigate();
+        loc = useLocation();
+        return null;
+      }
+
+      try {
+        act(() =>
+          root.render(
+            <BrowserRouter>
+              <Probe />
+            </BrowserRouter>
+          )
+        );
+
+        expect(() => act(() => nav("/galaxy/1"))).not.toThrow();
+        expect(spy).toHaveBeenCalledTimes(1);
+        expect(loc.pathname).toBe("/galaxy/1");
+
+        spy.mockRestore();
+        act(() => nav("/galaxy/2"));
+        expect(loc.pathname).toBe("/galaxy/2");
+        expect(happy.location.pathname).toBe("/galaxy/2");
+      } finally {
+        act(() => root.unmount());
+        spy.mockRestore();
+        restore();
       }
     });
   });
