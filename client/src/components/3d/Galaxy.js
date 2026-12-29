@@ -186,6 +186,9 @@ function computeSpiralPoint(cfg, rNorm, armIndex, angularJitter, radialJitter, o
   out.warp = cfg.warpAmplitude * rNorm * rNorm * Math.sin(theta - cfg.warpPhase);
 }
 
+// Refill in batches so the star loops can consume a draw without a refill check.
+const STAR_DRAW_RESERVE = 24;
+
 class BufferedStarRng {
   constructor(source) {
     this.source = source;
@@ -193,19 +196,25 @@ class BufferedStarRng {
     this.index = this.buffer.length;
   }
 
+  // Call before each star or cluster header. Even a ring-arm star with every
+  // conditional draw uses at most 19 slots.
+  reserve() {
+    if (this.index + STAR_DRAW_RESERVE <= this.buffer.length) return;
+    this.finish();
+    this.source.fill(this.buffer);
+    this.index = 0;
+  }
+
   next() {
-    if (this.index === this.buffer.length) {
-      this.source.fill(this.buffer);
-      this.index = 0;
-    }
     return this.buffer[this.index++];
   }
 
   skip() {
-    this.next();
+    this.index++;
   }
 
   finish() {
+    // Return unread lookahead before refilling or handing the stream to the nebula.
     this.source.rewind(this.buffer.length - this.index);
   }
 }
@@ -236,8 +245,8 @@ function generateBulgeStars(data, bulgeCount) {
   const sphereBulgeEnd = bulgeCount - barCount;
 
   // u is sampled in [-1, 1), so 1 - u * u is nonnegative.
-
   for (let idx = 0; idx < sphereBulgeEnd; idx++) {
+    rng.reserve();
     const u = rng.next() * 2 - 1;
     const phi = rng.next() * Math.PI * 2;
     const sinT = Math.sqrt(1 - u * u);
@@ -270,6 +279,7 @@ function generateBulgeStars(data, bulgeCount) {
 
   // Central 3D Stellar Bar (for Barred Spiral archetypes)
   for (let idx = sphereBulgeEnd; idx < bulgeCount; idx++) {
+    rng.reserve();
     const sign = rng.next() < 0.5 ? 1 : -1;
     const along = sign * (bhCavity * 0.9 + rng.next() * (cfg.barLength - bhCavity * 0.9));
     const tNorm = Math.abs(along) / cfg.barLength;
@@ -294,6 +304,7 @@ function generateArmStars(data, start, end) {
   const armCount = cfg.arms;
   let armIdx = 0;
   for (let idx = start; idx < end; idx++) {
+    rng.reserve();
     const radiusDraw = rng.next();
     let rNorm;
     if (cfg.ringFocus > 0.7) {
@@ -349,6 +360,7 @@ function generateArmStars(data, start, end) {
 function generateThickDiskStars(data, start, end) {
   const { cfg, rng, colors, bulgePalette, armPalette, bulgeColorCount, armColorCount, bhCavity } = data;
   for (let idx = start; idx < end; idx++) {
+    rng.reserve();
     const rNorm = cfg.ringFocus > 0.7
       ? THREE.MathUtils.clamp(0.68 + seededGaussian(rng) * 0.14, 0.25, 1.05)
       : Math.pow(rng.next(), 0.72) * 1.02;
@@ -381,6 +393,7 @@ function generateKnotStars(data, start, end, knots, knotPalette) {
   const { rng, colors, knotArmPalette, armColorCount } = data;
   let knotIndex = 0;
   for (let idx = start; idx < end; idx++) {
+    rng.reserve();
     const knot = knots[knotIndex];
     const rad = Math.pow(rng.next(), 1.45) * knot.radius;
     const u = rng.next() * 2 - 1;
@@ -417,6 +430,7 @@ function generateGlobularStars(data, start, total) {
   const globularStarBudget = Math.floor(total * 0.05);
   const perCluster = Math.max(120, Math.floor(globularStarBudget / cfg.globularCount));
   for (let c = 0; c < cfg.globularCount; c++) {
+    rng.reserve();
     const gcDist = cfg.bulgeRadius * 1.35 + Math.pow(rng.next(), 0.72) * (cfg.diskRadius * 0.92);
     const gcPhi = rng.next() * Math.PI * 2;
     const sign = c % 2 === 0 ? 1 : -1;
@@ -427,6 +441,7 @@ function generateGlobularStars(data, start, total) {
     const clusterRadius = 115 + rng.next() * 140;
 
     for (let s = 0; s < perCluster && idx < total; s++, idx++) {
+      rng.reserve();
       const u = rng.next() * 2 - 1;
       const phi = rng.next() * Math.PI * 2;
       const sinT = Math.sqrt(1 - u * u);
@@ -449,6 +464,7 @@ function generateGlobularStars(data, start, total) {
 function generateHaloStars(data, start, total) {
   const { cfg, rng, colors, haloBulgePalette, haloArmPalette, bulgeColorCount, armColorCount } = data;
   for (let idx = start; idx < total; idx++) {
+    rng.reserve();
     const u = rng.next() * 2 - 1;
     const phi = rng.next() * Math.PI * 2;
     const sinT = Math.sqrt(1 - u * u);
