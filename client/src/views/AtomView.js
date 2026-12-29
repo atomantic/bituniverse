@@ -1,7 +1,7 @@
 import React, { useRef, useMemo, useCallback, useEffect, useLayoutEffect } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
-import { OrbitControls } from "../components/3d/ScenePrimitives";
+import { OrbitControls, QuantumFieldShell } from "../components/3d/ScenePrimitives";
 import SceneCallout from "../components/3d/SceneCallout";
 import { useParams, useNavigate } from "../utils/router";
 import { buildHierarchyPath, VISIBLE_QUARKS } from "../utils/keyspaceHierarchy";
@@ -12,11 +12,7 @@ import {
   motionDelta,
   motionTime,
 } from "../utils/sceneKit";
-import { isDragEvent, useHoverPick } from "../utils/sceneInteraction";
-import {
-  quantumFieldVertexShader,
-  quantumFieldFragmentShader,
-} from "../shaders/CosmicShaders";
+import { isDragEvent, useHoverPick, useInstancedHoverColor } from "../utils/sceneInteraction";
 
 const ATOM_COUNT = VISIBLE_QUARKS;
 
@@ -112,41 +108,6 @@ function buildMacromolecule(seedVal) {
   return { atoms, bonds };
 }
 
-// Translucent shimmering quantum electron density cloud around the molecule
-function ElectronDensityShell() {
-  const mat = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        vertexShader: quantumFieldVertexShader,
-        fragmentShader: quantumFieldFragmentShader,
-        uniforms: {
-          colorA: { value: new THREE.Color("#4df4ff") },
-          colorB: { value: new THREE.Color("#ff61d8") },
-          time: { value: 0 },
-          pulseAmp: { value: 0.45 },
-          opacity: { value: 0.16 },
-        },
-        transparent: true,
-        side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      }),
-    []
-  );
-
-  useEffect(() => () => mat.dispose(), [mat]);
-
-  useFrame(({ clock }) => {
-    mat.uniforms.time.value = motionTime(clock);
-  });
-
-  return (
-    <mesh material={mat} scale={[0.78, 1.15, 0.78]}>
-      <sphereGeometry args={[9.4, 48, 48]} />
-    </mesh>
-  );
-}
-
 function MolecularAssembly({ seedVal, interactive = true, onChildHover, onAtomClick }) {
   const groupRef = useRef();
   const atomMeshRef = useRef();
@@ -233,22 +194,13 @@ function MolecularAssembly({ seedVal, interactive = true, onChildHover, onAtomCl
     [atomGeo, atomMat, bondGeo, bondMat]
   );
 
-  const prevHoverRef = useRef(null);
-  useEffect(() => {
-    if (!atomMeshRef.current || !atomMeshRef.current.instanceColor) {
-      prevHoverRef.current = hoveredIdx;
-      return;
-    }
-    const prev = prevHoverRef.current;
-    if (prev !== null && prev !== hoveredIdx && atoms[prev]) {
-      atomMeshRef.current.setColorAt(prev, atoms[prev].color);
-    }
-    if (hoveredIdx !== null && atoms[hoveredIdx]) {
-      atomMeshRef.current.setColorAt(hoveredIdx, new THREE.Color("#ffffff"));
-    }
-    prevHoverRef.current = hoveredIdx;
-    atomMeshRef.current.instanceColor.needsUpdate = true;
-  }, [hoveredIdx, atoms]);
+  useInstancedHoverColor(
+    atomMeshRef,
+    hoveredIdx,
+    (idx) => atoms[idx]?.color ?? null,
+    "#ffffff",
+    [atoms]
+  );
 
   useFrame(({ clock }, delta) => {
     if (groupRef.current) {
@@ -273,7 +225,15 @@ function MolecularAssembly({ seedVal, interactive = true, onChildHover, onAtomCl
         }}
       />
       <instancedMesh ref={bondMeshRef} args={[bondGeo, bondMat, bonds.length]} />
-      <ElectronDensityShell />
+      {/* Translucent shimmering quantum electron density cloud around the molecule */}
+      <QuantumFieldShell
+        radius={9.4}
+        scale={[0.78, 1.15, 0.78]}
+        colorA="#4df4ff"
+        colorB="#ff61d8"
+        pulseAmp={0.45}
+        opacity={0.16}
+      />
 
       {hovered && (
         <group position={hovered.pos}>
@@ -302,8 +262,6 @@ export default function AtomView({ interactive = true, onChildHover }) {
 
   const seedStr = `${galaxyId}:${starId}:${planetId}:r${regionId}:s${sectorId}:a${areaId}:g${groundId}:gr${grainId}:m${moleculeId}:a${atomId}`;
   const seedVal = useMemo(() => hashString(seedStr), [seedStr]);
-
-  useEffect(() => () => { document.body.style.cursor = "default"; }, []);
 
   const handleAtomClick = useCallback(
     (idx) => {

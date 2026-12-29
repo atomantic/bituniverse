@@ -1,7 +1,7 @@
 import React, { useRef, useMemo, useCallback, useEffect, useLayoutEffect } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
-import { OrbitControls } from "../components/3d/ScenePrimitives";
+import { OrbitControls, QuantumFieldShell } from "../components/3d/ScenePrimitives";
 import SceneCallout from "../components/3d/SceneCallout";
 import { useParams, useNavigate } from "../utils/router";
 import { buildHierarchyPath, VISIBLE_STRINGS } from "../utils/keyspaceHierarchy";
@@ -14,11 +14,7 @@ import {
   motionTime,
   prefersReducedMotion,
 } from "../utils/sceneKit";
-import { isDragEvent, useHoverPick } from "../utils/sceneInteraction";
-import {
-  quantumFieldVertexShader,
-  quantumFieldFragmentShader,
-} from "../shaders/CosmicShaders";
+import { isDragEvent, useHoverPick, useInstancedHoverColor } from "../utils/sceneInteraction";
 
 const QUARK_COUNT = VISIBLE_STRINGS;
 const NUCLEUS_RADIUS = 5.6;
@@ -31,41 +27,6 @@ const QUARK_FLAVORS = [
   { name: "Top",     charge: "+⅔e", qcd: "Anti-Green", color: "#ff58e8" },
   { name: "Bottom",  charge: "-⅓e", qcd: "Anti-Blue",  color: "#ffdf48" },
 ];
-
-// Pulsing strong-force gluon containment shell around the hadron nucleus
-function NuclearContainmentField() {
-  const mat = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        vertexShader: quantumFieldVertexShader,
-        fragmentShader: quantumFieldFragmentShader,
-        uniforms: {
-          colorA: { value: new THREE.Color("#ff58b8") },
-          colorB: { value: new THREE.Color("#ff9b3d") },
-          time: { value: 0 },
-          pulseAmp: { value: 0.28 },
-          opacity: { value: 0.22 },
-        },
-        transparent: true,
-        side: THREE.BackSide,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      }),
-    []
-  );
-
-  useEffect(() => () => mat.dispose(), [mat]);
-
-  useFrame(({ clock }) => {
-    mat.uniforms.time.value = motionTime(clock);
-  });
-
-  return (
-    <mesh material={mat}>
-      <sphereGeometry args={[NUCLEUS_RADIUS + 1.15, 48, 48]} />
-    </mesh>
-  );
-}
 
 // 500 QCD quarks clustered into nucleon triplets with shimmering gluon exchange lines
 export function QuantumNucleus({ seedVal, interactive = true, onChildHover, onQuarkClick }) {
@@ -168,22 +129,13 @@ export function QuantumNucleus({ seedVal, interactive = true, onChildHover, onQu
   );
 
   const staticGate = useMemo(() => createStaticFrameGate(), []);
-  const prevHoverRef = useRef(null);
-  useEffect(() => {
-    if (!meshRef.current || !meshRef.current.instanceColor) {
-      prevHoverRef.current = hoveredIdx;
-      return;
-    }
-    const prev = prevHoverRef.current;
-    if (prev !== null && prev !== hoveredIdx && quarks[prev]) {
-      meshRef.current.setColorAt(prev, quarks[prev].color);
-    }
-    if (hoveredIdx !== null && quarks[hoveredIdx]) {
-      meshRef.current.setColorAt(hoveredIdx, new THREE.Color("#ffffff"));
-    }
-    prevHoverRef.current = hoveredIdx;
-    meshRef.current.instanceColor.needsUpdate = true;
-  }, [hoveredIdx, quarks]);
+  useInstancedHoverColor(
+    meshRef,
+    hoveredIdx,
+    (idx) => quarks[idx]?.color ?? null,
+    "#ffffff",
+    [quarks]
+  );
 
   useFrame(({ clock }, delta) => {
     const t = motionTime(clock);
@@ -233,7 +185,15 @@ export function QuantumNucleus({ seedVal, interactive = true, onChildHover, onQu
           depthWrite={false}
         />
       </lineSegments>
-      <NuclearContainmentField />
+      {/* Pulsing strong-force gluon containment shell around the hadron nucleus */}
+      <QuantumFieldShell
+        radius={NUCLEUS_RADIUS + 1.15}
+        colorA="#ff58b8"
+        colorB="#ff9b3d"
+        pulseAmp={0.28}
+        opacity={0.22}
+        side={THREE.BackSide}
+      />
 
       {hovered && (
         <group position={hovered.pos}>
@@ -342,8 +302,6 @@ export default function QuarkView({ interactive = true, onChildHover }) {
 
   const seedStr = `${galaxyId}:${starId}:${planetId}:r${regionId}:s${sectorId}:a${areaId}:g${groundId}:gr${grainId}:m${moleculeId}:a${atomId}:q${quarkId}`;
   const seedVal = useMemo(() => hashString(seedStr), [seedStr]);
-
-  useEffect(() => () => { document.body.style.cursor = "default"; }, []);
 
   const handleQuarkClick = useCallback(
     (idx) => {

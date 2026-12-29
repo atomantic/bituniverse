@@ -1,7 +1,7 @@
 import React, { useRef, useMemo, useCallback, useEffect, useLayoutEffect } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
-import { OrbitControls } from "../components/3d/ScenePrimitives";
+import { OrbitControls, QuantumFieldShell } from "../components/3d/ScenePrimitives";
 import SceneCallout from "../components/3d/SceneCallout";
 import { useParams, useNavigate, useLocation } from "../utils/router";
 import { hashString } from "../config/planetTypes";
@@ -15,16 +15,12 @@ import {
   motionTime,
   prefersReducedMotion,
 } from "../utils/sceneKit";
-import { isDragEvent, useHoverPick } from "../utils/sceneInteraction";
+import { isDragEvent, useHoverPick, useInstancedHoverColor } from "../utils/sceneInteraction";
 import {
   flipHexBit,
   formatBitCallout,
   pickClosestTarget,
 } from "../utils/quarkKeyInteraction";
-import {
-  quantumFieldVertexShader,
-  quantumFieldFragmentShader,
-} from "../shaders/CosmicShaders";
 
 const STRING_COUNT = VISIBLE_STRINGS;
 
@@ -90,26 +86,6 @@ export function BitcoinKeySingularity({
     []
   );
 
-  const coreFieldMat = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        vertexShader: quantumFieldVertexShader,
-        fragmentShader: quantumFieldFragmentShader,
-        uniforms: {
-          colorA: { value: new THREE.Color("#ff61d8") },
-          colorB: { value: new THREE.Color("#4df4ff") },
-          time: { value: 0 },
-          pulseAmp: { value: 0.18 },
-          opacity: { value: 0.34 },
-        },
-        transparent: true,
-        side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      }),
-    []
-  );
-
   const dummy = useMemo(() => new THREE.Object3D(), []);
 
   useEffect(() => {
@@ -159,16 +135,14 @@ export function BitcoinKeySingularity({
       ribbonGeo.dispose();
       bitGeo.dispose();
       bitMat.dispose();
-      coreFieldMat.dispose();
     },
-    [ribbonGeo, bitGeo, bitMat, coreFieldMat]
+    [ribbonGeo, bitGeo, bitMat]
   );
 
   useFrame(({ clock }, delta) => {
     const reduced = prefersReducedMotion();
     const t = motionTime(clock);
     clockTimeRef.current = t;
-    coreFieldMat.uniforms.time.value = t;
     if (!reduced && groupRef.current) {
       groupRef.current.rotation.y += motionDelta(delta) * 0.22;
       groupRef.current.rotation.z = Math.sin(t * 0.45) * 0.12;
@@ -314,9 +288,14 @@ export function BitcoinKeySingularity({
       )}
 
       {/* Central Planck Singularity energy core */}
-      <mesh material={coreFieldMat}>
-        <sphereGeometry args={[1.65, 40, 40]} />
-      </mesh>
+      <QuantumFieldShell
+        radius={1.65}
+        segments={40}
+        colorA="#ff61d8"
+        colorB="#4df4ff"
+        pulseAmp={0.18}
+        opacity={0.34}
+      />
       <mesh>
         <sphereGeometry args={[0.55, 24, 24]} />
         <meshBasicMaterial color="#fff2ff" toneMapped={false} />
@@ -422,25 +401,16 @@ function SiblingKeyField({
     [geo, mat, fluxGeo]
   );
 
-  const prevHoverRef = useRef(null);
-  useEffect(() => {
-    if (!meshRef.current || !meshRef.current.instanceColor) {
-      prevHoverRef.current = hoveredIdx;
-      return;
-    }
-    const prev = prevHoverRef.current;
-    if (prev !== null && prev !== hoveredIdx && nodes[prev]) {
-      meshRef.current.setColorAt(
-        prev,
-        prev === activeStringId ? new THREE.Color("#ffd166") : nodes[prev].color
-      );
-    }
-    if (hoveredIdx !== null && nodes[hoveredIdx]) {
-      meshRef.current.setColorAt(hoveredIdx, new THREE.Color("#ffffff"));
-    }
-    prevHoverRef.current = hoveredIdx;
-    meshRef.current.instanceColor.needsUpdate = true;
-  }, [hoveredIdx, nodes, activeStringId]);
+  useInstancedHoverColor(
+    meshRef,
+    hoveredIdx,
+    (idx) => {
+      if (!nodes[idx]) return null;
+      return idx === activeStringId ? new THREE.Color("#ffd166") : nodes[idx].color;
+    },
+    "#ffffff",
+    [nodes, activeStringId]
+  );
 
   useFrame((_, delta) => {
     if (groupRef.current) {
@@ -546,8 +516,6 @@ export default function KeyView({
 
   const seedStr = `${galaxyId}:${starId}:${planetId}:r${regionId}:s${sectorId}:a${areaId}:g${groundId}:gr${grainId}:m${moleculeId}:a${atomId}:q${quarkId}`;
   const seedVal = useMemo(() => hashString(seedStr), [seedStr]);
-
-  useEffect(() => () => { document.body.style.cursor = "default"; }, []);
 
   const handleBitClick = useCallback(
     (cellIndex) => {

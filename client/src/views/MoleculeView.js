@@ -13,7 +13,7 @@ import {
   motionTime,
   prefersReducedMotion,
 } from "../utils/sceneKit";
-import { isDragEvent, useHoverPick } from "../utils/sceneInteraction";
+import { isDragEvent, useHoverPick, useInstancedHoverColor } from "../utils/sceneInteraction";
 
 // 9^3 = 729 crystal lattice sites (matches VISIBLE_ATOMS in keyspaceHierarchy.js)
 const GRID_DIM = 9;
@@ -174,22 +174,13 @@ export function CrystalLattice({ seedVal, interactive = true, onChildHover, onMo
   );
 
   const staticGate = useMemo(() => createStaticFrameGate(), []);
-  const prevHoverRef = useRef(null);
-  useEffect(() => {
-    if (!meshRef.current || !meshRef.current.instanceColor) {
-      prevHoverRef.current = hoveredIdx;
-      return;
-    }
-    const prev = prevHoverRef.current;
-    if (prev !== null && prev !== hoveredIdx && nodes[prev]) {
-      meshRef.current.setColorAt(prev, nodes[prev].baseColor);
-    }
-    if (hoveredIdx !== null && nodes[hoveredIdx]) {
-      meshRef.current.setColorAt(hoveredIdx, new THREE.Color("#ffffff"));
-    }
-    prevHoverRef.current = hoveredIdx;
-    meshRef.current.instanceColor.needsUpdate = true;
-  }, [hoveredIdx, nodes]);
+  useInstancedHoverColor(
+    meshRef,
+    hoveredIdx,
+    (idx) => nodes[idx]?.baseColor ?? null,
+    "#ffffff",
+    [nodes]
+  );
 
   useFrame(({ clock }) => {
     const t = motionTime(clock);
@@ -263,8 +254,6 @@ export default function MoleculeView({ interactive = true, onChildHover }) {
 
   const seedStr = `${galaxyId}:${starId}:${planetId}:r${regionId}:s${sectorId}:a${areaId}:g${groundId}:gr${grainId}:m${moleculeId}`;
   const seedVal = useMemo(() => hashString(seedStr), [seedStr]);
-
-  useEffect(() => () => { document.body.style.cursor = "default"; }, []);
 
   const handleMoleculeClick = useCallback(
     (idx) => {
