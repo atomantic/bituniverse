@@ -496,10 +496,11 @@ export default function Scene({ view = "galaxy" }) {
   };
   const tourPlaying = Boolean(tour && !paused && index < levels.length - 1);
   const canvasInteractive = !tourPlaying && !auto && !panel;
+  const sceneInteractive = !tour && !auto && !panel;
 
   useEffect(() => {
-    if (!canvasInteractive) setFocusedPlanetId(null);
-  }, [canvasInteractive]);
+    if (!sceneInteractive) setFocusedPlanetId(null);
+  }, [sceneInteractive]);
 
   useEffect(() => {
     const keydown = (e) => {
@@ -576,8 +577,8 @@ export default function Scene({ view = "galaxy" }) {
           <SceneContent
             view={view}
             playing={tourPlaying || auto}
-            interactive={canvasInteractive}
-            focusedPlanetId={view === "star" && canvasInteractive ? focusedPlanetId : null}
+            interactive={sceneInteractive}
+            focusedPlanetId={view === "star" && sceneInteractive ? focusedPlanetId : null}
             onGalaxyConfig={setConfig}
             onStarHover={setStar}
             onPlanetHover={setPlanet}

@@ -78,6 +78,13 @@ const press = (x, y, releaseX = x) =>
     fire("pointerup", releaseX, y);
     fire("click", releaseX, y);
   });
+const clickButton = (label) => act(async () => {
+  const button = [...document.querySelectorAll("button")].find(
+    (candidate) => candidate.textContent.trim() === label || candidate.getAttribute("aria-label") === label,
+  );
+  if (!button) throw new Error(`Could not find button: ${label}`);
+  button.click();
+});
 
 async function open(path) {
   window.history.replaceState(null, "", path);
@@ -111,4 +118,45 @@ describe("Clicking in the 3D scenes", () => {
       expect(window.location.pathname).toBe(start);
     }
   );
+
+  it("keeps orbit input while a paused tour gates scene clicks, then restores navigation when ended", async () => {
+    const start = resolveLocation("galaxy", TOUR_TARGET).path;
+    await open(start);
+    const { x, y } = await findChild(start);
+    expect(window.location.pathname).not.toBe(start);
+
+    await open(start);
+    await clickButton("Guided tour");
+    await clickButton("Pause");
+    expect(document.querySelector(".stage > div").style.pointerEvents).toBe("auto");
+    await press(x, y);
+    expect(window.location.pathname).toBe(start);
+
+    await clickButton("End tour");
+    await press(x, y);
+    expect(window.location.pathname).not.toBe(start);
+  });
+
+  it("keeps orbit input and gates scene clicks after arriving at the final tour stop", async () => {
+    const start = resolveLocation("galaxy", TOUR_TARGET).path;
+    const finalPath = resolveLocation("string", TOUR_TARGET).path;
+    await open(finalPath);
+    const { x, y } = await findChild(finalPath);
+    expect(window.location.pathname).not.toBe(finalPath);
+
+    await open(start);
+    await clickButton("Guided tour");
+    for (let i = 0; i < HIERARCHY_LEVELS.length - 1; i++) await clickButton("Next stop");
+
+    const arrived = window.location.pathname;
+    expect(arrived).toBe(finalPath);
+    expect(document.querySelector(".tour-status").textContent).toContain("Arrived");
+    expect(document.querySelector(".stage > div").style.pointerEvents).toBe("auto");
+    await press(x, y);
+    expect(window.location.pathname).toBe(arrived);
+
+    await clickButton("End tour");
+    await press(x, y);
+    expect(window.location.pathname).not.toBe(finalPath);
+  });
 });
