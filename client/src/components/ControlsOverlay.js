@@ -1,5 +1,8 @@
 import React from "react";
 import Modal from "./Modal";
+import { shortcuts } from "./Explorer";
+
+const toolControls = Object.entries(shortcuts).map(([key, [, label]]) => [label, key.toUpperCase()]);
 
 const controls = [
   ["Orbit / zoom", "Drag / pinch or scroll"],
@@ -14,15 +17,8 @@ const controls = [
   ["Focus core / reset", "M / O"],
   ["Guided tour", "T"],
   ["Pause tour", "Space"],
-  ["Find a location", "F"],
-  ["Share location", "S"],
-  ["History", "H"],
-  ["Time calculator", "B"],
-  ["Auto-explore", "A"],
-  ["Bookmarks", "K"],
-  ["Compare scales", "X"],
-  ["Location details", "I"],
-  ["Show controls", "C"],
+  ["Step tour", "← → / N / P"],
+  ...toolControls,
 ];
 
 export default function ControlsOverlay({ label, onClose }) {

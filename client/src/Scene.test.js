@@ -3,7 +3,25 @@ import React, { act, forwardRef, useImperativeHandle } from "react";
 import { createRoot } from "react-dom/client";
 import * as THREE from "three";
 import { vi } from "vitest";
-import { CAMERA_EVENT } from "./Scene";
+import { CAMERA_EVENT, formatDocumentTitle } from "./Scene";
+import { resolveLocation } from "./utils/keyspaceHierarchy";
+import { generateGalaxyName } from "./utils/galaxyNames";
+
+// Lets a test hold back the invalid-URL redirect so the first render's output can be inspected.
+const redirect = vi.hoisted(() => ({ hold: false, held: [] }));
+vi.mock("./utils/router", async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    useNavigate: () => {
+      const navigate = actual.useNavigate();
+      return (to, options) => {
+        if (redirect.hold && options?.replace) return redirect.held.push(to);
+        return navigate(to, options);
+      };
+    },
+  };
+});
 
 const controlsInstance = {
   target: new THREE.Vector3(0, 0, 0),
@@ -89,6 +107,8 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  redirect.hold = false;
+  redirect.held = [];
   await act(async () => root?.unmount());
   document.body.innerHTML = "";
   vi.restoreAllMocks();
@@ -171,5 +191,28 @@ describe("Scene hovered child", () => {
     await press("Enter");
     expect(at()).not.toBe("/galaxy/6/star/17");
     expect(at()).toMatch(/^\/galaxy\/6\/star\/\d+$/);
+  });
+});
+
+describe("Scene invalid deep links", () => {
+  it("renders normalized heading and document title on the first render, before the redirect lands", async () => {
+    redirect.hold = true;
+    await open("/galaxy/0/star/1005");
+    const { ids, path } = resolveLocation("star", { galaxyId: "0", starId: "1005" });
+    const expected = "Star System " + Number(ids.starId).toLocaleString("en-US");
+    expect(redirect.held).toEqual([path]);
+    expect(document.querySelector("h1").textContent).toBe(expected);
+    expect(document.title).toBe(formatDocumentTitle(expected));
+    expect(document.title).not.toMatch(/NaN|1,005/);
+  });
+
+  it("normalizes a non-numeric galaxy id before the title is derived", async () => {
+    redirect.hold = true;
+    await open("/galaxy/abc");
+    const galaxyId = resolveLocation("galaxy", { galaxyId: "abc" }).ids.galaxyId;
+    const expected = generateGalaxyName(galaxyId);
+    expect(document.querySelector("h1").textContent).toBe(expected);
+    expect(document.title).toBe(formatDocumentTitle(expected));
+    expect(document.title).not.toMatch(/NaN/);
   });
 });

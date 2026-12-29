@@ -3,6 +3,7 @@ import Modal from "./Modal";
 import { Icon } from "./Icons";
 import { HIERARCHY_BY_VIEW } from "../utils/keyspaceHierarchy";
 import { splitLocationLabel } from "../utils/locationLabel";
+import { prefersReducedMotion } from "../utils/sceneKit";
 import { useNavigate } from "../utils/router";
 
 function formatTimeAgo(ts) {
@@ -54,7 +55,11 @@ export default function NavigationHistory({ label, onClose, history, currentPath
   useEffect(() => {
     if (listRef.current) {
       const currentEl = listRef.current.querySelector("[data-current='true']");
-      if (currentEl) currentEl.scrollIntoView({ block: "center", behavior: "smooth" });
+      if (currentEl)
+        currentEl.scrollIntoView({
+          block: "center",
+          behavior: prefersReducedMotion() ? "instant" : "smooth",
+        });
     }
   }, []);
 

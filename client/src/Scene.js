@@ -310,16 +310,16 @@ export default function Scene({ view = "galaxy" }) {
   );
   const title =
     index === 0
-      ? generateGalaxyName(params.galaxyId)
+      ? generateGalaxyName(range.ids.galaxyId)
       : index === 2
-        ? generatePlanetName(planetSeed(params.galaxyId, params.starId, params.planetId))
+        ? generatePlanetName(planetSeed(range.ids.galaxyId, range.ids.starId, range.ids.planetId))
         : index === 11
           ? range.start.toString(16).padStart(64, "0").slice(-8).toUpperCase()
-          : levels[index].name + " " + Number(params[levels[index].paramName]).toLocaleString("en-US");
+          : levels[index].name + " " + Number(range.ids[levels[index].paramName]).toLocaleString("en-US");
   const detail = locationContext.detail;
   const currentLabel = levels
     .slice(0, index + 1)
-    .map((l, i) => (i === 0 ? generateGalaxyName(params.galaxyId) : l.name + " " + params[l.paramName]))
+    .map((l, i) => (i === 0 ? generateGalaxyName(range.ids.galaxyId) : l.name + " " + range.ids[l.paramName]))
     .join(" › ");
 
   useEffect(() => {
