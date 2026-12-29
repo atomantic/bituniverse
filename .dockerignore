@@ -1,2 +1,13 @@
-server/node_modules
+.git
+.github
+docs
+
+node_modules
 client/node_modules
+client/build
+client/coverage
+
+**/.env
+**/.env.*
+**/.DS_Store
+**/*.log
