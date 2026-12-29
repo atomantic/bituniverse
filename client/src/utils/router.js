@@ -45,8 +45,12 @@ function safeDecodeURIComponent(value) {
 }
 
 export function parseLocation(path) {
-  const { pathname, search, hash } = new URL(path || "/", "http://local");
-  return { pathname, search, hash };
+  try {
+    const { pathname, search, hash } = new URL(path || "/", "http://local");
+    return { pathname, search, hash };
+  } catch {
+    return { ...DEFAULT_LOCATION };
+  }
 }
 
 function readWindowLocation(basename = "") {
@@ -112,10 +116,14 @@ export function BrowserRouter({ basename = "", children }) {
     (to, { replace = false } = {}) => {
       const next = parseLocation(to);
       const url = `${prependBasename(next.pathname, normalizedBase)}${next.search}${next.hash}`;
-      if (replace) {
-        window.history.replaceState(null, "", url);
-      } else {
-        window.history.pushState(null, "", url);
+      try {
+        if (replace) {
+          window.history.replaceState(null, "", url);
+        } else {
+          window.history.pushState(null, "", url);
+        }
+      } catch {
+        // Sandboxed or rate-limited History API: keep routing in memory.
       }
       setLocation((prev) =>
         prev.pathname === next.pathname &&
