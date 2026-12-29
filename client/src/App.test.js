@@ -8,7 +8,8 @@ import { describeLocationContext } from "./utils/solarSystemData";
 import { hashPhrase } from "./components/KeyLookup";
 
 // The 3D scene needs WebGL. Everything around it is ordinary DOM.
-vi.mock("@react-three/fiber", async (original) => ({ ...(await original()), Canvas: () => null }));
+vi.mock("@react-three/fiber", async (original) => ({ ...(await original()), Canvas: vi.fn(() => null) }));
+import { Canvas } from "@react-three/fiber";
 import App from "./App";
 
 const KEY = "bituniverse_bookmarks";
@@ -49,6 +50,7 @@ afterEach(async () => {
   document.body.innerHTML = "";
   vi.useRealTimers();
   vi.unstubAllEnvs();
+  Canvas.mockReset();
   vi.restoreAllMocks();
 });
 
@@ -59,6 +61,23 @@ describe("App", () => {
     await act(async () => root.unmount());
     await open("/galaxy/0/star/1005");
     expect(at()).toBe("/galaxy/0/star/4");
+  });
+
+  it("keeps HUD tools usable when the Canvas fails to start", async () => {
+    Canvas.mockImplementation(() => {
+      throw new Error("WebGL unavailable");
+    });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await open("/galaxy/0");
+    const fallback = document.querySelector('.webgl-error[role="alert"]');
+    expect(fallback?.textContent).toContain("The 3D view could not start");
+
+    await click("Tools");
+    expect(panel()).toBe("Tools");
+    await press("Escape", document.activeElement);
+    expect(panel()).toBeNull();
+    expect(fallback.isConnected).toBe(true);
   });
 
   it("shows Galaxy and Planet telemetry without the 3D view", async () => {
