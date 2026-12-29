@@ -8,8 +8,10 @@ import { buildHierarchyPath } from "../utils/keyspaceHierarchy";
 import { hashString } from "../config/planetTypes";
 import {
   CameraArrival,
+  createStaticFrameGate,
   motionDelta,
   motionTime,
+  prefersReducedMotion,
 } from "../utils/sceneKit";
 import { isDragEvent, useHoverPick } from "../utils/sceneInteraction";
 
@@ -57,7 +59,7 @@ function QuartzGrainShell() {
 }
 
 // Living 9x9x9 Bravais crystalline lattice with harmonic phonon vibrations & dual-species nodes
-function CrystalLattice({ seedVal, interactive = true, onChildHover, onMoleculeClick }) {
+export function CrystalLattice({ seedVal, interactive = true, onChildHover, onMoleculeClick }) {
   const meshRef = useRef();
   const hoverCageRef = useRef();
   const hoveredIdx = useHoverPick(meshRef, {
@@ -171,6 +173,7 @@ function CrystalLattice({ seedVal, interactive = true, onChildHover, onMoleculeC
     [nodeGeo, nodeMat, bondGeo]
   );
 
+  const staticGate = useMemo(() => createStaticFrameGate(), []);
   const prevHoverRef = useRef(null);
   useEffect(() => {
     if (!meshRef.current || !meshRef.current.instanceColor) {
@@ -190,7 +193,8 @@ function CrystalLattice({ seedVal, interactive = true, onChildHover, onMoleculeC
 
   useFrame(({ clock }) => {
     const t = motionTime(clock);
-    if (meshRef.current) {
+    const frameInputs = [meshRef.current, nodes, hoveredIdx];
+    if (meshRef.current && !staticGate(prefersReducedMotion(), frameInputs)) {
       // Subtle harmonic phonon vibration wave rippling through the crystal lattice
       for (let i = 0; i < NODE_COUNT; i++) {
         const n = nodes[i];

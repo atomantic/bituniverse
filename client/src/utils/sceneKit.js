@@ -44,6 +44,29 @@ export function motionDelta(delta) {
 }
 
 /**
+ * Gate for static reduced-motion frames. Call once per frame with the frame's
+ * inputs (mesh, data, active item). Returns true only when reduced motion is on
+ * and every input is identical to the last frame that was rendered, so the
+ * caller can skip rebuilding and re-uploading unchanged instance matrices.
+ * Normal-motion frames clear the record.
+ */
+export function createStaticFrameGate() {
+  let last = null;
+  return function isStaticFrameCurrent(reduced, inputs) {
+    if (!reduced) {
+      last = null;
+      return false;
+    }
+    const same =
+      last !== null &&
+      last.length === inputs.length &&
+      inputs.every((value, i) => Object.is(value, last[i]));
+    last = inputs;
+    return same;
+  };
+}
+
+/**
  * Smooth 2D value noise & fBm (true interpolated gradient/value noise,
  * NOT discontinuous white-noise sin-fract!) for organic terrain, ridges,
  * craters, rivers, and clouds.

@@ -8,6 +8,7 @@ import {
   CAMERA_ROTATE_STEP,
   CameraArrival,
   RESET_CAMERA_EVENT,
+  createStaticFrameGate,
   isCameraRotateCommand,
   motionDelta,
   motionTime,
@@ -49,6 +50,40 @@ describe("reduced-motion scene helpers", () => {
       expect(motionTime(clock)).toBe(12.5);
       expect(motionDelta(0.016)).toBe(0.016);
     }
+  });
+});
+
+describe("static reduced-motion frame gate", () => {
+  it("skips only repeated reduced-motion frames with identical inputs", () => {
+    const gate = createStaticFrameGate();
+    const mesh = {};
+    const data = [1, 2];
+    expect(gate(true, [mesh, data, null])).toBe(false);
+    expect(gate(true, [mesh, data, null])).toBe(true);
+    expect(gate(true, [mesh, data, null])).toBe(true);
+  });
+
+  it("renders again when the mesh, data, or active item changes", () => {
+    const gate = createStaticFrameGate();
+    const mesh = {};
+    const data = [1, 2];
+    const other = {};
+    const nextData = [1, 2];
+    gate(true, [mesh, data, null]);
+    expect(gate(true, [other, data, null])).toBe(false);
+    expect(gate(true, [other, data, null])).toBe(true);
+    expect(gate(true, [other, nextData, null])).toBe(false);
+    expect(gate(true, [other, nextData, 4])).toBe(false);
+    expect(gate(true, [other, nextData, 4])).toBe(true);
+  });
+
+  it("never skips normal-motion frames and forgets its state on them", () => {
+    const gate = createStaticFrameGate();
+    const inputs = [{}, [1], null];
+    expect(gate(true, inputs)).toBe(false);
+    expect(gate(false, inputs)).toBe(false);
+    expect(gate(true, inputs)).toBe(false);
+    expect(gate(true, inputs)).toBe(true);
   });
 });
 

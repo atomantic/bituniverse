@@ -10,6 +10,7 @@ import { hexToBits } from "../utils/bitcoinKeyUtils";
 import {
   CameraArrival,
   createSeededRandom,
+  createStaticFrameGate,
   motionDelta,
   motionTime,
   prefersReducedMotion,
@@ -46,7 +47,7 @@ function torusKnotPoint(t, R = 3.4, r = 1.15, p = 3, q = 8) {
 }
 
 // Centerpiece hero: The 256-Bit Harmonic Superstring Singularity representing THIS EXACT Bitcoin Key!
-function BitcoinKeySingularity({
+export function BitcoinKeySingularity({
   hexKey,
   bitMeshRef,
   hoveredBit = null,
@@ -61,6 +62,8 @@ function BitcoinKeySingularity({
   const activeBit = inspectedBit ?? (interactive ? hoveredBit : null);
   const activeBitRef = useRef(activeBit);
   activeBitRef.current = activeBit;
+  const activePosRef = useRef(null);
+  const staticGate = useMemo(() => createStaticFrameGate(), []);
 
   const bits = useMemo(() => hexToBits(hexKey), [hexKey]);
   const prevBitsRef = useRef(bits);
@@ -176,41 +179,47 @@ function BitcoinKeySingularity({
     }
     if (bitMeshRef.current) {
       const targetBit = activeBitRef.current;
-      const flashAge = t - flashRef.current.at;
-      const flashStrength =
-        !reduced && flashAge >= 0 && flashAge < 0.55
-          ? Math.sin((1 - flashAge / 0.55) * Math.PI)
-          : 0;
-      let activePos = null;
-      // Harmonic standing-wave shimmer across the 256 bit nodes
-      for (let i = 0; i < 256; i++) {
-        const bit = bits[i];
-        const isActive = i === targetBit;
-        const isFlashing = flashStrength > 0 && flashRef.current.indices.has(i);
-        const p = bitPositions[i];
-        const wave = reduced ? 0 : Math.sin(t * 3.2 - i * 0.25) * 0.05;
-        const radialBoost = (bit === 1 ? 1.07 : 0.96) + wave + (isActive ? 0.04 : 0);
-        const px = p.x * radialBoost;
-        const py = p.y * radialBoost;
-        const pz = p.z * radialBoost;
-        dummy.position.set(px, py, pz);
-        let pulse =
-          bit === 1
-            ? reduced
-              ? 1.25
-              : 1.18 + Math.sin(t * 4.0 + i * 0.3) * 0.22
-            : 0.72;
-        if (isFlashing) pulse += flashStrength * 0.75;
-        if (isActive) {
-          pulse = Math.max(pulse, 2.05);
-          activePos = [px, py, pz];
+      // Under reduced motion the bit pose only depends on these inputs, so an
+      // unchanged frame keeps the matrices already uploaded and the last anchor.
+      if (!staticGate(reduced, [bitMeshRef.current, bits, bitPositions, targetBit])) {
+        const flashAge = t - flashRef.current.at;
+        const flashStrength =
+          !reduced && flashAge >= 0 && flashAge < 0.55
+            ? Math.sin((1 - flashAge / 0.55) * Math.PI)
+            : 0;
+        let activePos = null;
+        // Harmonic standing-wave shimmer across the 256 bit nodes
+        for (let i = 0; i < 256; i++) {
+          const bit = bits[i];
+          const isActive = i === targetBit;
+          const isFlashing = flashStrength > 0 && flashRef.current.indices.has(i);
+          const p = bitPositions[i];
+          const wave = reduced ? 0 : Math.sin(t * 3.2 - i * 0.25) * 0.05;
+          const radialBoost = (bit === 1 ? 1.07 : 0.96) + wave + (isActive ? 0.04 : 0);
+          const px = p.x * radialBoost;
+          const py = p.y * radialBoost;
+          const pz = p.z * radialBoost;
+          dummy.position.set(px, py, pz);
+          let pulse =
+            bit === 1
+              ? reduced
+                ? 1.25
+                : 1.18 + Math.sin(t * 4.0 + i * 0.3) * 0.22
+              : 0.72;
+          if (isFlashing) pulse += flashStrength * 0.75;
+          if (isActive) {
+            pulse = Math.max(pulse, 2.05);
+            activePos = [px, py, pz];
+          }
+          dummy.scale.setScalar(pulse);
+          dummy.rotation.set(reduced ? i * 0.1 : t + i * 0.1, reduced ? 0 : t * 0.8, 0);
+          dummy.updateMatrix();
+          bitMeshRef.current.setMatrixAt(i, dummy.matrix);
         }
-        dummy.scale.setScalar(pulse);
-        dummy.rotation.set(reduced ? i * 0.1 : t + i * 0.1, reduced ? 0 : t * 0.8, 0);
-        dummy.updateMatrix();
-        bitMeshRef.current.setMatrixAt(i, dummy.matrix);
+        bitMeshRef.current.instanceMatrix.needsUpdate = true;
+        activePosRef.current = activePos;
       }
-      bitMeshRef.current.instanceMatrix.needsUpdate = true;
+      const activePos = activePosRef.current;
 
       if (inspectRingRef.current) {
         if (activePos) {
