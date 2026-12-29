@@ -45,7 +45,13 @@ vi.mock("./components/3d/ScenePrimitives", async (original) => {
 });
 
 vi.mock("./components/3d/BloomComposer", () => ({ default: () => null }));
-vi.mock("./views/GalaxiesView", () => ({ default: () => null }));
+let hoverChild;
+vi.mock("./views/GalaxiesView", () => ({
+  default: ({ onChildHover }) => {
+    hoverChild = onChildHover;
+    return null;
+  },
+}));
 
 import App from "./App";
 
@@ -147,5 +153,23 @@ describe("Scene galaxy orbit target reset", () => {
       expect(controlsInstance.target.toArray()).toEqual([0, 0, 0]);
       expect(controlsInstance.update).toHaveBeenCalledTimes(1);
     }
+  });
+});
+
+describe("Scene hovered child", () => {
+  it("descends into the hovered child on Enter and forgets it after navigation", async () => {
+    await open("/galaxy/5");
+    await act(async () => hoverChild(42));
+    await press("Enter");
+    expect(at()).toBe("/galaxy/5/star/42");
+
+    await press("Escape");
+    expect(at()).toBe("/galaxy/5");
+    await act(async () => hoverChild(17));
+    await press("ArrowRight");
+    expect(at()).toBe("/galaxy/6");
+    await press("Enter");
+    expect(at()).not.toBe("/galaxy/6/star/17");
+    expect(at()).toMatch(/^\/galaxy\/6\/star\/\d+$/);
   });
 });

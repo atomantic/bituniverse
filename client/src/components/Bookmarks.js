@@ -157,7 +157,7 @@ export default function Bookmarks({ label, onClose, currentPath, currentLabel })
   const [bookmarks, setBookmarks] = useState(() => initialRead ?? []);
   const [saved, setSaved] = useState(initialRead !== null);
   const bookmarksRef = useRef(bookmarks);
-  const savedRef = useRef(saved);
+  const lastSaveOkRef = useRef(true);
   const [removed, setRemoved] = useState(null);
   const addButtonRef = useRef(null);
   const undoRef = useRef(null);
@@ -176,11 +176,12 @@ export default function Bookmarks({ label, onClose, currentPath, currentLabel })
   }, [removed]);
 
   const update = useCallback((change) => {
-    // While storage works, re-read it so other tabs' changes merge in. Otherwise build on the in-memory list.
-    const stored = savedRef.current ? loadBookmarks() : null;
+    // Re-read storage so other tabs' changes merge in. After a failed save, or if
+    // it cannot be read, only the in-memory list is current.
+    const stored = lastSaveOkRef.current ? loadBookmarks() : null;
     const next = change(stored ?? bookmarksRef.current);
     const ok = saveBookmarks(next);
-    savedRef.current = ok;
+    lastSaveOkRef.current = ok;
     bookmarksRef.current = next;
     setSaved(ok);
     setBookmarks(next);

@@ -2,6 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { apps, PORTS } = require('./ecosystem.config.cjs');
+const { SHUTDOWN_TIMEOUT_MS } = require('./server/index.js');
 
 test('PM2 launches the installed Vite CLI with portable Node, not an npm wrapper', () => {
   const ui = apps.find(app => app.name === 'bituniverse-ui');
@@ -16,5 +17,8 @@ test('PM2 launches the installed Vite CLI with portable Node, not an npm wrapper
 
 test('PM2 waits longer than the server drain limit before SIGKILL', () => {
   const server = apps.find(app => app.name === 'bituniverse-server');
-  assert.ok(server.kill_timeout > 5000, `kill_timeout ${server.kill_timeout} must exceed the 5 s drain`);
+  assert.ok(
+    server.kill_timeout > SHUTDOWN_TIMEOUT_MS,
+    `kill_timeout ${server.kill_timeout} must exceed the ${SHUTDOWN_TIMEOUT_MS} ms drain`
+  );
 });

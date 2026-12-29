@@ -257,7 +257,7 @@ describe("useSoundscape", () => {
       expect(ctx().resume).not.toHaveBeenCalled();
       const master = ctx().gains[0];
       expect(master.gain.cancelScheduledValues).toHaveBeenCalled();
-      expect(master.gain.setTargetAtTime).toHaveBeenLastCalledWith(0, 0, 0.18);
+      expect(master.gain.setTargetAtTime).toHaveBeenLastCalledWith(0, 0, 0.12);
       expect(ctx().suspend).not.toHaveBeenCalled();
       await advance(SUSPEND_DELAY_MS);
       expect(ctx().suspend).toHaveBeenCalledTimes(1);

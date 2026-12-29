@@ -76,7 +76,8 @@ export default function useSoundscape(depth) {
     const { ctx, master } = audio.current;
     const now = ctx.currentTime;
     master.gain.cancelScheduledValues(now);
-    master.gain.setTargetAtTime(0, now, 0.18);
+    // Five time constants fit in the suspend delay, so the cut is inaudible.
+    master.gain.setTargetAtTime(0, now, 0.12);
     enabledRef.current = false;
     setEnabled(false);
     suspendTimer.current = setTimeout(() => {

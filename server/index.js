@@ -221,7 +221,7 @@ export function createAppServer({ buildDir = DEFAULT_BUILD_DIR } = {}) {
   });
 }
 
-const SHUTDOWN_TIMEOUT_MS = 5000;
+export const SHUTDOWN_TIMEOUT_MS = 5000;
 
 // Returns an idempotent shutdown function. Stops accepting connections, closes
 // keep-alive sockets once their last response finishes, and force-closes
@@ -229,7 +229,8 @@ const SHUTDOWN_TIMEOUT_MS = 5000;
 export function createShutdownHandler(server, { timeoutMs = SHUTDOWN_TIMEOUT_MS, exit = process.exit } = {}) {
   let shuttingDown = false;
 
-  server.on("request", (req, res) => {
+  // Runs before the app's own listener, which may send headers synchronously.
+  server.prependListener("request", (req, res) => {
     if (shuttingDown) res.setHeader("Connection", "close");
     // A socket busy when shutdown began is idle after this response and would
     // otherwise keep server.close() waiting for the keep-alive timeout.

@@ -7,6 +7,7 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import net from "node:net";
 import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { fileURLToPath } from "node:url";
 import { randomBytes } from "node:crypto";
 import { gunzipSync } from "node:zlib";
@@ -409,6 +410,11 @@ function closeServer(server) {
   return new Promise((resolve) => server.close(() => resolve()));
 }
 
+// Resolves once the server side of a socket has received something.
+async function waitForBytes(socket) {
+  while (socket.bytesRead === 0) await new Promise((resolve) => setImmediate(resolve));
+}
+
 async function freePort() {
   const probe = net.createServer();
   const port = await listen(probe);
@@ -481,8 +487,8 @@ describe("server/index.js as a process", () => {
       const proc = spawnServer(port);
       try {
         await withTimeout(proc.waitFor(new RegExp(`listening on port ${port}`)), 5000, "listening line");
-        const before = await sendRequest(port, { path: "/" });
-        assert.equal(before.status, 404);
+        // The status depends on whether client/build exists; only reachability matters here.
+        await sendRequest(port, { path: "/" });
 
         proc.child.kill(signal);
         const { code, signal: exitSignal } = await withTimeout(proc.exited, 5000, "exit");
@@ -531,6 +537,35 @@ describe("createShutdownHandler", () => {
       assert.deepEqual(exitCalls, [0]);
     } finally {
       agent.destroy();
+      server.closeAllConnections();
+      await closeServer(server);
+    }
+  });
+
+  it("answers a request that completes during the drain and then closes its socket", { timeout: 3000 }, async () => {
+    // createAppServer answers OPTIONS synchronously, before other request listeners run.
+    const server = createAppServer();
+    const port = await listen(server);
+    let markExited;
+    const exited = new Promise((resolve) => { markExited = resolve; });
+    const shutdown = createShutdownHandler(server, { timeoutMs: 10_000, exit: markExited });
+    const socket = net.connect(port, "127.0.0.1");
+    try {
+      const [serverSocket] = await once(server, "connection");
+      socket.write("OPTIONS / HTTP/1.1\r\nHost: localhost\r\n");
+      await waitForBytes(serverSocket);
+      shutdown();
+
+      let response = "";
+      socket.on("data", (chunk) => { response += chunk; });
+      const ended = once(socket, "end");
+      socket.write("\r\n");
+      await ended;
+      assert.match(response, /^HTTP\/1\.1 204 /);
+      assert.match(response, /\r\nConnection: close\r\n/i);
+      assert.equal(await exited, 0);
+    } finally {
+      socket.destroy();
       server.closeAllConnections();
       await closeServer(server);
     }

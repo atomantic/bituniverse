@@ -1,7 +1,6 @@
-import React from "react";
+import React, { act } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createRoot } from "react-dom/client";
-import { act } from "react-dom/test-utils";
 import { Window } from "happy-dom";
 import { vi } from "vitest";
 import {

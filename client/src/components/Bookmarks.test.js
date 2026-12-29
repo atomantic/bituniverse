@@ -485,6 +485,25 @@ describe("Bookmarks when storage is unavailable", () => {
       expect(kickerText(tree)).toContain("Storage unavailable");
     });
 
+    it("merges with stored bookmarks when only the read at mount failed", () => {
+      const stored = { id: 100, path: "/galaxy/1", view: "galaxy", label: "Galaxy 1", name: null, timestamp: 1000 };
+      const storage = createStorage({ bituniverse_bookmarks: JSON.stringify([stored]) });
+      globalThis.localStorage = storage;
+      const failingGet = vi.spyOn(storage, "getItem").mockImplementation(() => {
+        throw accessError();
+      });
+
+      let tree = harness.render(Bookmarks, panelProps("/galaxy/2"));
+      expect(kickerText(tree)).toContain("Storage unavailable");
+      failingGet.mockRestore();
+      addButton(tree).props.onClick();
+
+      tree = harness.render(Bookmarks, panelProps("/galaxy/2"));
+      expect(rowNames(tree)).toEqual(["Galaxy 2", "Galaxy 1"]);
+      expect(storedIds(storage)).toContain(100);
+      expect(kickerText(tree)).toContain("2 saved");
+    });
+
     it("keeps the in-memory list when storage becomes unreadable after mount", () => {
       const initial = [
         { id: 100, path: "/galaxy/1", view: "galaxy", label: "Galaxy 1", name: null, timestamp: 1000 },

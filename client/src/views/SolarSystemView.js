@@ -383,8 +383,7 @@ function SolarSystem({
   const [hoveredPlanet, setHoveredPlanet] = useState(null);
   const [hoveredStar, setHoveredStar] = useState(false);
 
-  const starInfo = useMemo(() => getStarTelemetry(starId), [starId]);
-  const starColor = starInfo.color;
+  const starColor = getStarTelemetry(starId).color;
   const starSeed = useMemo(() => hashString(`${galaxyId}:${starId}`), [galaxyId, starId]);
   const planets = useMemo(() => generateSystemPlanets(galaxyId, starId), [galaxyId, starId]);
 
