@@ -173,14 +173,19 @@ describe("Bookmarks panel across tabs", () => {
 
   it("removes the listener on unmount", () => {
     mount();
+    storage.getItem.mockClear();
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: STORAGE_KEY }));
+    });
+    expect(storage.getItem).toHaveBeenCalledWith(STORAGE_KEY);
+
     act(() => root.unmount());
     root = createRoot(host);
-    silentlyWrite([]);
-    expect(() => {
-      act(() => {
-        window.dispatchEvent(new StorageEvent("storage", { key: STORAGE_KEY }));
-      });
-    }).not.toThrow();
+    storage.getItem.mockClear();
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: STORAGE_KEY }));
+    });
+    expect(storage.getItem).not.toHaveBeenCalled();
     expect(storage.setItem).not.toHaveBeenCalled();
   });
 
