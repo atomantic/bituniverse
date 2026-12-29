@@ -354,23 +354,34 @@ export function rotateCameraAroundTarget(
   return true;
 }
 
+function aimCamera(camera, controls, target) {
+  if (controls) {
+    controls.target.copy(target);
+    controls.update();
+  } else {
+    camera.lookAt(target);
+  }
+}
+
 export function CameraArrival({
   position = [0, 14, 22],
   startOffset = [0, 8, 16],
   target = [0, 0, 0],
   controlsRef,
   resetKey,
+  focusKey,
+  getFocusPosition,
+  focusSpeed = 1.65,
 }) {
-  const { camera } = useThree();
-  const animRef = useRef({ active: true, progress: 0 });
-  const startPosRef = useRef(new THREE.Vector3());
-  const endPosRef = useRef(new THREE.Vector3());
+  const { camera, clock } = useThree();
+  const animRef = useRef({ active: false });
   const targetVecRef = useRef(new THREE.Vector3());
   const [manualReset, setManualReset] = useState(0);
   const isManualResetRef = useRef(false);
 
   useEffect(() => {
     const handleReset = () => {
+      animRef.current.active = false;
       isManualResetRef.current = true;
       setManualReset((c) => c + 1);
     };
@@ -391,18 +402,16 @@ export function CameraArrival({
     const fromCurrent = isManualResetRef.current;
     isManualResetRef.current = false;
     camera.up.set(0, 1, 0);
+    const reducedMotion = prefersReducedMotion();
     const end = new THREE.Vector3(position[0], position[1], position[2]);
-    const start = prefersReducedMotion() ? end : fromCurrent
+    const start = reducedMotion ? end : fromCurrent
       ? camera.position.clone()
       : new THREE.Vector3(
           position[0] + startOffset[0],
           position[1] + startOffset[1],
           position[2] + startOffset[2]
         );
-    const tgt = new THREE.Vector3(target[0], target[1], target[2]);
-    startPosRef.current.copy(start);
-    endPosRef.current.copy(end);
-    targetVecRef.current.copy(tgt);
+    const tgt = targetVecRef.current.fromArray(target);
 
     camera.position.copy(start);
     camera.lookAt(tgt);
@@ -413,7 +422,14 @@ export function CameraArrival({
       controlsRef.current.update();
     }
 
-    animRef.current = { active: true, progress: 0 };
+    animRef.current = {
+      active: !reducedMotion,
+      progress: reducedMotion ? 1 : 0,
+      speed: 1.45,
+      start,
+      end,
+      ease: (progress) => 1 - Math.pow(1 - progress, 3),
+    };
 
     const controls = controlsRef?.current;
     const cancel = () => {
@@ -426,20 +442,40 @@ export function CameraArrival({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resetKey, manualReset, camera]);
 
-  useFrame((_, delta) => {
-    if (!animRef.current.active) return;
-    animRef.current.progress = Math.min(1, animRef.current.progress + Math.min(delta, 0.05) * 1.45);
-    const t = 1 - Math.pow(1 - animRef.current.progress, 3);
-    camera.position.lerpVectors(startPosRef.current, endPosRef.current, t);
-    if (controlsRef?.current) {
-      controlsRef.current.target.copy(targetVecRef.current);
-      controlsRef.current.update();
-    } else {
-      camera.lookAt(targetVecRef.current);
-    }
-    if (animRef.current.progress >= 1) {
+  useEffect(() => {
+    if (focusKey == null) return;
+    const position = getFocusPosition?.(clock);
+    if (!position) return;
+
+    const end = new THREE.Vector3().fromArray(position);
+    if (prefersReducedMotion()) {
       animRef.current.active = false;
+      camera.position.copy(end);
+      aimCamera(camera, controlsRef?.current, targetVecRef.current);
+      return;
     }
+
+    const flight = {
+      active: true,
+      progress: 0,
+      speed: focusSpeed,
+      start: camera.position.clone(),
+      end,
+      ease: (progress) => THREE.MathUtils.smootherstep(progress, 0, 1),
+    };
+    animRef.current = flight;
+    return () => {
+      flight.active = false;
+    };
+  }, [camera, clock, controlsRef, focusKey, focusSpeed, getFocusPosition]);
+
+  useFrame((_, delta) => {
+    const flight = animRef.current;
+    if (!flight.active) return;
+    flight.progress = Math.min(1, flight.progress + Math.min(delta, 0.05) * flight.speed);
+    camera.position.lerpVectors(flight.start, flight.end, flight.ease(flight.progress));
+    aimCamera(camera, controlsRef?.current, targetVecRef.current);
+    if (flight.progress >= 1) flight.active = false;
   });
 
   return null;

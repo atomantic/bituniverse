@@ -1,7 +1,13 @@
+// @vitest-environment happy-dom
+import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
 import * as THREE from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  CAMERA_EVENT,
   CAMERA_ROTATE_STEP,
+  CameraArrival,
+  RESET_CAMERA_EVENT,
   isCameraRotateCommand,
   motionDelta,
   motionTime,
@@ -10,6 +16,15 @@ import {
 } from "./sceneKit";
 
 const clock = { getElapsedTime: () => 12.5 };
+let camera;
+let stepFrame;
+
+vi.mock("@react-three/fiber", () => ({
+  useThree: () => ({ camera, clock }),
+  useFrame: (callback) => {
+    stepFrame = () => callback({ clock }, 0.05);
+  },
+}));
 
 function stubReducedMotion(matches) {
   vi.stubGlobal("window", {
@@ -102,5 +117,112 @@ describe("keyboard camera rotation", () => {
     camera.position.set(0, 0, 0);
     expect(rotateCameraAroundTarget(camera, null, "left", new THREE.Vector3(0, 0, 0))).toBe(false);
     expect(rotateCameraAroundTarget(camera, null, "reset")).toBe(false);
+  });
+});
+
+describe("CameraArrival", () => {
+  const arrivalPosition = [42, 36, 64];
+  const focusPosition = [15, 20, 55];
+  const target = [1, 2, 3];
+  let root;
+
+  async function mountCamera(reducedMotion = false) {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    vi.spyOn(window, "matchMedia").mockReturnValue({ matches: reducedMotion });
+    camera = new THREE.PerspectiveCamera();
+    const controls = Object.assign(new THREE.EventDispatcher(), {
+      target: new THREE.Vector3(),
+      update: vi.fn(),
+    });
+    const controlsRef = { current: controls };
+    const getFocusPosition = vi.fn(() => focusPosition);
+    root = createRoot(document.createElement("div"));
+    const render = (focusKey) => act(async () => {
+      root.render(createElement(CameraArrival, {
+        position: arrivalPosition,
+        target,
+        controlsRef,
+        focusKey,
+        getFocusPosition,
+      }));
+    });
+    await render(null);
+    return { controls, getFocusPosition, render };
+  }
+
+  afterEach(async () => {
+    await act(async () => root.unmount());
+    vi.restoreAllMocks();
+  });
+
+  it("snaps on reduced-motion arrival, focus, and reset without later frame writes", async () => {
+    const { controls, getFocusPosition, render } = await mountCamera(true);
+    expect(camera.position.toArray()).toEqual(arrivalPosition);
+    expect(controls.target.toArray()).toEqual(target);
+
+    camera.position.set(9, 8, 7);
+    stepFrame();
+    expect(camera.position.toArray()).toEqual([9, 8, 7]);
+
+    await render(0);
+    expect(getFocusPosition).toHaveBeenCalledWith(clock);
+    expect(camera.position.toArray()).toEqual(focusPosition);
+    expect(controls.target.toArray()).toEqual(target);
+    stepFrame();
+    expect(camera.position.toArray()).toEqual(focusPosition);
+
+    await act(async () => window.dispatchEvent(new Event(RESET_CAMERA_EVENT)));
+    expect(camera.position.toArray()).toEqual(arrivalPosition);
+    controls.target.set(5, 6, 7);
+    camera.position.set(9, 8, 7);
+    stepFrame();
+    expect(camera.position.toArray()).toEqual([9, 8, 7]);
+    expect(controls.target.toArray()).toEqual([5, 6, 7]);
+  });
+
+  it("replaces an in-progress arrival with one flight from the current camera to focus", async () => {
+    const { render } = await mountCamera();
+    stepFrame();
+    const duringArrival = camera.position.clone();
+
+    await render(0);
+    expect(camera.position.equals(duringArrival)).toBe(true);
+    for (let frame = 0; frame < 14; frame++) stepFrame();
+    expect(camera.position.toArray()).toEqual(focusPosition);
+  });
+
+  it("keeps a keyboard rotation made during a focus flight", async () => {
+    const { render } = await mountCamera();
+    await render(0);
+    stepFrame();
+    const beforeRotate = camera.position.clone();
+    window.dispatchEvent(new CustomEvent(CAMERA_EVENT, { detail: "right" }));
+
+    const rotated = camera.position.clone();
+    expect(rotated.equals(beforeRotate)).toBe(false);
+    stepFrame();
+    expect(camera.position.equals(rotated)).toBe(true);
+  });
+
+  it("starts the reset from the current position when a focus flight is active", async () => {
+    const { render } = await mountCamera();
+    await render(0);
+    stepFrame();
+    const duringFocus = camera.position.clone();
+
+    await act(async () => window.dispatchEvent(new Event(RESET_CAMERA_EVENT)));
+    expect(camera.position.equals(duringFocus)).toBe(true);
+    for (let frame = 0; frame < 16; frame++) stepFrame();
+    expect(camera.position.toArray()).toEqual(arrivalPosition);
+  });
+
+  it("yields to an OrbitControls drag during a focus flight", async () => {
+    const { controls, render } = await mountCamera();
+    await render(0);
+    stepFrame();
+    controls.dispatchEvent({ type: "start" });
+    camera.position.set(9, 8, 7);
+    stepFrame();
+    expect(camera.position.toArray()).toEqual([9, 8, 7]);
   });
 });
