@@ -275,6 +275,25 @@ describe("BloomComposer", () => {
     expect(liveComposer.render).toHaveBeenCalledTimes(1);
   });
 
+  it("skips rendering while the WebGL context is lost and resumes after restoration", () => {
+    const context = { isContextLost: vi.fn().mockReturnValue(false) };
+    threeState.gl.getContext = () => context;
+    renderComponent(BloomComposer, {});
+
+    const [frame] = useFrameMock.mock.calls[0];
+    const { render } = composerInstances[0];
+    frame();
+    expect(render).toHaveBeenCalledTimes(1);
+
+    context.isContextLost.mockReturnValue(true);
+    frame();
+    expect(render).toHaveBeenCalledTimes(1);
+
+    context.isContextLost.mockReturnValue(false);
+    frame();
+    expect(render).toHaveBeenCalledTimes(2);
+  });
+
   it("disposes all passes and the composer on unmount and stops rendering", () => {
     renderComponent(BloomComposer, {});
 
