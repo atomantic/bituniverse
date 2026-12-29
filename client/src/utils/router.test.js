@@ -12,6 +12,7 @@ import {
   useLocation,
   useNavigate,
   useParams,
+  usePopCount,
   matchPath,
   parseLocation,
   normalizeBasename,
@@ -214,6 +215,29 @@ function createMockWindow(initialPath = "/", initialSearch = "", initialHash = "
     _listeners: listeners,
   };
   return win;
+}
+
+// Real React effects need a DOM; happy-dom is scoped to these tests and restored afterwards.
+function useHappyDom(url) {
+  const happy = new Window({ url: `http://localhost${url}` });
+  const saved = {
+    window: globalThis.window,
+    document: globalThis.document,
+    act: globalThis.IS_REACT_ACT_ENVIRONMENT,
+  };
+  globalThis.window = happy;
+  globalThis.document = happy.document;
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const host = happy.document.createElement("div");
+  happy.document.body.appendChild(host);
+  const root = createRoot(host);
+  const restore = () => {
+    globalThis.window = saved.window;
+    globalThis.document = saved.document;
+    globalThis.IS_REACT_ACT_ENVIRONMENT = saved.act;
+    happy.close();
+  };
+  return { happy, host, root, restore };
 }
 
 describe("router parity tests", () => {
@@ -423,6 +447,42 @@ describe("router parity tests", () => {
       }
     });
 
+    it("counts popstate events, in step with the location, and not navigate calls", () => {
+      const { happy, root, restore } = useHappyDom("/galaxy/1");
+      const seen = [];
+      let nav = null;
+      function Probe() {
+        nav = useNavigate();
+        seen.push([useLocation().pathname, usePopCount()]);
+        return null;
+      }
+      const pop = () => act(() => happy.dispatchEvent(new happy.PopStateEvent("popstate")));
+
+      try {
+        act(() =>
+          root.render(
+            <BrowserRouter>
+              <Probe />
+            </BrowserRouter>
+          )
+        );
+        act(() => nav("/galaxy/2"));
+        expect(seen.at(-1)).toEqual(["/galaxy/2", 0]);
+
+        happy.history.replaceState(null, "", "/galaxy/3");
+        pop();
+        expect(seen.at(-1)).toEqual(["/galaxy/3", 1]);
+        // A pop that leaves the URL alone still counts.
+        pop();
+        expect(seen.at(-1)).toEqual(["/galaxy/3", 2]);
+        act(() => nav("/galaxy/4", { replace: true }));
+        expect(seen.at(-1)).toEqual(["/galaxy/4", 2]);
+      } finally {
+        act(() => root.unmount());
+        restore();
+      }
+    });
+
     it("supports subpath basename for GitHub Pages deployment", () => {
       expect(normalizeBasename("/")).toBe("");
       expect(normalizeBasename("/bituniverse/")).toBe("/bituniverse");
@@ -466,29 +526,6 @@ describe("router parity tests", () => {
 
   describe("History API failures", () => {
     const securityError = () => new DOMException("The operation is insecure.", "SecurityError");
-
-    // Real React effects need a DOM; happy-dom is scoped to these tests and restored afterwards.
-    function useHappyDom(url) {
-      const happy = new Window({ url: `http://localhost${url}` });
-      const saved = {
-        window: globalThis.window,
-        document: globalThis.document,
-        act: globalThis.IS_REACT_ACT_ENVIRONMENT,
-      };
-      globalThis.window = happy;
-      globalThis.document = happy.document;
-      globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-      const host = happy.document.createElement("div");
-      happy.document.body.appendChild(host);
-      const root = createRoot(host);
-      const restore = () => {
-        globalThis.window = saved.window;
-        globalThis.document = saved.document;
-        globalThis.IS_REACT_ACT_ENVIRONMENT = saved.act;
-        happy.close();
-      };
-      return { happy, host, root, restore };
-    }
 
     it("still renders the redirect target when replaceState throws SecurityError", () => {
       const { happy, host, root, restore } = useHappyDom("/");

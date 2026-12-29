@@ -8,6 +8,7 @@ const RouterContext = createContext({
   location: DEFAULT_LOCATION,
   navigate: noopNavigate,
   basename: "",
+  popCount: 0,
 });
 
 export function normalizeBasename(basename) {
@@ -104,10 +105,17 @@ function shallowEqualParams(a, b) {
 
 export function BrowserRouter({ basename = "", children }) {
   const normalizedBase = useMemo(() => normalizeBasename(basename), [basename]);
-  const [location, setLocation] = useState(() => readWindowLocation(normalizedBase));
+  // popCount changes in the same render as a popstate's location, never on navigate().
+  const [{ location, popCount }, setState] = useState(() => ({
+    location: readWindowLocation(normalizedBase),
+    popCount: 0,
+  }));
 
   React.useEffect(() => {
-    const onPopState = () => setLocation(readWindowLocation(normalizedBase));
+    const onPopState = () => {
+      const location = readWindowLocation(normalizedBase);
+      setState((prev) => ({ location, popCount: prev.popCount + 1 }));
+    };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, [normalizedBase]);
@@ -125,20 +133,20 @@ export function BrowserRouter({ basename = "", children }) {
       } catch {
         // Sandboxed or rate-limited History API: keep routing in memory.
       }
-      setLocation((prev) =>
-        prev.pathname === next.pathname &&
-        prev.search === next.search &&
-        prev.hash === next.hash
+      setState((prev) =>
+        prev.location.pathname === next.pathname &&
+        prev.location.search === next.search &&
+        prev.location.hash === next.hash
           ? prev
-          : next
+          : { ...prev, location: next }
       );
     },
     [normalizedBase]
   );
 
   const value = useMemo(
-    () => ({ location, navigate, basename: normalizedBase }),
-    [location, navigate, normalizedBase]
+    () => ({ location, navigate, basename: normalizedBase, popCount }),
+    [location, navigate, normalizedBase, popCount]
   );
 
   return <RouterContext.Provider value={value}>{children}</RouterContext.Provider>;
@@ -153,7 +161,7 @@ export function StaticRouter({ location = "/", basename = "", children }) {
     [strippedPath, parsed.search, parsed.hash]
   );
   const value = useMemo(
-    () => ({ location: stableLocation, navigate: noopNavigate, basename: normalizedBase }),
+    () => ({ location: stableLocation, navigate: noopNavigate, basename: normalizedBase, popCount: 0 }),
     [stableLocation, normalizedBase]
   );
 
@@ -198,6 +206,11 @@ export function Navigate({ to, replace = false }) {
 
 export function useLocation() {
   return useContext(RouterContext).location;
+}
+
+// How many popstate events (Back, Forward, same-document links) the router has seen.
+export function usePopCount() {
+  return useContext(RouterContext).popCount;
 }
 
 export function useNavigate() {

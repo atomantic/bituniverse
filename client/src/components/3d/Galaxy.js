@@ -11,6 +11,9 @@ import {
 } from "../../utils/starSpatialIndex";
 import {
   gasDiskVertex, gasDiskFragment,
+  GAS_DISK_HIDDEN_WITHIN,
+  BULGE_HIDDEN_WITHIN,
+  BLACK_HOLE_HIDDEN_BEYOND,
   galaxyStarVertexShader,
   galaxyStarFragmentShader,
   volumetricBulgeVertexShader,
@@ -87,21 +90,19 @@ function getSharedProceduralTextures() {
   }
 
   const size = 256;
-  const cloudData = new Uint8Array(size * size * 4);
-  const dustData = new Uint8Array(size * size * 4);
+  // One byte per texel: both sprite shaders sample only .r
+  const cloudData = new Uint8Array(size * size);
+  const dustData = new Uint8Array(size * size);
 
   for (let y = 0; y < size; y++) {
     const ny = (y + 0.5) / size - 0.5;
     for (let x = 0; x < size; x++) {
       const nx = (x + 0.5) / size - 0.5;
       const r = Math.hypot(nx, ny);
-      const offset = (y * size + x) * 4;
+      const offset = y * size + x;
 
-      if (r >= 0.495) {
-        cloudData[offset] = cloudData[offset + 1] = cloudData[offset + 2] = cloudData[offset + 3] = 0;
-        dustData[offset] = dustData[offset + 1] = dustData[offset + 2] = dustData[offset + 3] = 0;
-        continue;
-      }
+      // Outside the sprite circle both arrays keep their initial zero
+      if (r >= 0.495) continue;
 
       const radial = Math.exp(-r * r * 10.5) * THREE.MathUtils.smoothstep(0.495 - r, 0, 0.3);
 
@@ -113,8 +114,7 @@ function getSharedProceduralTextures() {
         0,
         1
       );
-      const cb = Math.round(cloudVal * 255);
-      cloudData[offset] = cloudData[offset + 1] = cloudData[offset + 2] = cloudData[offset + 3] = cb;
+      cloudData[offset] = Math.round(cloudVal * 255);
 
       // Fractured turbulent filamentary interstellar dust tendrils (stretched & lacy, never a solid blob!)
       const dn1 = fbm2d(nx * 4.4 + 1.7, ny * 7.8 + 6.2, 409, 4);
@@ -123,17 +123,16 @@ function getSharedProceduralTextures() {
       const ridge = 1.0 - Math.abs(dn1 * 2.0 - 1.0);
       const filament = THREE.MathUtils.smoothstep(ridge * 0.65 + dn2 * 0.45, 0.44, 0.88);
       const dustVal = THREE.MathUtils.clamp(radial * filament * 1.15, 0, 1);
-      const db = Math.round(dustVal * 255);
-      dustData[offset] = dustData[offset + 1] = dustData[offset + 2] = dustData[offset + 3] = db;
+      dustData[offset] = Math.round(dustVal * 255);
     }
   }
 
-  _cachedCloudTex = new THREE.DataTexture(cloudData, size, size, THREE.RGBAFormat);
+  _cachedCloudTex = new THREE.DataTexture(cloudData, size, size, THREE.RedFormat);
   _cachedCloudTex.minFilter = THREE.LinearFilter;
   _cachedCloudTex.magFilter = THREE.LinearFilter;
   _cachedCloudTex.needsUpdate = true;
 
-  _cachedDustTex = new THREE.DataTexture(dustData, size, size, THREE.RGBAFormat);
+  _cachedDustTex = new THREE.DataTexture(dustData, size, size, THREE.RedFormat);
   _cachedDustTex.minFilter = THREE.LinearFilter;
   _cachedDustTex.magFilter = THREE.LinearFilter;
   _cachedDustTex.needsUpdate = true;
@@ -192,6 +191,8 @@ export class Galaxy {
     this.nebulaClouds = null;
     this.dustLanes = null;
     this.bulgeMesh = null;
+    this.gasDiskMesh = null;
+    this.blackHoleGroup = null;
     this.accretionDiskMat = null;
     this.jetMaterials = [];
     this.disposables = [];
@@ -238,7 +239,8 @@ export class Galaxy {
       transparent: true, side: THREE.DoubleSide, depthWrite: false,
       blending: THREE.AdditiveBlending, forceSinglePass: true,
     });
-    this.rootGroup.add(new THREE.Mesh(geometry, material));
+    this.gasDiskMesh = new THREE.Mesh(geometry, material);
+    this.rootGroup.add(this.gasDiskMesh);
     this.disposables.push(geometry, material);
   }
 
@@ -340,6 +342,7 @@ export class Galaxy {
     group.add(lensedDisk);
 
     this.accretionDiskMat = diskMat;
+    this.blackHoleGroup = group;
     this.rootGroup.add(group);
     this.disposables.push(diskGeo, diskMat);
   }
@@ -717,8 +720,8 @@ export class Galaxy {
   generateVolumetricNebula() {
     const cfg = this.config;
     const rng = this.rng;
-    const armGasCount = 5400;
-    const h2GasCount = 2400;
+    const armGasCount = 1800;
+    const h2GasCount = 800;
     const total = armGasCount + h2GasCount;
 
     const positions = new Float32Array(total * 3);
@@ -772,7 +775,7 @@ export class Galaxy {
 
       sizes[idx] = (540 + rNorm * 900) * (0.65 + rng() * 0.8);
       // Calibrated opacity keeps deep JWST sapphire/indigo/gold richness without white clipping
-      opacities[idx] = (0.017 + (1.0 - rNorm * 0.4) * 0.018) * (0.65 + rng() * 0.7);
+      opacities[idx] = (0.048 + (1.0 - rNorm * 0.4) * 0.05) * (0.65 + rng() * 0.7);
       rotations[idx] = rng() * Math.PI * 2;
       spins[idx] = (rng() - 0.5) * 0.05;
       idx++;
@@ -798,7 +801,7 @@ export class Galaxy {
       colors[i3 + 2] = tempCol.b;
 
       sizes[idx] = (230 + rng() * 380) * (0.85 + cfg.h2Intensity * 0.22);
-      opacities[idx] = 0.032 * cfg.h2Intensity * (0.65 + rng() * 0.7);
+      opacities[idx] = 0.09 * cfg.h2Intensity * (0.65 + rng() * 0.7);
       rotations[idx] = rng() * Math.PI * 2;
       spins[idx] = (rng() - 0.5) * 0.08;
       idx++;
@@ -844,8 +847,8 @@ export class Galaxy {
     const cfg = this.config;
     const rng = this.rng;
     const isRing = cfg.ringFocus > 0.7;
-    const armDustCount = Math.round((isRing ? 1400 : 2600) * cfg.dustIntensity);
-    const eqDustCount = Math.round((cfg.archetypeId === "sombrero" ? 2200 : isRing ? 800 : 1200) * cfg.dustIntensity);
+    const armDustCount = Math.round((isRing ? 650 : 1100) * cfg.dustIntensity);
+    const eqDustCount = Math.round((cfg.archetypeId === "sombrero" ? 1000 : isRing ? 400 : 550) * cfg.dustIntensity);
     const total = armDustCount + eqDustCount;
 
     const positions = new Float32Array(total * 3);
@@ -884,7 +887,7 @@ export class Galaxy {
       colors[i3 + 2] = tempCol.b;
 
       sizes[idx] = (380 + rNorm * 560) * (0.55 + rng() * 0.85);
-      opacities[idx] = (0.12 + (1.0 - rNorm * 0.4) * 0.14) * cfg.dustIntensity;
+      opacities[idx] = (0.22 + (1.0 - rNorm * 0.4) * 0.26) * cfg.dustIntensity;
       rotations[idx] = rng() * Math.PI * 2;
       idx++;
     }
@@ -913,7 +916,7 @@ export class Galaxy {
       colors[i3 + 2] = tempCol.b;
 
       sizes[idx] = (440 + rNorm * 520) * (0.6 + rng() * 0.75);
-      opacities[idx] = (cfg.archetypeId === "sombrero" ? 0.28 : 0.14) * cfg.dustIntensity;
+      opacities[idx] = (cfg.archetypeId === "sombrero" ? 0.5 : 0.26) * cfg.dustIntensity;
       rotations[idx] = rng() * Math.PI * 2;
       idx++;
     }
@@ -1057,6 +1060,13 @@ export class Galaxy {
       this._invMatrix.copy(this.rootGroup.matrixWorld).invert();
       this._localCam.copy(camera.position).applyMatrix4(this._invMatrix);
       this.bulgeMesh.material.uniforms.uCameraLocal.value.copy(this._localCam);
+      this.bulgeMesh.visible = this._localCam.length() > BULGE_HIDDEN_WITHIN;
+    }
+    // Skip draw calls for layers their shaders have faded out completely
+    if (camera) {
+      const camDist = camera.position.length();
+      if (this.gasDiskMesh) this.gasDiskMesh.visible = camDist > GAS_DISK_HIDDEN_WITHIN;
+      if (this.blackHoleGroup) this.blackHoleGroup.visible = camDist < BLACK_HOLE_HIDDEN_BEYOND;
     }
   }
 
@@ -1215,6 +1225,8 @@ export class Galaxy {
     this.nebulaClouds = null;
     this.dustLanes = null;
     this.bulgeMesh = null;
+    this.gasDiskMesh = null;
+    this.blackHoleGroup = null;
     this.accretionDiskMat = null;
     this.jetMaterials = [];
     this.starData = null;

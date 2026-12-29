@@ -264,6 +264,57 @@ describe("App", () => {
     expect(at()).toBe(resolveLocation(LAST, TOUR_TARGET).path);
   });
 
+  it("drives the tour from the keyboard: Space pauses, n/arrows step, p steps back, Enter on the last stop opens the Bit Inspector", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    const stopPath = (i) => resolveLocation(HIERARCHY_LEVELS[i].id, TOUR_TARGET).path;
+    const lastIndex = HIERARCHY_LEVELS.length - 1;
+    await open("/galaxy/0");
+    await press("t");
+    expect(at()).toBe(stopPath(0));
+
+    await wait(2000);
+    await press(" ");
+    expect(button("Resume")).toBeTruthy();
+    await wait(60000);
+    expect(at()).toBe(stopPath(0));
+    await press(" ");
+    expect(button("Pause")).toBeTruthy();
+    await wait(3400);
+    expect(at()).toBe(stopPath(0));
+    await wait(200);
+    expect(at()).toBe(stopPath(1));
+
+    await press("n");
+    expect(at()).toBe(stopPath(2));
+    await press("ArrowRight");
+    expect(at()).toBe(stopPath(3));
+    await press("p");
+    expect(at()).toBe(stopPath(2));
+    await press("ArrowLeft");
+    expect(at()).toBe(stopPath(1));
+
+    for (let i = 1; i < lastIndex; i++) await press("ArrowRight");
+    expect(at()).toBe(stopPath(lastIndex));
+    expect(button("End tour")).toBeTruthy();
+
+    await press("Enter");
+    expect(panel()).toBe("Flip a bit");
+    expect(button("End tour")).toBeUndefined();
+    expect(at()).toBe(stopPath(lastIndex));
+  });
+
+  it("ends an active tour with t and stops advancing", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    await open("/galaxy/0");
+    await press("t");
+    expect(button("End tour")).toBeTruthy();
+    await press("t");
+    expect(button("End tour")).toBeUndefined();
+    const stopped = at();
+    await wait(20000);
+    expect(at()).toBe(stopped);
+  });
+
   it("auto-explore visits every level and stops when asked", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
     await open("/galaxy/0");
@@ -413,5 +464,103 @@ describe("App", () => {
 
     await wait(20000);
     expect(at()).toBe("/galaxy/7");
+  });
+});
+
+describe("App shared tour links", () => {
+  const ONES = "1".repeat(64);
+  const EFFS = "f".repeat(64);
+  const stop = (hex, level = "galaxy") => resolveLocation(level, keyToLocation(hex)).path;
+  const context = () => document.querySelector(".tour-context")?.textContent ?? null;
+  const tracing = (hex) => `Tracing ···${hex.slice(-8).toUpperCase()}`;
+
+  // Chromium renders and runs effects between two popstate listeners; happy-dom does not,
+  // so each listener gets its own act().
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    const add = window.addEventListener.bind(window);
+    const remove = window.removeEventListener.bind(window);
+    const wrapped = new Map();
+    vi.spyOn(window, "addEventListener").mockImplementation((type, fn, options) => {
+      if (type === "popstate") wrapped.set(fn, (event) => act(() => fn(event)));
+      add(type, wrapped.get(fn) ?? fn, options);
+    });
+    vi.spyOn(window, "removeEventListener").mockImplementation((type, fn, options) =>
+      remove(type, wrapped.get(fn) ?? fn, options),
+    );
+  });
+
+  // What a same-document link or a history traversal does: change the URL, then fire popstate.
+  const visit = async (url) => {
+    window.history.pushState(null, "", url);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await act(async () => {});
+  };
+
+  it("keeps a tour opened by a same-document link, then switches to a second one", async () => {
+    await open("/");
+    await visit("/galaxy/0#tour=" + ONES);
+    expect(context()).toBe(tracing(ONES));
+    expect(at()).toBe(stop(ONES));
+    expect(window.location.hash).toBe("");
+    await wait(5500);
+    expect(at()).toBe(stop(ONES, "star"));
+
+    await visit("/galaxy/0#tour=" + EFFS);
+    expect(context()).toBe(tracing(EFFS));
+    expect(at()).toBe(stop(EFFS));
+    await wait(5500);
+    expect(at()).toBe(stop(EFFS, "star"));
+  });
+
+  it("gives a second link's opening stop its full time", async () => {
+    await open("/galaxy/0");
+    await visit("/galaxy/0#tour=" + ONES);
+    await wait(5000);
+    expect(at()).toBe(stop(ONES));
+    await visit("/galaxy/0#tour=" + EFFS);
+    await wait(5400);
+    expect(at()).toBe(stop(EFFS));
+    await wait(100);
+    expect(at()).toBe(stop(EFFS, "star"));
+  });
+
+  it.each(["/", "/no/such/page"])("starts a tour shared as %s#tour=", async (path) => {
+    await open(path + "#tour=" + EFFS);
+    expect(context()).toBe(tracing(EFFS));
+    expect(at()).toBe(stop(EFFS));
+  });
+
+  it("closes an open modal when a tour link arrives", async () => {
+    await open("/galaxy/0");
+    await press("h");
+    expect(panel()).toBe("Navigation history");
+    await visit("/galaxy/0#tour=" + EFFS);
+    expect(panel()).toBeNull();
+    expect(context()).toBe(tracing(EFFS));
+  });
+
+  it("closes Auto-Explore when a tour link arrives", async () => {
+    await open("/galaxy/0");
+    await press("a");
+    await visit("/galaxy/0#tour=" + EFFS);
+    expect(document.querySelector(".auto-stop")).toBeNull();
+    expect(context()).toBe(tracing(EFFS));
+    await wait(5500);
+    expect(at()).toBe(stop(EFFS, "star"));
+  });
+
+  it("stops a linked tour on Back, including when the path does not change", async () => {
+    await open("/galaxy/7");
+    await visit("/galaxy/0#tour=" + EFFS);
+    await act(async () => window.history.back());
+    expect(at()).toBe("/galaxy/7");
+    expect(context()).toBeNull();
+
+    await visit("/galaxy/7#tour=" + EFFS);
+    await visit(stop(EFFS));
+    expect(context()).toBeNull();
+    await wait(20000);
+    expect(at()).toBe(stop(EFFS));
   });
 });

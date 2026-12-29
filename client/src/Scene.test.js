@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import * as THREE from "three";
 import { vi } from "vitest";
 import { CAMERA_EVENT, formatDocumentTitle } from "./Scene";
+import { CAMERA } from "./config/renderConfig";
 import { resolveLocation } from "./utils/keyspaceHierarchy";
 import { generateGalaxyName } from "./utils/galaxyNames";
 
@@ -47,7 +48,8 @@ const fakeRenderer = (canvas) => ({
 
 vi.mock("@react-three/fiber", async (original) => {
   const fiber = await original();
-  return { ...fiber, Canvas: (props) => <fiber.Canvas {...props} gl={fakeRenderer} /> };
+  // frameloop "never": tests step frames with explicit timestamps instead of a background loop.
+  return { ...fiber, Canvas: (props) => <fiber.Canvas frameloop="never" {...props} gl={fakeRenderer} /> };
 });
 
 const orbitSubscription = vi.fn();
@@ -68,12 +70,17 @@ vi.mock("./components/3d/ScenePrimitives", async (original) => {
 
 vi.mock("./components/3d/BloomComposer", () => ({ default: () => null }));
 let hoverChild;
-vi.mock("./views/GalaxiesView", () => ({
-  default: ({ onChildHover }) => {
-    hoverChild = onChildHover;
-    return null;
-  },
-}));
+let scene;
+vi.mock("./views/GalaxiesView", async () => {
+  const { useThree } = await import("@react-three/fiber");
+  return {
+    default: ({ onChildHover }) => {
+      hoverChild = onChildHover;
+      scene = useThree();
+      return null;
+    },
+  };
+});
 
 const explorerRender = vi.fn();
 vi.mock("./components/Explorer", async (original) => {
@@ -211,6 +218,67 @@ describe("Scene galaxy orbit target reset", () => {
       expect(controlsInstance.target.toArray()).toEqual([0, 0, 0]);
       expect(controlsInstance.update).toHaveBeenCalledTimes(1);
     }
+  });
+});
+
+describe("Scene guided tour camera start", () => {
+  const defaultZoom = () => Math.min(1, Math.max(0.36, scene.camera.aspect / 1.21));
+  let now = 0;
+  const advanceFrames = (count) =>
+    act(async () => {
+      for (let i = 0; i < count; i++) scene.advance((now += 1000 / 60));
+    });
+  const clickButton = (label) =>
+    act(async () => {
+      [...document.querySelectorAll("button")].find((b) => b.textContent.includes(label)).click();
+    });
+
+  beforeEach(() => {
+    now = 0;
+  });
+
+  it("resets pan, zoom, and an in-flight preset when a tour starts from the galaxy on screen", async () => {
+    await open("/galaxy/0");
+    await press("m");
+    await advanceFrames(30);
+    const flightStart = scene.camera.position.clone();
+    expect(flightStart.toArray()).not.toEqual(CAMERA.position);
+
+    controlsInstance.target.set(140, -35, 90);
+    scene.camera.zoom = 3;
+    await press("t");
+    expect(at()).toBe("/galaxy/0");
+
+    expect(controlsInstance.target.toArray()).toEqual([0, 0, 0]);
+    expect(scene.camera.position.toArray()).toEqual(CAMERA.position);
+    expect(scene.camera.zoom).toBe(defaultZoom());
+
+    // The core flight must not resume: the orbit keeps the camera at its height.
+    await advanceFrames(30);
+    expect(scene.camera.position.y).toBeCloseTo(CAMERA.position[1], 3);
+  });
+
+  it("labels the view Oblique again when the tour ends on its first stop", async () => {
+    const label = () => document.querySelector(".angles > button").textContent.trim();
+    await open("/galaxy/0");
+    await press("m");
+    expect(label()).toBe("Core view");
+    await press("t");
+    await press("Escape");
+    expect(at()).toBe("/galaxy/0");
+    expect(label()).toBe("Oblique view");
+  });
+
+  it("keeps the visitor's camera when Resume follows a Pause", async () => {
+    await open("/galaxy/0");
+    await press("t");
+    await advanceFrames(3);
+    await clickButton("Pause");
+
+    const moved = [4000, 9000, 15000];
+    scene.camera.position.set(...moved);
+    await clickButton("Resume");
+    expect(scene.camera.position.toArray()).toEqual(moved);
   });
 });
 
