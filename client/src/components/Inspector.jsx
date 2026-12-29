@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import Modal from "./Modal";
 import { computeKeyMetrics, computeBitcoinWif } from "../utils/bitcoinKeyUtils";
 import { generateGalaxyName } from "../utils/galaxyNames";
 import { HIERARCHY_LEVELS, describeBitScale, keyToLocation } from "../utils/keyspaceHierarchy";
@@ -269,7 +270,8 @@ export default function Inspector({
   index,
   title,
   move,
-  close,
+  label,
+  onClose,
   config,
   star,
   planet,
@@ -278,53 +280,50 @@ export default function Inspector({
 }) {
   const { start, count, ids } = range;
   return (
-    <div className="shade inspector" onClick={close}>
-      <section
-        className={index === 11 ? "panel bit-inspector" : "panel"}
-        aria-labelledby="inspector-title"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <button type="button" className="circle dismiss" aria-label="Close" onClick={close}>
-          <Icon name="close" />
-        </button>
-        {index === 11 ? (
-          <BitEditor value={start} move={move} close={close} onBitInspect={onBitInspect} />
-        ) : (
-          <>
-            <div className="kicker">Inside this {HIERARCHY_LEVELS[index].name}</div>
-            <h2 id="inspector-title">{title}</h2>
-            <Telemetry {...{ index, config, star, planet, locationRows, count }} />
-            <p>
-              {count < HIERARCHY_LEVELS[index].keysPerUnit
-                ? "This is the partial range left over at the end of its parent."
-                : CAPTIONS[index]}
-            </p>
-            <h3>Possible values</h3>
-            <code>{count.toLocaleString("en-US")}</code>
-            <h3>First and last in hex</h3>
-            <code>
-              {format(start)}
-              <br />
-              {format(start + count - 1n)}
-            </code>
-            <h3>Route</h3>
-            {HIERARCHY_LEVELS.slice(0, index + 1).map((l, i) => (
-              <button
-                className="line"
-                key={l.id}
-                aria-current={i === index ? "location" : undefined}
-                onClick={() => {
-                  move(i);
-                  close();
-                }}
-              >
-                {l.name}
-                <span>#{ids[l.paramName]}</span>
-              </button>
-            ))}
-          </>
-        )}
-      </section>
-    </div>
+    <Modal
+      label={label}
+      onClose={onClose}
+      titleId="inspector-title"
+      shadeClassName="inspector"
+      panelClassName={index === 11 ? "bit-inspector" : undefined}
+    >
+      {index === 11 ? (
+        <BitEditor value={start} move={move} close={onClose} onBitInspect={onBitInspect} />
+      ) : (
+        <>
+          <div className="kicker">Inside this {HIERARCHY_LEVELS[index].name}</div>
+          <h2 id="inspector-title">{title}</h2>
+          <Telemetry {...{ index, config, star, planet, locationRows, count }} />
+          <p>
+            {count < HIERARCHY_LEVELS[index].keysPerUnit
+              ? "This is the partial range left over at the end of its parent."
+              : CAPTIONS[index]}
+          </p>
+          <h3>Possible values</h3>
+          <code>{count.toLocaleString("en-US")}</code>
+          <h3>First and last in hex</h3>
+          <code>
+            {format(start)}
+            <br />
+            {format(start + count - 1n)}
+          </code>
+          <h3>Route</h3>
+          {HIERARCHY_LEVELS.slice(0, index + 1).map((l, i) => (
+            <button
+              className="line"
+              key={l.id}
+              aria-current={i === index ? "location" : undefined}
+              onClick={() => {
+                move(i);
+                onClose();
+              }}
+            >
+              {l.name}
+              <span>#{ids[l.paramName]}</span>
+            </button>
+          ))}
+        </>
+      )}
+    </Modal>
   );
 }

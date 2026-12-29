@@ -141,7 +141,6 @@ describe("Bookmarks persistence and multi-tab safety", () => {
     globalThis.localStorage = storage;
 
     harness.render(Bookmarks, {
-      active: true,
       onClose: () => {},
       currentPath: "/galaxy/0",
       currentLabel: "Galaxy 0",
@@ -156,7 +155,6 @@ describe("Bookmarks persistence and multi-tab safety", () => {
     globalThis.localStorage = storage;
 
     const tree = harness.render(Bookmarks, {
-      active: true,
       onClose: () => {},
       currentPath: "/galaxy/1",
       currentLabel: "Galaxy 1",
@@ -186,7 +184,6 @@ describe("Bookmarks persistence and multi-tab safety", () => {
     globalThis.localStorage = storage;
 
     const props = {
-      active: true,
       onClose: () => {},
       currentPath: "/galaxy/7",
       currentLabel: "Galaxy 7",
@@ -230,7 +227,6 @@ describe("Bookmarks persistence and multi-tab safety", () => {
     globalThis.localStorage = storage;
 
     const props = {
-      active: true,
       onClose: () => {},
       currentPath: "/galaxy/0",
       currentLabel: "Galaxy 0",
@@ -301,7 +297,6 @@ describe("Bookmarks persistence and multi-tab safety", () => {
     globalThis.localStorage = storage;
 
     const props = {
-      active: true,
       onClose: () => {},
       currentPath: "/galaxy/0",
       currentLabel: "Galaxy 0",

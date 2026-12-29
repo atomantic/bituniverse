@@ -122,7 +122,7 @@ describe("Brute-force arithmetic", () => {
 
 describe("Brute-force panels", () => {
   it("opens the calculator on the age of the universe, with a slider that starts at 1 second", () => {
-    const html = text(renderToStaticMarkup(<BruteForceCalculator active onClose={() => {}} />));
+    const html = text(renderToStaticMarkup(<BruteForceCalculator onClose={() => {}} />));
     expect(html).toContain(`min="0" max="${LAST_STEP}" step="1"`);
     expect(html).toContain(`value="${AGE_STEP}"`);
     expect(html).toContain('aria-valuetext="13.8 billion years"');
@@ -131,7 +131,7 @@ describe("Brute-force panels", () => {
   });
 
   it("states a footnote that matches its own chart", () => {
-    const html = text(renderToStaticMarkup(<ScaleComparison active onClose={() => {}} view="galaxy" />));
+    const html = text(renderToStaticMarkup(<ScaleComparison onClose={() => {}} view="galaxy" />));
     // 10^9.9 people × 10^9 keys a second × the age of the universe.
     const tried = 7943282347n * 10n ** 9n * AGE;
     const share = (TOTAL_KEYS / tried).toString();
