@@ -2114,6 +2114,11 @@ ul.list-scroll {
     display: block;
   }
 }
+@media (max-height: 580px) and (max-width: 420px) and (min-height: 301px) {
+  .angles {
+    top: 106px;
+  }
+}
 /* 320x256 (400% zoom): tighten the chrome so the title clears the top controls. */
 @media (max-height: 300px) {
   .explorer header {
@@ -2147,6 +2152,27 @@ ul.list-scroll {
   }
   .track button:not(:last-child)::after {
     top: 16px;
+  }
+}
+@media (max-height: 300px) and (max-width: 420px) {
+  .camera {
+    right: 8px;
+    padding: 2px;
+  }
+  .camera .circle {
+    width: 28px;
+  }
+  .angles {
+    left: 8px;
+  }
+  .angles .glass {
+    max-width: calc(100vw - 196px);
+    padding: 0 8px;
+    gap: 4px;
+    font-size: 11px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 @media (max-width: 960px), (max-height: 580px) {
