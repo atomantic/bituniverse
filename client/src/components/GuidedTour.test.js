@@ -1,6 +1,9 @@
+// @vitest-environment happy-dom
 import React from "react";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import GuidedTour, {
   TOUR_STEP_MS,
   TOUR_TARGET,
@@ -129,5 +132,51 @@ describe("GuidedTour helpers", () => {
     expect(lastHtml).toContain("Arrived · Drag to orbit");
     expect(lastHtml).toContain("Inspect bits");
     expect(lastHtml).toContain("tour-progress-fill done");
+  });
+});
+
+describe("GuidedTour previous stop focus", () => {
+  it("keeps the first stop reachable and transfers focus to the primary control", () => {
+    const host = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(host);
+    let index = 1;
+    const move = vi.fn((nextIndex) => {
+      index = nextIndex;
+      act(() => root.render(<TourAtIndex index={index} move={move} />));
+    });
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+
+    function TourAtIndex({ index: currentIndex, move: moveTour }) {
+      return (
+        <GuidedTour
+          index={currentIndex}
+          move={moveTour}
+          finish={() => {}}
+          close={() => {}}
+          paused={true}
+          setPaused={() => {}}
+        />
+      );
+    }
+
+    try {
+      act(() => root.render(<TourAtIndex index={index} move={move} />));
+      const previous = host.querySelector('[aria-label="Previous stop"]');
+      previous.focus();
+      expect(previous.getAttribute("aria-disabled")).toBe("false");
+      act(() => previous.click());
+      expect(move).toHaveBeenCalledWith(0);
+      expect(host.querySelector('[aria-label="Previous stop"]').getAttribute("aria-disabled")).toBe("true");
+      expect(document.activeElement).toBe(host.querySelector(".primary"));
+
+      const firstStopPrevious = host.querySelector('[aria-label="Previous stop"]');
+      expect(firstStopPrevious.disabled).toBe(false);
+      act(() => firstStopPrevious.click());
+      expect(move).toHaveBeenCalledTimes(1);
+    } finally {
+      act(() => root.unmount());
+      host.remove();
+      vi.unstubAllGlobals();
+    }
   });
 });
