@@ -1,7 +1,8 @@
 import { getRandomPlanetType } from "../config/planetTypes";
 import { starTypes } from "../config/starDistributions";
+import { generateGalaxyConfig } from "./galaxyConfigGenerator";
 import { generateGalaxyName } from "./galaxyNames";
-import { generatePlanetName } from "./planetStats";
+import { generatePlanetName, generatePlanetStats } from "./planetStats";
 import { createSeededRandom, getPlanetBiomeTheme } from "./sceneKit";
 
 export const PLANET_ORBITAL_RATE = 0.42;
@@ -120,21 +121,27 @@ const SURFACE_SCALE_LABELS = {
  * Deterministic HUD subtitle and Location Details telemetry across all 12 levels,
  * preserving place and physical-scale continuity from Galaxy to Bitcoin Key.
  */
-export function describeLocationContext(index, params = {}, { config = null, star = null } = {}) {
+export function describeLocationContext(index, params = {}) {
   const galaxyId = params.galaxyId ?? "0";
   const starId = params.starId ?? "0";
   const planetId = params.planetId ?? "0";
   const galaxyName = generateGalaxyName(galaxyId);
 
   if (index === 0) {
+    const config = generateGalaxyConfig(Number(galaxyId));
     return {
-      detail: config?.archetypeLabel ?? null,
-      inspectorRows: null,
+      detail: config.archetypeLabel,
+      inspectorRows: {
+        Morphology: config.archetypeLabel,
+        Palette: config.paletteName,
+        "Spiral arms": config.arms,
+        "Halo clusters": config.globularCount,
+      },
     };
   }
 
   if (index === 1) {
-    const starInfo = star && star.temperature != null ? star : getStarTelemetry(starId);
+    const starInfo = getStarTelemetry(starId);
     const tempText = `${Number(starInfo.temperature).toLocaleString("en-US")} K`;
     return {
       detail: `${galaxyName} · ${tempText} · 10 planets`,
@@ -148,17 +155,24 @@ export function describeLocationContext(index, params = {}, { config = null, sta
     };
   }
 
-  const seed = planetSeed(galaxyId, starId, planetId);
-  const planetType = getRandomPlanetType(seed);
-  const planetName = generatePlanetName(seed);
-  const biome = getPlanetBiomeTheme(planetType.id);
-
   if (index === 2) {
-    return {
-      detail: `${planetType.name} · Planet ${planetId}`,
-      inspectorRows: null,
+    const planet = describePlanet(galaxyId, starId, planetId);
+    const stats = generatePlanetStats(planet.seed, planet.planetTypeConfig, planet.distance);
+    const inspectorRows = {
+      Biome: planet.name,
+      Gravity: stats.gravity,
+      Temperature: stats.surfaceTemp,
+      Orbit: stats.orbitalPeriod,
+      Rotation: stats.rotationPeriod,
     };
+    if (stats.atmosphere)
+      inspectorRows.Atmosphere = stats.atmosphere.map((g) => g.name + " " + g.percentage + "%").join(", ");
+    return { detail: `${planet.name} · Planet ${planetId}`, inspectorRows };
   }
+
+  const seed = planetSeed(galaxyId, starId, planetId);
+  const planetName = generatePlanetName(seed);
+  const biome = getPlanetBiomeTheme(getRandomPlanetType(seed).id);
 
   if (index >= 3 && index <= 7) {
     return {

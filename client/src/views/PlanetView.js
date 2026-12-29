@@ -280,7 +280,7 @@ function OrbitingMoons({ planet, planetRadius }) {
   );
 }
 
-export default function PlanetView({ interactive = true, onPlanetHover, onChildHover }) {
+export default function PlanetView({ interactive = true, onChildHover }) {
   const params = useParams();
   const { galaxyId, starId, planetId } = params;
   const navigate = useNavigate();
@@ -293,10 +293,6 @@ export default function PlanetView({ interactive = true, onPlanetHover, onChildH
 
   // Normalized hero display radius so small dwarf planets and huge gas giants both frame grandly
   const planetRadius = 11.5;
-
-  useEffect(() => {
-    onPlanetHover?.(planet);
-  }, [planet, onPlanetHover]);
 
   const handleZoneHover = useCallback(
     (idx) => {
