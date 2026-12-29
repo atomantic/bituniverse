@@ -76,14 +76,32 @@ describe("App", () => {
     expect(document.querySelectorAll(".list-row").length).toBeGreaterThan(12);
   });
 
-  it("opens each tool by shortcut, but not while typing in a field", async () => {
-    await open("/galaxy/0");
-    for (const [key, title] of [["f", "Find a location"], ["k", "Bookmarks"], ["s", "Share your journey"]]) {
+  it("opens every modal and dismisses it with Escape without navigating back", async () => {
+    const pathname = "/galaxy/0/star/42";
+    await open(pathname);
+    await click("Tools");
+    expect(panel()).toBe("Tools");
+    await press("Escape", document.activeElement);
+    expect(panel()).toBeNull();
+    expect(at()).toBe(pathname);
+
+    await click("Tools");
+    const lookup = [...document.querySelectorAll("dialog .line")].find((item) => item.textContent.startsWith("Find a location"));
+    await act(async () => lookup.click());
+    expect(panel()).toBe("Find a location");
+    expect(document.activeElement).toBe(document.querySelector("dialog input"));
+    await press("Escape", document.activeElement);
+    expect(panel()).toBeNull();
+
+    for (const key of ["f", "k", "h", "x", "b", "c", "i", "s"]) {
       await press(key);
-      expect(panel()).toBe(title);
-      await press("Escape");
+      const dialog = document.querySelector("dialog[open]");
+      expect(dialog).not.toBeNull();
+      await press("Escape", dialog.querySelector(".dismiss"));
       expect(panel()).toBeNull();
+      expect(at()).toBe(pathname);
     }
+
     const field = document.body.appendChild(document.createElement("input"));
     await press("k", field);
     expect(panel()).toBeNull();
@@ -104,6 +122,22 @@ describe("App", () => {
     expect(saved()).toEqual([["/galaxy/1", "First"], ["/galaxy/5", null]]);
     await click("Remove First");
     expect(saved()).toEqual([["/galaxy/5", null]]);
+  });
+
+  it("cancels inline bookmark rename with Escape and keeps the dialog open", async () => {
+    const saved = JSON.stringify([{ id: 1, path: "/galaxy/1", label: "One", name: "One", timestamp: 1 }]);
+    localStorage.setItem(KEY, saved);
+    await open("/galaxy/5");
+    await press("k");
+    await click("Rename One");
+    const field = document.querySelector(".inline-input");
+    await type(field, "Discard this");
+    await press("Escape", field);
+    expect(document.querySelector(".inline-input")).toBeNull();
+    expect(panel()).toBe("Bookmarks");
+    expect(localStorage.getItem(KEY)).toBe(saved);
+    await press("Escape", document.activeElement);
+    expect(panel()).toBeNull();
   });
 
   it("renders and opens old bookmarks at every depth without rewriting storage", async () => {

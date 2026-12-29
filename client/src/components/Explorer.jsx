@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import Modal from "./Modal";
 import { HIERARCHY_LEVELS as levels } from "../utils/keyspaceHierarchy";
 import { BIT_ONE_ACCENT, BIT_ZERO_ACCENT, formatBitFlipSummary } from "../utils/quarkKeyInteraction";
 import { Icon, Mark } from "./Icons";
@@ -101,20 +102,17 @@ export function Rail({ index, move }) {
   );
 }
 
-export function Tools({ show }) {
+export function Tools({ label, onClose, show }) {
   return (
-    <div className="shade" onClick={() => show(null)}>
-      <section className="panel tools" onClick={(e) => e.stopPropagation()}>
-        <Button className="circle dismiss" name="close" label="Close" onClick={() => show(null)} />
-        <h2>Tools</h2>
-        {Object.entries(shortcuts).map(([key, [id, label]]) => (
-          <button className="line" onClick={() => show(id)} key={id}>
-            {label}
-            <kbd>{key.toUpperCase()}</kbd>
-          </button>
-        ))}
-      </section>
-    </div>
+    <Modal label={label} onClose={onClose} titleId="tools-title" panelClassName="tools">
+      <h2 id="tools-title">Tools</h2>
+      {Object.entries(shortcuts).map(([key, [id, label]]) => (
+        <button className="line" onClick={() => show(id)} key={id}>
+          {label}
+          <kbd>{key.toUpperCase()}</kbd>
+        </button>
+      ))}
+    </Modal>
   );
 }
 

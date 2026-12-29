@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
+import Modal from "./Modal";
 import { useNavigate } from "../utils/router";
 import {
   HIERARCHY_LEVELS,
@@ -116,7 +117,7 @@ function BitFingerprintStrip({ bits, diffBits, flippedBits }) {
   );
 }
 
-export default function KeyLookup({ active, onClose, onTrace, onTarget }) {
+export default function KeyLookup({ label, onClose, onTrace, onTarget }) {
   const [phrase, setPhrase] = useState(true);
   const [text, setText] = useState("");
   const [resolved, setResolved] = useState(null); // { text, hex }
@@ -127,27 +128,16 @@ export default function KeyLookup({ active, onClose, onTrace, onTarget }) {
   const inputRef = useRef(null);
   const navigate = useNavigate();
 
-  // Focus the field after the parent Modal has called showModal(). Passive effects
+  // Focus the field after Modal has called showModal(). Passive effects
   // run after all layout effects in a commit, so this lands after the dialog opens
   // (autoFocus ran earlier and was overridden by showModal's focus on Close).
   useEffect(() => {
-    if (active) inputRef.current?.focus();
-  }, [active, phrase]);
-
-  // Reset state cleanly when modal closes
-  useEffect(() => {
-    if (!active) {
-      setText("");
-      setResolved(null);
-      setHashError(false);
-      setBaseline(null);
-      lastValidRef.current = null;
-    }
-  }, [active]);
+    inputRef.current?.focus();
+  }, [phrase]);
 
   // Compute local SHA-256 digest without flashing the result empty between keystrokes
   useEffect(() => {
-    if (!active || !phrase) return;
+    if (!phrase) return;
     if (!text) {
       setResolved(null);
       setHashError(false);
@@ -171,17 +161,7 @@ export default function KeyLookup({ active, onClose, onTrace, onTarget }) {
     return () => {
       cancelled = true;
     };
-  }, [active, phrase, text]);
-
-  // Escape key closes standalone KeyLookup usage
-  useEffect(() => {
-    if (!active) return;
-    const close = (e) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
-  }, [active, onClose]);
+  }, [phrase, text]);
 
   const rawHex = phrase
     ? (text ? resolved?.hex ?? "" : "")
@@ -195,7 +175,6 @@ export default function KeyLookup({ active, onClose, onTrace, onTarget }) {
   // Track previous valid destination automatically so editing a letter or picking
   // another example immediately illuminates the SHA-256 avalanche diff.
   useEffect(() => {
-    if (!active) return;
     if (!paddedHex || !target) {
       if (!phrase && !rawHex) {
         setBaseline(null);
@@ -208,7 +187,7 @@ export default function KeyLookup({ active, onClose, onTrace, onTarget }) {
       setBaseline(prev);
     }
     lastValidRef.current = { text: currentSourceText, hex: paddedHex };
-  }, [active, paddedHex, target, currentSourceText, phrase, rawHex]);
+  }, [paddedHex, target, currentSourceText, phrase, rawHex]);
 
   const bits = useMemo(() => (paddedHex ? hexToBits(paddedHex) : null), [paddedHex]);
   const validSecp256k1 = useMemo(
@@ -219,8 +198,6 @@ export default function KeyLookup({ active, onClose, onTrace, onTarget }) {
     if (!paddedHex || !baseline?.hex || baseline.hex === paddedHex) return null;
     return compareHexKeys(baseline.hex, paddedHex);
   }, [baseline, paddedHex]);
-
-  if (!active) return null;
 
   const switchMode = (nextPhrase) => {
     if (nextPhrase === phrase) return;
@@ -294,188 +271,185 @@ export default function KeyLookup({ active, onClose, onTrace, onTarget }) {
           : "";
 
   return (
-    <div className="shade" onClick={onClose}>
-      <form
-        aria-labelledby="lookup-title"
-        className="panel lookup"
-        onSubmit={jump}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <button type="button" className="circle dismiss" aria-label="Close" onClick={onClose}>
-          <Icon name="close" />
-        </button>
-        <div className="kicker">256-bit coordinates</div>
-        <h2 id="lookup-title">Find a location</h2>
-        <div className="tabs">
-          {["Hash a phrase", "Hex lookup"].map((label, i) => (
-            <button
-              key={label}
-              type="button"
-              aria-pressed={phrase === !i}
-              onClick={() => switchMode(!i)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <p className="lookup-lead">
-          {phrase
-            ? "SHA-256 maps any public text to a coordinate. Change one letter to feel the avalanche."
-            : "Enter up to 64 hexadecimal digits. Step by +1 to compare linear hex motion against SHA-256."}{" "}
-          Locations appear in your URL and history — never enter secrets or wallet keys.
-        </p>
-        <div className="entry">
-          <input
-            key={String(phrase)}
-            ref={inputRef}
-            autoComplete="off"
-            spellCheck="false"
-            aria-label={phrase ? "Public text" : "Hex value"}
-            placeholder={phrase ? "Try “Hello, universe”" : "0x…"}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            maxLength={phrase ? 256 : 96}
-          />
+    <Modal
+      label={label}
+      onClose={onClose}
+      titleId="lookup-title"
+      as="form"
+      onSubmit={jump}
+      panelClassName="lookup"
+    >
+      <div className="kicker">256-bit coordinates</div>
+      <h2 id="lookup-title">Find a location</h2>
+      <div className="tabs">
+        {["Hash a phrase", "Hex lookup"].map((label, i) => (
           <button
+            key={label}
             type="button"
-            className="circle"
-            aria-label="Random example"
-            title="Random example"
-            onClick={handleShuffle}
+            aria-pressed={phrase === !i}
+            onClick={() => switchMode(!i)}
           >
-            <Icon name="shuffle" />
+            {label}
           </button>
-        </div>
-        <div className="lookup-examples" role="group" aria-label="Public examples">
-          {phrase
-            ? PHRASE_EXAMPLES.map((example) => (
-                <button
-                  key={example}
-                  type="button"
-                  className="chip"
-                  aria-pressed={text === example}
-                  onClick={() => setText(example)}
-                >
-                  {example}
-                </button>
-              ))
-            : HEX_EXAMPLES.map((example) => (
-                <button
-                  key={example.label}
-                  type="button"
-                  className="chip"
-                  aria-pressed={
-                    paddedHex !== "" &&
-                    paddedHex === example.value.padStart(64, "0").toUpperCase()
-                  }
-                  onClick={() => setText(example.value)}
-                >
-                  {example.label}
-                </button>
-              ))}
-          {target && (
-            <button
-              type="button"
-              className="chip lookup-tweak"
-              onClick={handleOneStepExperiment}
-              title={
-                phrase
-                  ? "Change one character to observe the SHA-256 avalanche"
-                  : "Increment this 256-bit coordinate by 1"
-              }
-            >
-              {phrase ? "Change 1 letter" : "+1 key"}
-            </button>
-          )}
-        </div>
-        <div className="sr-only" aria-live="polite" aria-atomic="true">
-          {liveSummary}
-        </div>
-        <div className={target ? "result lookup-card" : "result lookup-card empty"}>
-          {target && bits ? (
-            <>
-              <div className="lookup-dest">
-                <div className="lookup-dest-main">
-                  <strong>{generateGalaxyName(target.galaxyId)}</strong>
-                  <span>
-                    Star {target.starId} · Planet {target.planetId}
-                  </span>
-                </div>
-                <span className="lookup-galaxy-id">
-                  Galaxy #{target.galaxyId.toLocaleString("en-US")}
-                  {!validSecp256k1 && " · Outside Bitcoin private key range"}
-                </span>
-              </div>
-              <BitFingerprintStrip
-                bits={bits}
-                diffBits={comparison?.diffBits ?? null}
-                flippedBits={comparison?.flippedBits ?? null}
-              />
-              {comparison ? (
-                <div className="lookup-avalanche">
-                  <span className="lookup-avalanche-pill">
-                    {comparison.flippedBits}/256 bits ({comparison.flippedPercent}%)
-                  </span>
-                  <span className="lookup-avalanche-text">
-                    <strong>
-                      {jumpVerb} {comparison.scale.jumpText}
-                    </strong>
-                    {baselineLabel && <> vs {baselineLabel}</>}
-                  </span>
-                  <button
-                    type="button"
-                    className="lookup-revert"
-                    onClick={handleRevert}
-                    aria-label={`Revert to ${baselineLabel || "previous input"}`}
-                  >
-                    Revert
-                  </button>
-                </div>
-              ) : (
-                <div className="lookup-hint">
-                  {phrase
-                    ? "Try “Change 1 letter” or edit the text to watch ~half the 256 bits flip."
-                    : "Try “+1 key” or pick another landmark to compare cosmic distance."}
-                </div>
-              )}
-              <code className="lookup-hex">{paddedHex}</code>
-            </>
-          ) : hashError ? (
-            "Hashing requires HTTPS or localhost. Hex lookup is still available."
-          ) : !phrase && text ? (
-            "Use only digits and letters A–F, up to 64 digits."
-          ) : (
-            "Pick an example above or type any public phrase to map its 256-bit coordinates."
-          )}
-        </div>
-        <div className="actions">
-          <select aria-label="Jump depth" value={depth} onChange={(e) => setDepth(e.target.value)}>
-            {HIERARCHY_LEVELS.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.name}
-              </option>
+        ))}
+      </div>
+      <p className="lookup-lead">
+        {phrase
+          ? "SHA-256 maps any public text to a coordinate. Change one letter to feel the avalanche."
+          : "Enter up to 64 hexadecimal digits. Step by +1 to compare linear hex motion against SHA-256."}{" "}
+        Locations appear in your URL and history — never enter secrets or wallet keys.
+      </p>
+      <div className="entry">
+        <input
+          key={String(phrase)}
+          ref={inputRef}
+          autoComplete="off"
+          spellCheck="false"
+          aria-label={phrase ? "Public text" : "Hex value"}
+          placeholder={phrase ? "Try “Hello, universe”" : "0x…"}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          maxLength={phrase ? 256 : 96}
+        />
+        <button
+          type="button"
+          className="circle"
+          aria-label="Random example"
+          title="Random example"
+          onClick={handleShuffle}
+        >
+          <Icon name="shuffle" />
+        </button>
+      </div>
+      <div className="lookup-examples" role="group" aria-label="Public examples">
+        {phrase
+          ? PHRASE_EXAMPLES.map((example) => (
+              <button
+                key={example}
+                type="button"
+                className="chip"
+                aria-pressed={text === example}
+                onClick={() => setText(example)}
+              >
+                {example}
+              </button>
+            ))
+          : HEX_EXAMPLES.map((example) => (
+              <button
+                key={example.label}
+                type="button"
+                className="chip"
+                aria-pressed={
+                  paddedHex !== "" &&
+                  paddedHex === example.value.padStart(64, "0").toUpperCase()
+                }
+                onClick={() => setText(example.value)}
+              >
+                {example.label}
+              </button>
             ))}
-          </select>
-          <button type="submit" className="glass" disabled={!target || isPending}>
-            Jump
-          </button>
+        {target && (
           <button
             type="button"
-            className="primary"
-            disabled={!target || isPending}
-            onClick={() =>
-              onTrace(target, {
-                label: phrase ? currentSourceText.trim() : null,
-                hex: paddedHex,
-                custom: true,
-              })
+            className="chip lookup-tweak"
+            onClick={handleOneStepExperiment}
+            title={
+              phrase
+                ? "Change one character to observe the SHA-256 avalanche"
+                : "Increment this 256-bit coordinate by 1"
             }
           >
-            <Icon name="play" size={14} />
-            Trace route
+            {phrase ? "Change 1 letter" : "+1 key"}
           </button>
-        </div>
-      </form>
-    </div>
+        )}
+      </div>
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {liveSummary}
+      </div>
+      <div className={target ? "result lookup-card" : "result lookup-card empty"}>
+        {target && bits ? (
+          <>
+            <div className="lookup-dest">
+              <div className="lookup-dest-main">
+                <strong>{generateGalaxyName(target.galaxyId)}</strong>
+                <span>
+                  Star {target.starId} · Planet {target.planetId}
+                </span>
+              </div>
+              <span className="lookup-galaxy-id">
+                Galaxy #{target.galaxyId.toLocaleString("en-US")}
+                {!validSecp256k1 && " · Outside Bitcoin private key range"}
+              </span>
+            </div>
+            <BitFingerprintStrip
+              bits={bits}
+              diffBits={comparison?.diffBits ?? null}
+              flippedBits={comparison?.flippedBits ?? null}
+            />
+            {comparison ? (
+              <div className="lookup-avalanche">
+                <span className="lookup-avalanche-pill">
+                  {comparison.flippedBits}/256 bits ({comparison.flippedPercent}%)
+                </span>
+                <span className="lookup-avalanche-text">
+                  <strong>
+                    {jumpVerb} {comparison.scale.jumpText}
+                  </strong>
+                  {baselineLabel && <> vs {baselineLabel}</>}
+                </span>
+                <button
+                  type="button"
+                  className="lookup-revert"
+                  onClick={handleRevert}
+                  aria-label={`Revert to ${baselineLabel || "previous input"}`}
+                >
+                  Revert
+                </button>
+              </div>
+            ) : (
+              <div className="lookup-hint">
+                {phrase
+                  ? "Try “Change 1 letter” or edit the text to watch ~half the 256 bits flip."
+                  : "Try “+1 key” or pick another landmark to compare cosmic distance."}
+              </div>
+            )}
+            <code className="lookup-hex">{paddedHex}</code>
+          </>
+        ) : hashError ? (
+          "Hashing requires HTTPS or localhost. Hex lookup is still available."
+        ) : !phrase && text ? (
+          "Use only digits and letters A–F, up to 64 digits."
+        ) : (
+          "Pick an example above or type any public phrase to map its 256-bit coordinates."
+        )}
+      </div>
+      <div className="actions">
+        <select aria-label="Jump depth" value={depth} onChange={(e) => setDepth(e.target.value)}>
+          {HIERARCHY_LEVELS.map((l) => (
+            <option key={l.id} value={l.id}>
+              {l.name}
+            </option>
+          ))}
+        </select>
+        <button type="submit" className="glass" disabled={!target || isPending}>
+          Jump
+        </button>
+        <button
+          type="button"
+          className="primary"
+          disabled={!target || isPending}
+          onClick={() =>
+            onTrace(target, {
+              label: phrase ? currentSourceText.trim() : null,
+              hex: paddedHex,
+              custom: true,
+            })
+          }
+        >
+          <Icon name="play" size={14} />
+          Trace route
+        </button>
+      </div>
+    </Modal>
   );
 }

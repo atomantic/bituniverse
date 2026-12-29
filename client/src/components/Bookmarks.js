@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import Modal from "./Modal";
 import { Icon } from "./Icons";
 import { HIERARCHY_LEVELS } from "../utils/keyspaceHierarchy";
 import { splitLocationLabel } from "../utils/locationLabel";
@@ -145,7 +146,7 @@ function BookmarkEntry({ bookmark, isCurrent, onNavigate, onDelete, onRename, re
   );
 }
 
-export default function Bookmarks({ active, onClose, currentPath, currentLabel }) {
+export default function Bookmarks({ label, onClose, currentPath, currentLabel }) {
   const navigate = useNavigate();
   const [bookmarks, setBookmarks] = useState(() => loadBookmarks());
   const [saved, setSaved] = useState(true);
@@ -223,73 +224,68 @@ export default function Bookmarks({ active, onClose, currentPath, currentLabel }
     [navigate, currentPath, onClose],
   );
 
-  if (!active) return null;
-
   return (
-    <div className="shade" onClick={onClose}>
-      <section
-        className="panel list-panel"
-        aria-labelledby="bookmarks-title"
-        onClick={(e) => e.stopPropagation()}
+    <Modal
+      label={label}
+      onClose={onClose}
+      titleId="bookmarks-title"
+      panelClassName="list-panel"
+      closeLabel="Close Bookmarks"
+    >
+      <div className="kicker">
+        Saved coordinates <span>/</span> {saved ? `${bookmarks.length} saved` : "Storage unavailable"}
+      </div>
+      <h2 id="bookmarks-title">Bookmarks</h2>
+      <p className="panel-lead">
+        Bookmarks are saved in this browser only. Safari can delete them after seven days of browser use
+        without interacting with this site. To keep a location, bookmark its page in your browser or copy
+        its link from Share location.
+      </p>
+
+      <button
+        type="button"
+        className={isCurrentBookmarked ? "glass bookmark-add" : "primary bookmark-add"}
+        ref={addButtonRef}
+        aria-disabled={isCurrentBookmarked}
+        onClick={isCurrentBookmarked ? undefined : handleAdd}
       >
-        <button type="button" className="circle dismiss" aria-label="Close Bookmarks" onClick={onClose}>
-          <Icon name="close" />
-        </button>
-        <div className="kicker">
-          Saved coordinates <span>/</span> {saved ? `${bookmarks.length} saved` : "Storage unavailable"}
+        <Icon name={isCurrentBookmarked ? "check" : "plus"} size={16} />
+        {isCurrentBookmarked ? "Current location bookmarked" : "Bookmark this location"}
+      </button>
+
+      {removed && (
+        <div className="bookmark-undo" role="status">
+          <span className="bookmark-undo-label">
+            Removed <span className="bookmark-undo-name">{removed.name || removed.label}</span>
+          </span>
+          <button type="button" ref={undoRef} className="chip" onClick={handleUndo}>
+            Undo
+          </button>
         </div>
-        <h2 id="bookmarks-title">Bookmarks</h2>
-        <p className="panel-lead">
-          Bookmarks are saved in this browser only. Safari can delete them after seven days of browser use
-          without interacting with this site. To keep a location, bookmark its page in your browser or copy
-          its link from Share location.
-        </p>
+      )}
 
-        <button
-          type="button"
-          className={isCurrentBookmarked ? "glass bookmark-add" : "primary bookmark-add"}
-          ref={addButtonRef}
-          aria-disabled={isCurrentBookmarked}
-          onClick={isCurrentBookmarked ? undefined : handleAdd}
-        >
-          <Icon name={isCurrentBookmarked ? "check" : "plus"} size={16} />
-          {isCurrentBookmarked ? "Current location bookmarked" : "Bookmark this location"}
-        </button>
-
-        {removed && (
-          <div className="bookmark-undo" role="status">
-            <span className="bookmark-undo-label">
-              Removed <span className="bookmark-undo-name">{removed.name || removed.label}</span>
-            </span>
-            <button type="button" ref={undoRef} className="chip" onClick={handleUndo}>
-              Undo
-            </button>
-          </div>
-        )}
-
-        {bookmarks.length === 0 ? (
-          <div className="list-scroll">
-            <p className="list-empty">No bookmarks yet. Save interesting locations to revisit later.</p>
-          </div>
-        ) : (
-          <ul className="list-scroll">
-            {[...bookmarks].reverse().map((bookmark) => (
-              <BookmarkEntry
-                key={bookmark.id}
-                bookmark={bookmark}
-                isCurrent={bookmark.path === currentPath}
-                onNavigate={handleNavigate}
-                onDelete={handleDelete}
-                removeButtonRef={(button) => {
-                  if (button) removeButtons.current.set(bookmark.id, button);
-                  else removeButtons.current.delete(bookmark.id);
-                }}
-                onRename={handleRename}
-              />
-            ))}
-          </ul>
-        )}
-      </section>
-    </div>
+      {bookmarks.length === 0 ? (
+        <div className="list-scroll">
+          <p className="list-empty">No bookmarks yet. Save interesting locations to revisit later.</p>
+        </div>
+      ) : (
+        <ul className="list-scroll">
+          {[...bookmarks].reverse().map((bookmark) => (
+            <BookmarkEntry
+              key={bookmark.id}
+              bookmark={bookmark}
+              isCurrent={bookmark.path === currentPath}
+              onNavigate={handleNavigate}
+              onDelete={handleDelete}
+              removeButtonRef={(button) => {
+                if (button) removeButtons.current.set(bookmark.id, button);
+                else removeButtons.current.delete(bookmark.id);
+              }}
+              onRename={handleRename}
+            />
+          ))}
+        </ul>
+      )}
+    </Modal>
   );
 }

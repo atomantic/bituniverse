@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from "react";
+import Modal from "./Modal";
 import { Icon } from "./Icons";
 import { HIERARCHY_BY_VIEW } from "../utils/keyspaceHierarchy";
 import { splitLocationLabel } from "../utils/locationLabel";
@@ -46,30 +47,16 @@ function HistoryEntry({ entry, isCurrent, onClick }) {
   );
 }
 
-export default function NavigationHistory({ active, onClose, history, currentPath }) {
+export default function NavigationHistory({ label, onClose, history, currentPath }) {
   const navigate = useNavigate();
   const listRef = useRef(null);
 
   useEffect(() => {
-    if (!active) return;
-    const handleKey = (e) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", handleKey, true);
-    return () => window.removeEventListener("keydown", handleKey, true);
-  }, [active, onClose]);
-
-  useEffect(() => {
-    if (active && listRef.current) {
+    if (listRef.current) {
       const currentEl = listRef.current.querySelector("[data-current='true']");
       if (currentEl) currentEl.scrollIntoView({ block: "center", behavior: "smooth" });
     }
-  }, [active]);
-
-  if (!active) return null;
+  }, []);
 
   const handleNavigate = (entry) => {
     if (entry.path !== currentPath) {
@@ -79,47 +66,39 @@ export default function NavigationHistory({ active, onClose, history, currentPat
   };
 
   return (
-    <div className="shade" onClick={onClose}>
-      <section
-        className="panel list-panel"
-        aria-labelledby="navigation-history-title"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <button
-          type="button"
-          className="circle dismiss"
-          aria-label="Close Navigation History"
-          onClick={onClose}
-        >
-          <Icon name="close" />
-        </button>
-        <div className="kicker">
-          This session <span>/</span> {history.length} {history.length === 1 ? "location" : "locations"}
-        </div>
-        <h2 id="navigation-history-title">Navigation history</h2>
-        <p className="panel-lead">Click any location to jump back along your path through the keyspace.</p>
+    <Modal
+      label={label}
+      onClose={onClose}
+      titleId="navigation-history-title"
+      panelClassName="list-panel"
+      closeLabel="Close Navigation History"
+    >
+      <div className="kicker">
+        This session <span>/</span> {history.length} {history.length === 1 ? "location" : "locations"}
+      </div>
+      <h2 id="navigation-history-title">Navigation history</h2>
+      <p className="panel-lead">Click any location to jump back along your path through the keyspace.</p>
 
-        {history.length === 0 ? (
-          <div ref={listRef} className="list-scroll">
-            <p className="list-empty">Start exploring to build your history.</p>
-          </div>
-        ) : (
-          <ul ref={listRef} className="list-scroll">
-            {[...history].reverse().map((entry) => {
-              const isCurrent = entry.path === currentPath;
-              return (
-                <li key={entry.id} data-current={isCurrent ? "true" : undefined}>
-                  <HistoryEntry
-                    entry={entry}
-                    isCurrent={isCurrent}
-                    onClick={() => handleNavigate(entry)}
-                  />
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-    </div>
+      {history.length === 0 ? (
+        <div ref={listRef} className="list-scroll">
+          <p className="list-empty">Start exploring to build your history.</p>
+        </div>
+      ) : (
+        <ul ref={listRef} className="list-scroll">
+          {[...history].reverse().map((entry) => {
+            const isCurrent = entry.path === currentPath;
+            return (
+              <li key={entry.id} data-current={isCurrent ? "true" : undefined}>
+                <HistoryEntry
+                  entry={entry}
+                  isCurrent={isCurrent}
+                  onClick={() => handleNavigate(entry)}
+                />
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Modal>
   );
 }

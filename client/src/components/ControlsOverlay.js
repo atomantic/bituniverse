@@ -1,5 +1,5 @@
 import React from "react";
-import { Icon } from "./Icons";
+import Modal from "./Modal";
 
 const controls = [
   ["Orbit / zoom", "Drag / pinch or scroll"],
@@ -25,22 +25,16 @@ const controls = [
   ["Show controls", "C"],
 ];
 
-export default function ControlsOverlay({ isVisible, onClose }) {
-  if (!isVisible) return null;
+export default function ControlsOverlay({ label, onClose }) {
   return (
-    <div className="shade" onClick={onClose}>
-      <section className="panel" onClick={(e) => e.stopPropagation()}>
-        <button className="circle dismiss" aria-label="Close" onClick={onClose}>
-          <Icon name="close" />
-        </button>
-        <h2>Controls</h2>
-        {controls.map(([action, keys]) => (
-          <div className="line" key={action}>
-            {action}
-            <kbd>{keys}</kbd>
-          </div>
-        ))}
-      </section>
-    </div>
+    <Modal label={label} onClose={onClose} titleId="controls-title">
+      <h2 id="controls-title">Controls</h2>
+      {controls.map(([action, keys]) => (
+        <div className="line" key={action}>
+          {action}
+          <kbd>{keys}</kbd>
+        </div>
+      ))}
+    </Modal>
   );
 }
