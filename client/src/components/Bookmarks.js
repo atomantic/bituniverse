@@ -189,6 +189,25 @@ export default function Bookmarks({ label, onClose, currentPath, currentLabel })
     }
   }, [removed]);
 
+  useEffect(() => {
+    // No window in a non-DOM test environment (see Bookmarks.test.js); nothing to subscribe to.
+    if (typeof window === "undefined") return undefined;
+    // Keep the open panel in sync with other tabs. Skip while a save has failed, so unsaved
+    // in-memory work is not replaced by whatever is in storage.
+    const onStorage = (event) => {
+      if (event.key !== STORAGE_KEY && event.key !== null) return;
+      if (!lastSaveOkRef.current) return;
+      const fresh = loadBookmarks();
+      if (fresh === null) return;
+      bookmarksRef.current = fresh;
+      setBookmarks(fresh);
+      setSaved(true);
+      setRemoved((r) => (r && fresh.some((b) => b.id === r.id || b.path === r.path) ? null : r));
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
   const update = useCallback((change) => {
     // Re-read storage so other tabs' changes merge in. After a failed save, or if
     // it cannot be read, only the in-memory list is current.
@@ -217,10 +236,14 @@ export default function Bookmarks({ label, onClose, currentPath, currentLabel })
   }, [currentPath, currentLabel, isCurrentBookmarked, removed, update]);
 
   const handleDelete = (id) => {
-    const target = bookmarks.find((bookmark) => bookmark.id === id);
-    if (!target) return;
-    setRemoved(target);
-    update((prev) => prev.filter((b) => b.id !== id));
+    // Resolve the entry from the freshly read list, not the rendered one, so Undo restores
+    // what is currently saved. If another tab already removed it, offer no Undo.
+    let target = null;
+    update((prev) => {
+      target = prev.find((b) => b.id === id) ?? null;
+      return target ? prev.filter((b) => b.id !== id) : prev;
+    });
+    if (target) setRemoved(target);
   };
 
   const handleUndo = useCallback(() => {

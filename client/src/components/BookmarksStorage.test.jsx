@@ -85,3 +85,160 @@ describe("Bookmarks panel with malformed localStorage entries", () => {
     expect(JSON.parse(storage.store.get(STORAGE_KEY)).map((b) => b.id)).toEqual([1]);
   });
 });
+
+describe("Bookmarks panel across tabs", () => {
+  let host;
+  let root;
+  let storage;
+
+  const entry = (id, path, label, name = null) => ({ id, path, label, name, timestamp: id * 1000 });
+  const mount = () => {
+    act(() => {
+      root.render(
+        <StaticRouter location="/galaxy/0">
+          <Bookmarks label="Bookmarks" onClose={() => {}} currentPath="/galaxy/0" currentLabel="Galaxy 0" />
+        </StaticRouter>,
+      );
+    });
+  };
+  const rowTitles = () => Array.from(host.querySelectorAll(".list-row .list-title")).map((el) => el.textContent);
+  const addButton = () => host.querySelector(".bookmark-add");
+  const undoBanner = () => host.querySelector(".bookmark-undo");
+  const click = (selector) => act(() => host.querySelector(selector).click());
+  const clickByLabel = (label) => click(`button[aria-label="${label}"]`);
+  const stored = () => JSON.parse(storage.store.get(STORAGE_KEY));
+  // Simulates another tab writing storage: the browser fires "storage" only in other tabs.
+  const otherTabWrites = (list, key = STORAGE_KEY) => {
+    if (list === null) storage.store.delete(STORAGE_KEY);
+    else storage.store.set(STORAGE_KEY, JSON.stringify(list));
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key }));
+    });
+  };
+  // Writes storage without dispatching an event, to exercise a stale in-memory list.
+  const silentlyWrite = (list) => storage.store.set(STORAGE_KEY, JSON.stringify(list));
+
+  const initialList = () => [entry(1, "/galaxy/3", "Galaxy 3"), entry(2, "/galaxy/4", "Galaxy 4", "Home")];
+
+  beforeEach(() => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    storage = createStorage({ [STORAGE_KEY]: JSON.stringify(initialList()) });
+    vi.stubGlobal("localStorage", storage);
+    host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    host.remove();
+    vi.unstubAllGlobals();
+  });
+
+  it("updates rows and the current-location state when another tab changes the list", () => {
+    mount();
+    expect(addButton().textContent).toContain("Bookmark this location");
+
+    otherTabWrites([...initialList(), entry(3, "/galaxy/0", "Galaxy 0")]);
+    expect(rowTitles()).toContain("Galaxy 0");
+    expect(addButton().getAttribute("aria-disabled")).toBe("true");
+    expect(addButton().textContent).toContain("Current location bookmarked");
+
+    otherTabWrites([initialList()[0]]);
+    expect(rowTitles()).toEqual(["Galaxy 3"]);
+    expect(addButton().textContent).toContain("Bookmark this location");
+  });
+
+  it("treats a storage event with a null key as a cleared store", () => {
+    mount();
+    storage.store.delete(STORAGE_KEY);
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: null }));
+    });
+    expect(rowTitles()).toEqual([]);
+    expect(host.querySelector(".list-empty")).not.toBeNull();
+  });
+
+  it("ignores storage events for other keys", () => {
+    mount();
+    otherTabWrites([], "some_other_key");
+    expect(rowTitles()).toEqual(["Home", "Galaxy 3"]);
+  });
+
+  it("does not write to localStorage when reacting to a storage event", () => {
+    mount();
+    otherTabWrites([initialList()[1]]);
+    otherTabWrites(null);
+    expect(storage.setItem).not.toHaveBeenCalled();
+  });
+
+  it("removes the listener on unmount", () => {
+    mount();
+    act(() => root.unmount());
+    root = createRoot(host);
+    silentlyWrite([]);
+    expect(() => {
+      act(() => {
+        window.dispatchEvent(new StorageEvent("storage", { key: STORAGE_KEY }));
+      });
+    }).not.toThrow();
+    expect(storage.setItem).not.toHaveBeenCalled();
+  });
+
+  it("keeps unsaved in-memory bookmarks when a storage event arrives after a failed save", () => {
+    mount();
+    storage.setItem.mockImplementation(() => {
+      throw new Error("QuotaExceededError");
+    });
+    click(".bookmark-add");
+    expect(rowTitles()).toContain("Galaxy 0");
+
+    otherTabWrites([]);
+    expect(rowTitles()).toContain("Galaxy 0");
+    expect(host.querySelector(".kicker").textContent).toContain("Storage unavailable");
+  });
+
+  it("Undo restores another tab's rename instead of the stale pre-rename entry", () => {
+    mount();
+    // Another tab renames "Home" but this tab's panel has not received the event yet.
+    silentlyWrite([initialList()[0], entry(2, "/galaxy/4", "Galaxy 4", "Classroom Demo")]);
+
+    clickByLabel("Remove Home");
+    click(".bookmark-undo .chip");
+
+    expect(stored().find((b) => b.id === 2).name).toBe("Classroom Demo");
+  });
+
+  it("Remove on a row another tab already deleted refreshes the list without offering Undo", () => {
+    mount();
+    silentlyWrite([initialList()[0]]);
+
+    clickByLabel("Remove Home");
+
+    expect(undoBanner()).toBeNull();
+    expect(rowTitles()).toEqual(["Galaxy 3"]);
+    expect(stored().map((b) => b.id)).toEqual([1]);
+  });
+
+  it("keeps an earlier pending Undo when Remove targets an entry another tab already deleted", () => {
+    mount();
+    clickByLabel("Remove Home");
+    silentlyWrite([]);
+
+    clickByLabel("Remove Galaxy 3");
+
+    expect(undoBanner().textContent).toContain("Home");
+    click(".bookmark-undo .chip");
+    expect(stored().map((b) => b.id)).toEqual([2]);
+  });
+
+  it("drops the Undo offer when another tab restores the removed entry", () => {
+    mount();
+    clickByLabel("Remove Home");
+    expect(undoBanner()).not.toBeNull();
+
+    otherTabWrites(initialList());
+
+    expect(undoBanner()).toBeNull();
+    expect(rowTitles()).toEqual(["Home", "Galaxy 3"]);
+  });
+});
