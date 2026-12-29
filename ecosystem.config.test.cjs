@@ -13,3 +13,8 @@ test('PM2 launches the installed Vite CLI with portable Node, not an npm wrapper
   assert.deepEqual(ui.env, { NODE_ENV: 'development', PORT: PORTS.UI });
   assert.equal(ui.watch, false); // Vite owns HMR.
 });
+
+test('PM2 waits longer than the server drain limit before SIGKILL', () => {
+  const server = apps.find(app => app.name === 'bituniverse-server');
+  assert.ok(server.kill_timeout > 5000, `kill_timeout ${server.kill_timeout} must exceed the 5 s drain`);
+});
