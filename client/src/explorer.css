@@ -1196,7 +1196,8 @@ header .actions {
 .panel select {
   padding: 0 10px;
 }
-.stage .panel :is(button, input, select):focus-visible {
+.stage .modal .panel:focus-visible,
+.stage .panel :is(button, input, select, summary):focus-visible {
   outline: 2px solid #e7dfff;
   outline-offset: 2px;
 }
