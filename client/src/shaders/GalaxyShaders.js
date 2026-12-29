@@ -2,6 +2,12 @@
 // cloud/dust sprite textures + real-time GPU raymarched 3D bulge, optical diffraction
 // stars, Doppler-beamed Supermassive Black Hole accretion disk, and relativistic AGN jets.
 
+// Camera distances at which a layer draws nothing at all. Galaxy.update()
+// skips the draw call past these, so they are shared with the shaders.
+export const GAS_DISK_HIDDEN_WITHIN = 1500; // gas fade is exactly zero
+export const BULGE_HIDDEN_WITHIN = 690; // every bulge fragment is below its alpha cutoff
+export const BLACK_HOLE_HIDDEN_BEYOND = 6200; // horizon and disk reveal are zero
+
 const NOISE_GLSL = /* glsl */ `
   float hash21(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
@@ -121,17 +127,17 @@ export const galaxyStarFragmentShader = /* glsl */ `
 
   void main() {
     vec2 uv = gl_PointCoord - vec2(0.5);
-    float dist = length(uv);
-    if (dist > 0.49) discard;
+    float distSq = dot(uv, uv);
+    if (distSq > 0.2401) discard;
 
     bool isHovered = abs(vStarId - hoveredStarIndex) < 0.5;
 
     // Silky smooth radial mask guarantees zero square quad clipping on large hero stars
-    float edgeMask = smoothstep(0.49, 0.24, dist);
+    float edgeMask = 1.0 - smoothstep(0.0576, 0.2401, distSq);
 
     // Crisp hot pinpoint core + delicate optical Airy halo
-    float core = exp(-dist * dist * 68.0);
-    float halo = exp(-dist * dist * 16.0) * 0.28 * edgeMask;
+    float core = exp(-distSq * 68.0);
+    float halo = exp(-distSq * 16.0) * 0.28 * edgeMask;
 
     // 4-point JWST/Hubble optical diffraction spikes on bright OB supergiants
     float spikes = 0.0;
@@ -150,7 +156,7 @@ export const galaxyStarFragmentShader = /* glsl */ `
 
     // Interactive cyan target reticle ring on hovered star
     if (isHovered) {
-      float ring = exp(-pow((dist - 0.36) * 28.0, 2.0));
+      float ring = exp(-pow((sqrt(distSq) - 0.36) * 28.0, 2.0));
       vec3 ringCol = vec3(0.32, 0.96, 1.0);
       col = mix(col, ringCol * 1.65, clamp(ring, 0.0, 1.0));
       col += ringCol * core * 0.7;
@@ -186,6 +192,13 @@ export const volumetricBulgeFragmentShader = /* glsl */ `
   varying vec3 vLocalPos;
 
   void main() {
+    // Part the golden core veil smoothly as camera flies in to inspect the Supermassive Black Hole!
+    float camDistCore = length(uCameraLocal);
+    float closeFade = smoothstep(620.0, 3200.0, camDistCore);
+    // The raymarched densitySum never exceeds 0.65, so this discards only
+    // fragments the final alpha test would discard anyway.
+    if (0.65 * uIntensity * 0.65 * closeFade < 0.002) discard;
+
     vec3 ro = uCameraLocal / uRadii;
     vec3 rdWorld = normalize(vLocalPos - uCameraLocal);
     vec3 rdUnnorm = rdWorld / uRadii;
@@ -223,9 +236,6 @@ export const volumetricBulgeFragmentShader = /* glsl */ `
       densitySum += d * dt;
     }
 
-    // Part the golden core veil smoothly as camera flies in to inspect the Supermassive Black Hole!
-    float camDistCore = length(uCameraLocal);
-    float closeFade = smoothstep(620.0, 3200.0, camDistCore);
     vec3 finalCol = accum * uIntensity * 1.36 * closeFade;
     float alpha = clamp(densitySum * uIntensity * 0.65 * closeFade, 0.0, 0.85);
 
@@ -247,23 +257,29 @@ export const volumetricNebulaVertexShader = /* glsl */ `
   uniform float uPixelRatio;
 
   varying vec3 vColor;
-  varying float vOpacity;
-  varying float vRot;
-  varying float vCamFade;
+  varying float vAlphaScale;
+  varying vec2 vRotCS;
 
   void main() {
     vColor = color;
-    vOpacity = opacity;
-    vRot = aRotation + uTime * aSpin;
+    float rot = aRotation + uTime * aSpin;
+    vRotCS = vec2(cos(rot), sin(rot));
 
     vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
     float camDist = max(-mvPosition.z, 1.0);
 
     // Fade smoothly to gossamer veils when flying inside the galaxy
-    vCamFade = smoothstep(600.0, 3400.0, camDist);
+    vAlphaScale = opacity * smoothstep(600.0, 3400.0, camDist);
+
+    // Every fragment would be discarded, so clip the sprite before rasterizing
+    if (vAlphaScale < 0.001) {
+      gl_PointSize = 1.0;
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      return;
+    }
 
     float pt = size * (1300.0 / camDist) * uPixelRatio;
-    gl_PointSize = clamp(pt, 3.0 * uPixelRatio, 185.0 * uPixelRatio);
+    gl_PointSize = clamp(pt, 3.0 * uPixelRatio, 130.0 * uPixelRatio);
     gl_Position = projectionMatrix * mvPosition;
   }
 `;
@@ -272,26 +288,22 @@ export const volumetricNebulaFragmentShader = /* glsl */ `
   uniform sampler2D uCloudMap;
 
   varying vec3 vColor;
-  varying float vOpacity;
-  varying float vRot;
-  varying float vCamFade;
+  varying float vAlphaScale;
+  varying vec2 vRotCS;
 
   void main() {
     vec2 p = gl_PointCoord - vec2(0.5);
-    float r = length(p);
-    if (r > 0.5) discard;
+    if (dot(p, p) > 0.25) discard;
 
-    float cs = cos(vRot);
-    float sn = sin(vRot);
-    vec2 ruv = mat2(cs, -sn, sn, cs) * p + vec2(0.5);
+    vec2 ruv = mat2(vRotCS.x, -vRotCS.y, vRotCS.y, vRotCS.x) * p + vec2(0.5);
 
     // Pre-baked multi-octave FBM wisp texture (20x faster than per-fragment FBM -> 60fps!)
     float wisp = texture2D(uCloudMap, ruv).r;
-    float alpha = wisp * vOpacity * vCamFade;
+    float alpha = wisp * vAlphaScale;
     if (alpha < 0.001) discard;
 
     vec3 col = vColor * (0.68 + wisp * 0.45);
-    gl_FragColor = vec4(col, min(alpha, 0.14));
+    gl_FragColor = vec4(col, min(alpha, 0.24));
   }
 `;
 
@@ -308,13 +320,12 @@ export const darkDustVertexShader = /* glsl */ `
 
   varying vec3 vColor;
   varying float vOpacity;
-  varying float vRot;
-  varying float vFrontFactor;
+  varying vec2 vRotCS;
   varying float vBacklit;
 
   void main() {
     vColor = color;
-    vRot = aRotation;
+    vRotCS = vec2(cos(aRotation), sin(aRotation));
 
     vec4 worldPos = modelMatrix * vec4(position, 1.0);
     vec4 mvPosition = viewMatrix * worldPos;
@@ -325,17 +336,25 @@ export const darkDustVertexShader = /* glsl */ `
     // far-side dust softens so the golden bulge glows naturally in front of it!
     float camToCore = length(cameraPosition);
     float depthDelta = camToCore - camDist;
-    vFrontFactor = smoothstep(-uBulgeRadius * 0.9, uBulgeRadius * 0.4, depthDelta);
+    float frontFactor = smoothstep(-uBulgeRadius * 0.9, uBulgeRadius * 0.4, depthDelta);
 
     // Subtle warm amber-crimson rim scattering near the blazing galactic core
     float radialDist = length(position.xz);
-    vBacklit = exp(-radialDist / max(uBulgeRadius * 1.45, 1.0)) * vFrontFactor;
+    vBacklit = exp(-radialDist / max(uBulgeRadius * 1.45, 1.0)) * frontFactor;
 
     float proxFade = smoothstep(500.0, 2600.0, camDist);
-    vOpacity = opacity * proxFade;
+    float occlusionWeight = mix(0.18, 1.0, frontFactor);
+    vOpacity = opacity * proxFade * occlusionWeight;
+
+    // Every fragment would be discarded, so clip the sprite before rasterizing
+    if (vOpacity < 0.004) {
+      gl_PointSize = 1.0;
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      return;
+    }
 
     float pt = size * (1180.0 / camDist) * uPixelRatio;
-    gl_PointSize = clamp(pt, 3.0 * uPixelRatio, 175.0 * uPixelRatio);
+    gl_PointSize = clamp(pt, 3.0 * uPixelRatio, 125.0 * uPixelRatio);
     gl_Position = projectionMatrix * mvPosition;
   }
 `;
@@ -345,29 +364,24 @@ export const darkDustFragmentShader = /* glsl */ `
 
   varying vec3 vColor;
   varying float vOpacity;
-  varying float vRot;
-  varying float vFrontFactor;
+  varying vec2 vRotCS;
   varying float vBacklit;
 
   void main() {
     vec2 p = gl_PointCoord - vec2(0.5);
-    float r = length(p);
-    if (r > 0.5) discard;
+    if (dot(p, p) > 0.25) discard;
 
-    float cs = cos(vRot);
-    float sn = sin(vRot);
-    vec2 ruv = mat2(cs, -sn, sn, cs) * p + vec2(0.5);
+    vec2 ruv = mat2(vRotCS.x, -vRotCS.y, vRotCS.y, vRotCS.x) * p + vec2(0.5);
 
     // Pre-baked turbulent filamentary dust tendril texture
     float filament = texture2D(uDustMap, ruv).r;
-    float occlusionWeight = mix(0.18, 1.0, vFrontFactor);
-    float alpha = filament * vOpacity * occlusionWeight;
+    float alpha = filament * vOpacity;
     if (alpha < 0.004) discard;
 
     // Deep obsidian-charcoal dust with warm amber backlit scattering on thin wispy edges
     float edgeMask = smoothstep(0.68, 0.16, filament);
     vec3 backlitRim = vec3(0.22, 0.08, 0.03) * vBacklit * edgeMask;
-    gl_FragColor = vec4(vColor + backlitRim, min(alpha, 0.44));
+    gl_FragColor = vec4(vColor + backlitRim, min(alpha, 0.75));
   }
 `;
 
@@ -384,7 +398,7 @@ export const blackHoleHorizonVertexShader = /* glsl */ `
     vNormal = normalize(mat3(modelMatrix) * normal);
     vViewDir = normalize(cameraPosition - wp.xyz);
     // Smoothly materialize inside the galactic nucleus when zooming within 5,500 units
-    vReveal = 1.0 - smoothstep(2400.0, 6200.0, length(cameraPosition));
+    vReveal = 1.0 - smoothstep(2400.0, ${BLACK_HOLE_HIDDEN_BEYOND}.0, length(cameraPosition));
     gl_Position = projectionMatrix * viewMatrix * wp;
   }
 `;
@@ -581,7 +595,8 @@ export const gasDiskFragment = /* glsl */ `
   uniform vec3 glow;
   void main() {
     float r = length(vDisk);
-    if (r > 1.3) discard;
+    float fade = (1. - smoothstep(.58, 1.26, r)) * smoothstep(${GAS_DISK_HIDDEN_WITHIN}., 6800., length(cameraPosition));
+    if (fade <= 0.) discard;
     float turn = pitch * log(1. + 5. * r);
     vec2 spiral = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * vDisk;
     float warp = fbm2(spiral * 9.);
@@ -595,7 +610,6 @@ export const gasDiskFragment = /* glsl */ `
     vec3 col = dust * strands * strands * trail * .88;
     col += glow * exp(-7. * r) * (1.2 + fog * 2.);
     col += vec3(.4, .12, .23) * pow(strands, 4.) * density * .56;
-    float fade = (1. - smoothstep(.58, 1.26, r)) * smoothstep(1500., 6800., length(cameraPosition));
     gl_FragColor = vec4(col, fade);
   }
 `;
