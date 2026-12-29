@@ -113,7 +113,9 @@ export default function GuidedTour({
   const primaryRef = useRef(null);
   const remainingRef = useRef(TOUR_STEP_MS);
   const startedAtRef = useRef(null);
-  const prevIndexRef = useRef(index);
+  // A new tour can open on the stop the previous one was showing, so the index alone is not enough.
+  const stopKey = `${hex}:${index}`;
+  const prevStopRef = useRef(stopKey);
 
   const meta = describeTourStep(index, { range, label, hex, custom, paused });
   const { last } = meta;
@@ -129,8 +131,8 @@ export default function GuidedTour({
   }, []);
 
   useEffect(() => {
-    if (prevIndexRef.current !== index) {
-      prevIndexRef.current = index;
+    if (prevStopRef.current !== stopKey) {
+      prevStopRef.current = stopKey;
       remainingRef.current = TOUR_STEP_MS;
     }
     if (paused || last || hidden) return undefined;
@@ -148,7 +150,7 @@ export default function GuidedTour({
         startedAtRef.current = null;
       }
     };
-  }, [index, move, paused, last, hidden]);
+  }, [index, stopKey, move, paused, last, hidden]);
 
   return (
     <div className="tour">
@@ -166,7 +168,7 @@ export default function GuidedTour({
         style={{ "--tour-step-progress": (index + 1) / CAPTIONS.length }}
       >
         <div
-          key={index}
+          key={stopKey}
           className={last ? "tour-progress-fill done" : "tour-progress-fill"}
           style={
             last
