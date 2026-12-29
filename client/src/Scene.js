@@ -62,6 +62,10 @@ export function getCameraRotateCommand(event) {
   if (!event || !event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return null;
   return ROTATE_BY_ARROW[event.key?.toLowerCase()] ?? null;
 }
+// Default galaxy framing is a little wider than the other views.
+function defaultZoom(aspect, galaxy) {
+  return Math.min(1, Math.max(0.36, aspect / (galaxy ? 1.21 : 0.97)));
+}
 function onCamera(command) {
   window.dispatchEvent(new CustomEvent(CAMERA_EVENT, { detail: command }));
 }
@@ -69,6 +73,7 @@ function onCamera(command) {
 function SceneContent({
   view,
   playing,
+  playback,
   interactive = true,
   focusedPlanetId = null,
   onChildHover,
@@ -96,9 +101,27 @@ function SceneContent({
     // Leave the bottom of the frame for the scale rail, even in portrait.
     const aspect = width / height;
     camera.setViewOffset(width, height, 0, height * (aspect < 0.9 ? 0.126 : 0.066), width, height);
-    camera.zoom = Math.min(1, Math.max(0.36, aspect / (galaxy ? 1.21 : 0.97)));
+    camera.zoom = defaultZoom(aspect, galaxy);
     camera.updateProjectionMatrix();
   }, [camera, size, view, galaxy]);
+
+  // Starting a tour (or auto-explore) on the galaxy view begins from the default framing,
+  // even when the visitor already sits on that galaxy after a preset or pan. `playback` keeps
+  // its identity across Pause and Resume, so resuming keeps the visitor's own camera.
+  useEffect(() => {
+    if (!playback || !galaxy) return;
+    flight.current = null;
+    camera.position.set(...CAMERA.position);
+    camera.zoom = defaultZoom(camera.aspect, true);
+    camera.updateProjectionMatrix();
+    const controls = controlsRef.current;
+    if (controls) {
+      controls.target.set(0, 0, 0);
+      controls.update();
+    } else {
+      camera.lookAt(0, 0, 0);
+    }
+  }, [playback, camera]);
 
   useEffect(() => {
     if (galaxy) {
@@ -118,7 +141,7 @@ function SceneContent({
         }
         return;
       }
-      camera.zoom = Math.min(1, Math.max(0.36, camera.aspect / (galaxy ? 1.21 : 0.97)));
+      camera.zoom = defaultZoom(camera.aspect, galaxy);
       camera.updateProjectionMatrix();
       if (!galaxy) {
         window.dispatchEvent(new CustomEvent(RESET_CAMERA_EVENT));
@@ -152,12 +175,17 @@ function SceneContent({
   }, [camera, galaxy, galaxyId]);
 
   useFrame((_, dt) => {
-    if (playing && !prefersReducedMotion()) {
-      const turn = Math.min(dt, 0.06) * (galaxy ? 0.064 : 0.105);
-      const { x, z } = camera.position;
-      camera.position.x = x * Math.cos(turn) + z * Math.sin(turn);
-      camera.position.z = z * Math.cos(turn) - x * Math.sin(turn);
-      camera.lookAt(0, 0, 0);
+    if (playing) {
+      // Playback owns the camera: a preset flight must not fight the orbit or resume after it.
+      flight.current = null;
+      if (!prefersReducedMotion()) {
+        const turn = Math.min(dt, 0.06) * (galaxy ? 0.064 : 0.105);
+        const { x, z } = camera.position;
+        camera.position.x = x * Math.cos(turn) + z * Math.sin(turn);
+        camera.position.z = z * Math.cos(turn) - x * Math.sin(turn);
+        camera.lookAt(0, 0, 0);
+      }
+      return;
     }
     const f = flight.current;
     const controls = controlsRef.current;
@@ -524,6 +552,7 @@ export default function Scene({ view = "galaxy" }) {
           <SceneContent
             view={view}
             playing={tourPlaying || auto}
+            playback={tour ?? auto}
             interactive={sceneInteractive}
             focusedPlanetId={view === "star" && sceneInteractive ? focusedPlanetId : null}
             onChildHover={setHoveredId}

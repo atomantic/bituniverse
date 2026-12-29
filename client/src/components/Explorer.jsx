@@ -215,6 +215,10 @@ export default function Explorer({
     setWorldsOpen(false);
     onPlanetFocus?.(null);
   }, [range.path, onPlanetFocus]);
+  // Starting a tour or Auto-Explore resets the camera even when the path stays the same.
+  useEffect(() => {
+    if (tourOrAutoActive) setAngle("Oblique");
+  }, [tourOrAutoActive]);
   useEffect(() => {
     if (typeof window === "undefined") return undefined;
     const syncAngle = (event) => {
