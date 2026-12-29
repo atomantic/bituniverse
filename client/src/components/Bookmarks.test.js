@@ -324,3 +324,222 @@ describe("Bookmarks persistence and multi-tab safety", () => {
     expect(saved.map((b) => b.id)).toEqual([100, 200, 300]);
   });
 });
+
+describe("Bookmarks when storage is unavailable", () => {
+  const origLocalStorage = globalThis.localStorage;
+  const quotaError = () => new DOMException("Quota exceeded", "QuotaExceededError");
+  const accessError = () => new DOMException("Access denied", "SecurityError");
+
+  const createStorage = (initial = {}) => {
+    const store = new Map(Object.entries(initial));
+    return {
+      store,
+      getItem: (key) => (store.has(key) ? store.get(key) : null),
+      setItem: (key, value) => {
+        store.set(key, String(value));
+      },
+      removeItem: (key) => {
+        store.delete(key);
+      },
+    };
+  };
+
+  const panelProps = (currentPath) => ({
+    onClose: () => {},
+    currentPath,
+    currentLabel: `Galaxy ${currentPath.split("/").pop()}`,
+  });
+  const rowEntries = (tree) => findElements(tree, (el) => typeof el.type === "function" && el.props?.bookmark);
+  const rowNames = (tree) => rowEntries(tree).map((el) => el.props.bookmark.name || el.props.bookmark.label);
+  const kickerText = (tree) => JSON.stringify(findElements(tree, (el) => el.props?.className === "kicker"));
+  const addButton = (tree) =>
+    findElements(tree, (el) => el.type === "button" && el.props?.className?.includes("bookmark-add"))[0];
+  const undoButton = (tree) => findElements(tree, (el) => el.type === "button" && el.props?.className === "chip")[0];
+  const storedIds = (storage) => JSON.parse(storage.store.get("bituniverse_bookmarks")).map((b) => b.id);
+
+  beforeEach(() => {
+    harness.reset();
+    // Bookmark ids come from Date.now(), so give each call a distinct value.
+    let now = 1000;
+    vi.spyOn(Date, "now").mockImplementation(() => (now += 1000));
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    globalThis.localStorage = origLocalStorage;
+  });
+
+  describe("when writes fail", () => {
+    it("keeps the bookmark after adding and then renaming it", () => {
+      const storage = createStorage();
+      globalThis.localStorage = storage;
+      vi.spyOn(storage, "setItem").mockImplementation(() => {
+        throw quotaError();
+      });
+
+      let tree = harness.render(Bookmarks, panelProps("/galaxy/7"));
+      addButton(tree).props.onClick();
+
+      tree = harness.render(Bookmarks, panelProps("/galaxy/7"));
+      rowEntries(tree)[0].props.onRename(rowEntries(tree)[0].props.bookmark.id, "Home Galaxy");
+
+      tree = harness.render(Bookmarks, panelProps("/galaxy/7"));
+      expect(rowNames(tree)).toEqual(["Home Galaxy"]);
+      expect(kickerText(tree)).toContain("Storage unavailable");
+    });
+
+    it("keeps both bookmarks when a second one is added at a different path", () => {
+      const storage = createStorage();
+      globalThis.localStorage = storage;
+      vi.spyOn(storage, "setItem").mockImplementation(() => {
+        throw quotaError();
+      });
+
+      let tree = harness.render(Bookmarks, panelProps("/galaxy/1"));
+      addButton(tree).props.onClick();
+
+      tree = harness.render(Bookmarks, panelProps("/galaxy/2"));
+      addButton(tree).props.onClick();
+
+      tree = harness.render(Bookmarks, panelProps("/galaxy/2"));
+      expect(rowNames(tree)).toEqual(["Galaxy 2", "Galaxy 1"]);
+      expect(kickerText(tree)).toContain("Storage unavailable");
+    });
+
+    it("keeps every row after removing a bookmark and undoing it", () => {
+      const storage = createStorage();
+      globalThis.localStorage = storage;
+      vi.spyOn(storage, "setItem").mockImplementation(() => {
+        throw quotaError();
+      });
+
+      let tree = harness.render(Bookmarks, panelProps("/galaxy/1"));
+      addButton(tree).props.onClick();
+      tree = harness.render(Bookmarks, panelProps("/galaxy/2"));
+      addButton(tree).props.onClick();
+
+      tree = harness.render(Bookmarks, panelProps("/galaxy/2"));
+      rowEntries(tree)[0].props.onDelete(rowEntries(tree)[0].props.bookmark.id);
+
+      tree = harness.render(Bookmarks, panelProps("/galaxy/2"));
+      expect(rowNames(tree)).toEqual(["Galaxy 1"]);
+      expect(kickerText(tree)).toContain("Storage unavailable");
+
+      undoButton(tree).props.onClick();
+
+      tree = harness.render(Bookmarks, panelProps("/galaxy/2"));
+      expect(rowNames(tree)).toEqual(["Galaxy 2", "Galaxy 1"]);
+      expect(kickerText(tree)).toContain("Storage unavailable");
+    });
+  });
+
+  describe("when reads fail", () => {
+    it("keeps the bookmark after adding and then renaming it", () => {
+      const storage = createStorage({ bituniverse_bookmarks: "[]" });
+      globalThis.localStorage = storage;
+      vi.spyOn(storage, "getItem").mockImplementation(() => {
+        throw accessError();
+      });
+      vi.spyOn(storage, "setItem").mockImplementation(() => {
+        throw accessError();
+      });
+
+      let tree = harness.render(Bookmarks, panelProps("/galaxy/7"));
+      expect(kickerText(tree)).toContain("Storage unavailable");
+
+      addButton(tree).props.onClick();
+
+      tree = harness.render(Bookmarks, panelProps("/galaxy/7"));
+      rowEntries(tree)[0].props.onRename(rowEntries(tree)[0].props.bookmark.id, "Home Galaxy");
+
+      tree = harness.render(Bookmarks, panelProps("/galaxy/7"));
+      expect(rowNames(tree)).toEqual(["Home Galaxy"]);
+      expect(kickerText(tree)).toContain("Storage unavailable");
+    });
+
+    it("keeps both bookmarks and every row through add, delete, and undo", () => {
+      const storage = createStorage();
+      globalThis.localStorage = storage;
+      vi.spyOn(storage, "getItem").mockImplementation(() => {
+        throw accessError();
+      });
+      vi.spyOn(storage, "setItem").mockImplementation(() => {
+        throw accessError();
+      });
+
+      let tree = harness.render(Bookmarks, panelProps("/galaxy/1"));
+      addButton(tree).props.onClick();
+      tree = harness.render(Bookmarks, panelProps("/galaxy/2"));
+      addButton(tree).props.onClick();
+
+      tree = harness.render(Bookmarks, panelProps("/galaxy/2"));
+      expect(rowNames(tree)).toEqual(["Galaxy 2", "Galaxy 1"]);
+      rowEntries(tree)[0].props.onDelete(rowEntries(tree)[0].props.bookmark.id);
+
+      tree = harness.render(Bookmarks, panelProps("/galaxy/2"));
+      expect(rowNames(tree)).toEqual(["Galaxy 1"]);
+      undoButton(tree).props.onClick();
+
+      tree = harness.render(Bookmarks, panelProps("/galaxy/2"));
+      expect(rowNames(tree)).toEqual(["Galaxy 2", "Galaxy 1"]);
+      expect(kickerText(tree)).toContain("Storage unavailable");
+    });
+
+    it("keeps the in-memory list when storage becomes unreadable after mount", () => {
+      const initial = [
+        { id: 100, path: "/galaxy/1", view: "galaxy", label: "Galaxy 1", name: null, timestamp: 1000 },
+      ];
+      const storage = createStorage({ bituniverse_bookmarks: JSON.stringify(initial) });
+      globalThis.localStorage = storage;
+
+      let tree = harness.render(Bookmarks, panelProps("/galaxy/0"));
+      expect(kickerText(tree)).toContain("1 saved");
+
+      vi.spyOn(storage, "getItem").mockImplementation(() => {
+        throw accessError();
+      });
+      vi.spyOn(storage, "setItem").mockImplementation(() => {
+        throw accessError();
+      });
+
+      addButton(tree).props.onClick();
+
+      tree = harness.render(Bookmarks, panelProps("/galaxy/0"));
+      expect(rowNames(tree)).toEqual(["Galaxy 0", "Galaxy 1"]);
+      expect(kickerText(tree)).toContain("Storage unavailable");
+    });
+  });
+
+  it("clears Storage unavailable and resumes merging after a later save succeeds", () => {
+    const storage = createStorage();
+    globalThis.localStorage = storage;
+    const failingSet = vi.spyOn(storage, "setItem").mockImplementation(() => {
+      throw quotaError();
+    });
+
+    let tree = harness.render(Bookmarks, panelProps("/galaxy/1"));
+    addButton(tree).props.onClick();
+    tree = harness.render(Bookmarks, panelProps("/galaxy/1"));
+    expect(kickerText(tree)).toContain("Storage unavailable");
+
+    failingSet.mockRestore();
+
+    tree = harness.render(Bookmarks, panelProps("/galaxy/2"));
+    addButton(tree).props.onClick();
+    tree = harness.render(Bookmarks, panelProps("/galaxy/2"));
+    expect(kickerText(tree)).toContain("2 saved");
+    expect(kickerText(tree)).not.toContain("Storage unavailable");
+    expect(storedIds(storage)).toEqual(rowEntries(tree).map((el) => el.props.bookmark.id).reverse());
+
+    // Another tab writes while storage is healthy again; the next change should merge it in.
+    const fromOtherTab = { id: 5000, path: "/galaxy/9", view: "galaxy", label: "Galaxy 9", name: null, timestamp: 5000 };
+    const storedNow = JSON.parse(storage.store.get("bituniverse_bookmarks"));
+    storage.store.set("bituniverse_bookmarks", JSON.stringify([...storedNow, fromOtherTab]));
+
+    tree = harness.render(Bookmarks, panelProps("/galaxy/8"));
+    addButton(tree).props.onClick();
+
+    expect(storedIds(storage)).toContain(5000);
+    expect(storedIds(storage)).toHaveLength(4);
+  });
+});
