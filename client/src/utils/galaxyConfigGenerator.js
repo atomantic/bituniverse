@@ -1,16 +1,45 @@
 import { hashString } from "./helpers";
 
+function mixSeed(a) {
+  let t = Math.imul(a ^ (a >>> 15), 1 | a);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
 // Deterministic Mulberry32 PRNG for reproducible 1-trillion-galaxy generation
+export class SeededRng {
+  constructor(seedInput) {
+    const seed = typeof seedInput === "number" ? seedInput >>> 0 : hashString(String(seedInput)) >>> 0;
+    this.state = (seed || 0x9e3779b9) | 0;
+  }
+
+  next() {
+    const a = (this.state + 0x6d2b79f5) | 0;
+    this.state = a;
+    return mixSeed(a);
+  }
+
+  fill(buffer) {
+    let state = this.state;
+    for (let i = 0; i < buffer.length; i++) {
+      state = (state + 0x6d2b79f5) | 0;
+      buffer[i] = mixSeed(state);
+    }
+    this.state = state;
+  }
+
+  rewind(draws) {
+    this.state = (this.state - Math.imul(draws, 0x6d2b79f5)) | 0;
+  }
+
+  skip() {
+    this.state = (this.state + 0x6d2b79f5) | 0;
+  }
+}
+
 export function createSeededRng(seedInput) {
-  let a = typeof seedInput === "number" ? seedInput >>> 0 : hashString(String(seedInput)) >>> 0;
-  if (a === 0) a = 0x9e3779b9;
-  return function next() {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+  const rng = new SeededRng(seedInput);
+  return rng.next.bind(rng);
 }
 
 // Curated astrophysical color palettes inspired by real Hubble & JWST deep-space imagery
