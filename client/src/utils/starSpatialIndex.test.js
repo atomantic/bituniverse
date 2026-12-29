@@ -127,6 +127,20 @@ describe("starSpatialIndex", () => {
     expect(galaxy.starSpatialIndex).toBeNull();
     expect(galaxy.stars.geometry.getAttribute("starType")).toBeUndefined();
 
+    // Reference samples from the original generator, spanning all stellar populations.
+    const position = galaxy.stars.geometry.getAttribute("position");
+    const samples = [
+      [0, -1821.4088134765625, -7.703445911407471, 591.400634765625],
+      [58800, 8051.19189453125, 426.886474609375, 3183.943359375],
+      [184800, -4294.01708984375, -581.3301391601562, -6853.9296875],
+      [229600, 3568.49462890625, -32.776126861572266, -4784.81103515625],
+      [252000, 2761.040283203125, 5236.0576171875, 7995.81640625],
+      [279999, 2860.9267578125, -1191.050537109375, -123.93681335449219],
+    ];
+    for (const [index, x, y, z] of samples) {
+      expect([position.getX(index), position.getY(index), position.getZ(index)]).toEqual([x, y, z]);
+    }
+
     const cam = new THREE.PerspectiveCamera(CAMERA.fov, 1280 / 800, 0.05, CAMERA.far);
     cam.position.set(...CAMERA.position);
     cam.lookAt(0, 0, 0);
@@ -141,7 +155,7 @@ describe("starSpatialIndex", () => {
 
     const star = galaxy.pickStar({ clientX: 640, clientY: 400 }, cam, dom, 12);
     expect(galaxy.starSpatialIndex).not.toBeNull();
-    expect(star).not.toBeNull();
+    expect(star?.index).toBe(17781);
     expect(star.starId).toBe(star.index % Number(STARS_PER_GALAXY));
     expect(star.type).toBe(star.starId % starTypes.color.length);
     expect(star.temperature).toBe(starTypes.temperature[star.type]);
@@ -152,7 +166,7 @@ describe("starSpatialIndex", () => {
 
     // Hovering then clicking after the galaxy rotates enters the exact hovered star
     const hovered = galaxy.handleMouseMove({ clientX: 560, clientY: 360 }, cam, dom);
-    expect(hovered).not.toBeNull();
+    expect(hovered?.index).toBe(164430);
     galaxy.update(1.0, cam);
     let clicked = null;
     galaxy.onStarClick = (s) => {
@@ -162,7 +176,16 @@ describe("starSpatialIndex", () => {
     expect(clicked?.index).toBe(hovered.index);
     expect(clicked?.starId).toBe(hovered.starId);
 
+    const ids = galaxy.stars.geometry.getAttribute("starId");
     galaxy.cleanup();
     expect(galaxy.starSpatialIndex).toBeNull();
+
+    const nextGalaxy = new Galaxy(2);
+    const nextIds = nextGalaxy.stars.geometry.getAttribute("starId");
+    expect(nextIds).not.toBe(ids);
+    expect(nextIds.array).toBe(ids.array);
+    expect(nextIds.array[0]).toBe(0);
+    expect(nextIds.array[nextIds.count - 1]).toBe(nextIds.count - 1);
+    nextGalaxy.cleanup();
   });
 });
