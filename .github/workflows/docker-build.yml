@@ -25,10 +25,13 @@ jobs:
           docker buildx create --use --name newbuilder
 
       - name: Build Docker image and push to registry
+        env:
+          IMAGE_REPO: ${{ github.repository }}
+          IMAGE_TAG: ${{ github.ref_name }}
         run: |
           docker buildx build \
             --platform linux/arm64,linux/amd64 \
-            --tag ghcr.io/${{ github.repository }}:${{ github.ref_name }} \
-            --tag ghcr.io/${{ github.repository }}:latest \
+            --tag "ghcr.io/${IMAGE_REPO,,}:${IMAGE_TAG}" \
+            --tag "ghcr.io/${IMAGE_REPO,,}:latest" \
             --output "type=registry" \
             .
