@@ -139,6 +139,27 @@ async function open(path) {
   await act(async () => new Promise((done) => setTimeout(done, 50)));
 }
 
+it("shows a WebGL recovery alert while keeping the tools usable", async () => {
+  await open("/galaxy/5");
+  const canvas = document.querySelector("canvas");
+  const alert = () => document.querySelector('.webgl-error[role="alert"]');
+  const loss = new Event("webglcontextlost", { cancelable: true });
+  expect(alert()).toBeNull();
+
+  await act(async () => canvas.dispatchEvent(loss));
+  expect(loss.defaultPrevented).toBe(true);
+  expect(alert()?.textContent).toMatch(/3D graphics context was lost.*resume automatically.*reload/s);
+
+  await act(async () => document.querySelector('button[aria-label="Tools"]').click());
+  const tools = document.querySelector('dialog[aria-label="Tools"]');
+  expect(tools?.open).toBe(true);
+
+  await act(async () => canvas.dispatchEvent(new Event("webglcontextrestored")));
+  expect(alert()).toBeNull();
+  expect(document.querySelector("canvas")).toBe(canvas);
+  expect(tools.isConnected).toBe(true);
+});
+
 describe("Scene galaxy orbit target reset", () => {
   it("resets orbit target on Next, Previous, and Random galaxy while preserving pan within a galaxy", async () => {
     await open("/galaxy/5");

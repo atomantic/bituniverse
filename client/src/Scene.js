@@ -21,7 +21,7 @@ import AutoExplore from "./components/AutoExplore";
 import Bookmarks from "./components/Bookmarks";
 import ScaleComparison from "./components/ScaleComparison";
 import ControlsOverlay from "./components/ControlsOverlay";
-import CanvasErrorBoundary from "./components/CanvasErrorBoundary";
+import CanvasErrorBoundary, { WebGLAlert } from "./components/CanvasErrorBoundary";
 import Explorer, { Tools, shortcuts } from "./components/Explorer";
 import Inspector from "./components/Inspector";
 import { TOUR_TARGET } from "./components/GuidedTour";
@@ -74,6 +74,7 @@ function SceneContent({
   onChildHover,
   onBitFlip,
   inspectedBit,
+  onContextLostChange,
 }) {
   const { camera, size, pointer, gl } = useThree();
   const controlsRef = useRef();
@@ -83,6 +84,22 @@ function SceneContent({
     flight.current = null;
   }, []);
   const galaxy = view === "galaxy";
+
+  useLayoutEffect(() => {
+    const canvas = gl.domElement;
+    const loseContext = (event) => {
+      event.preventDefault();
+      onContextLostChange(true);
+    };
+    const restoreContext = () => onContextLostChange(false);
+
+    canvas.addEventListener("webglcontextlost", loseContext);
+    canvas.addEventListener("webglcontextrestored", restoreContext);
+    return () => {
+      canvas.removeEventListener("webglcontextlost", loseContext);
+      canvas.removeEventListener("webglcontextrestored", restoreContext);
+    };
+  }, [gl, onContextLostChange]);
 
   useLayoutEffect(() => {
     // R3F starts the pointer at (0,0), which otherwise picks a region in
@@ -288,6 +305,7 @@ export default function Scene({ view = "galaxy" }) {
   const navigate = useNavigate();
   const range = useMemo(() => resolveLocation(view, params), [view, params]);
   const index = HIERARCHY_BY_VIEW[view].depth - 1;
+  const [contextLost, setContextLost] = useState(false);
   const [panel, show] = useState(null);
   const [tour, setTour] = useState(null);
   const [paused, setPaused] = useState(false);
@@ -535,9 +553,16 @@ export default function Scene({ view = "galaxy" }) {
             onChildHover={handleChildHover}
             onBitFlip={handleBitFlip}
             inspectedBit={view === "string" && panel === "info" ? inspectedBit : null}
+            onContextLostChange={setContextLost}
           />
         </Canvas>
       </CanvasErrorBoundary>
+      {contextLost && (
+        <WebGLAlert>
+          The 3D graphics context was lost. The view will resume automatically if the browser
+          restores it. If it stays blank, reload the page. The other tools still work.
+        </WebGLAlert>
+      )}
       <div key={view} className="arrival" />
       <Explorer
         {...{ index, range, title, detail, move, step, random, show, auto, onCamera }}
