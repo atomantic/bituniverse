@@ -317,7 +317,7 @@ export function BitcoinKeySingularity({
 }
 
 // Surrounding Quantum Foam of 500 interactive sibling Bitcoin private keys inside this Quark
-function SiblingKeyField({
+export function SiblingKeyField({
   seedVal,
   activeStringId,
   meshRef,
@@ -392,14 +392,9 @@ function SiblingKeyField({
     if (meshRef.current.instanceColor) meshRef.current.instanceColor.needsUpdate = true;
   }, [nodes, activeStringId, dummy]);
 
-  useEffect(
-    () => () => {
-      geo.dispose();
-      mat.dispose();
-      fluxGeo.dispose();
-    },
-    [geo, mat, fluxGeo]
-  );
+  useEffect(() => () => geo.dispose(), [geo]);
+  useEffect(() => () => mat.dispose(), [mat]);
+  useEffect(() => () => fluxGeo.dispose(), [fluxGeo]);
 
   useInstancedHoverColor(
     meshRef,

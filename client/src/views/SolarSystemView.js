@@ -213,7 +213,7 @@ function AsteroidBelt({ seed, starColor }) {
 }
 
 // Living boiling photosphere star + volumetric corona + prominence loops
-function LivingStar({ starColor, seed, isHovered, onHover, onUnhover }) {
+export function LivingStar({ starColor, seed, isHovered, onHover, onUnhover }) {
   const starRef = useRef();
   const flareGroupRef = useRef();
   const colorObj = useMemo(() => new THREE.Color(starColor), [starColor]);
@@ -291,15 +291,10 @@ function LivingStar({ starColor, seed, isHovered, onHover, onUnhover }) {
     });
   }, [seed]);
 
-  useEffect(
-    () => () => {
-      photosphereMat.dispose();
-      innerCoronaMat.dispose();
-      outerCoronaMat.dispose();
-      prominences.forEach((p) => p.geo.dispose());
-    },
-    [photosphereMat, innerCoronaMat, outerCoronaMat, prominences]
-  );
+  useEffect(() => () => photosphereMat.dispose(), [photosphereMat]);
+  useEffect(() => () => innerCoronaMat.dispose(), [innerCoronaMat]);
+  useEffect(() => () => outerCoronaMat.dispose(), [outerCoronaMat]);
+  useEffect(() => () => prominences.forEach((p) => p.geo.dispose()), [prominences]);
 
   useFrame(({ clock }, delta) => {
     const t = motionTime(clock);
