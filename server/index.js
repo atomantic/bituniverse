@@ -76,7 +76,9 @@ async function resolveStaticFile(buildDir, requestPath) {
 function acceptsGzip(header = "") {
   let wildcard = false;
   for (const entry of header.toLowerCase().split(",")) {
-    const [coding, weight] = entry.trim().split(/\s*;\s*/);
+    const [codingPart, weightPart] = entry.split(";", 2);
+    const coding = codingPart.trim();
+    const weight = weightPart?.trim();
     const quality = weight === undefined ? 1 : Number(weight.match(/^q=(\d(?:\.\d{0,3})?)$/)?.[1]);
     const accepted = quality > 0 && quality <= 1;
     if (coding === "gzip") return accepted;

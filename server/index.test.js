@@ -243,6 +243,21 @@ describe("createAppServer", () => {
     assert.equal(compressed.headers.vary, "Accept-Encoding");
     assert.deepEqual(gunzipSync(compressed.bytes), original);
 
+    const spacedParameter = await sendRequest(port, {
+      path,
+      headers: { "Accept-Encoding": "gzip ; q=0.8" },
+    });
+    assert.equal(spacedParameter.headers["content-encoding"], "gzip");
+    assert.deepEqual(gunzipSync(spacedParameter.bytes), original);
+
+    const longValidHeader = `br, ${Array.from({ length: 128 }, (_, index) => `x-${index}`).join(", ")}, gzip ; q=0.8`;
+    const longHeaderResponse = await sendRequest(port, {
+      path,
+      headers: { "Accept-Encoding": longValidHeader },
+    });
+    assert.equal(longHeaderResponse.headers["content-encoding"], "gzip");
+    assert.deepEqual(gunzipSync(longHeaderResponse.bytes), original);
+
     const wildcard = await sendRequest(port, { path, headers: { "Accept-Encoding": "*" } });
     assert.equal(wildcard.headers["content-encoding"], "gzip");
     for (const headers of [{}, { "Accept-Encoding": "gzip;q=0, *" }, { "Accept-Encoding": "br" }]) {
