@@ -562,3 +562,54 @@ describe("Bookmarks when storage is unavailable", () => {
     expect(storedIds(storage)).toHaveLength(4);
   });
 });
+
+describe("Bookmarks with malformed stored entries", () => {
+  const origLocalStorage = globalThis.localStorage;
+  const panelProps = {
+    onClose: () => {},
+    currentPath: "/galaxy/0",
+    currentLabel: "Galaxy 0",
+  };
+  const rowBookmarks = (tree) =>
+    findElements(tree, (el) => typeof el.type === "function" && el.props?.bookmark).map((el) => el.props.bookmark);
+
+  beforeEach(() => {
+    harness.reset();
+  });
+
+  afterEach(() => {
+    globalThis.localStorage = origLocalStorage;
+  });
+
+  it("renders only valid entries from mixed corrupt storage and does not write on open", () => {
+    const valid = { id: 1, path: "/galaxy/3", label: "Galaxy 3", name: null, timestamp: 1000 };
+    const raw = JSON.stringify([null, 42, {}, valid]);
+    const storage = createMockStorage({ bituniverse_bookmarks: raw });
+    globalThis.localStorage = storage;
+
+    const tree = harness.render(Bookmarks, panelProps);
+
+    expect(rowBookmarks(tree)).toEqual([valid]);
+    expect(storage.setItem).not.toHaveBeenCalled();
+    expect(storage.store.get("bituniverse_bookmarks")).toBe(raw);
+  });
+
+  it("drops entries with an invalid path, label, id or array shape, and coerces name and timestamp", () => {
+    const coerced = { id: 2, path: "/galaxy/4", label: "Galaxy 4", name: 5, timestamp: "soon" };
+    const storage = createMockStorage({
+      bituniverse_bookmarks: JSON.stringify([
+        { id: 3, path: "galaxy/5", label: "Galaxy 5", name: null, timestamp: 1 },
+        { id: 4, path: "/galaxy/6", name: null, timestamp: 1 },
+        { id: null, path: "/galaxy/7", label: "Galaxy 7", name: null, timestamp: 1 },
+        [{ id: 5, path: "/galaxy/8", label: "Galaxy 8" }],
+        coerced,
+      ]),
+    });
+    globalThis.localStorage = storage;
+
+    const tree = harness.render(Bookmarks, panelProps);
+
+    expect(rowBookmarks(tree)).toEqual([{ ...coerced, name: null, timestamp: 0 }]);
+    expect(storage.setItem).not.toHaveBeenCalled();
+  });
+});
