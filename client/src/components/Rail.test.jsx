@@ -102,6 +102,38 @@ describe("Rail", () => {
     });
   });
 
+  it("moves focus with the arrow keys, Home and End, consuming boundary presses", () => {
+    const move = vi.fn();
+    act(() => {
+      root.render(<Rail index={0} move={move} />);
+    });
+    const buttons = container.querySelectorAll(".track button");
+    const last = buttons.length - 1;
+    act(() => buttons[0].focus());
+
+    for (const [key, target] of [
+      ["ArrowLeft", 0],
+      ["ArrowRight", 1],
+      ["ArrowRight", 2],
+      ["ArrowLeft", 1],
+      ["End", last],
+      ["ArrowRight", last],
+      ["Home", 0],
+    ]) {
+      const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+      act(() => {
+        document.activeElement.dispatchEvent(event);
+      });
+      expect(event.defaultPrevented).toBe(true);
+      expect(document.activeElement).toBe(buttons[target]);
+      expect(buttons[target].tabIndex).toBe(0);
+    }
+    expect(move).not.toHaveBeenCalled();
+
+    act(() => buttons[3].click());
+    expect(move).toHaveBeenCalledWith(3);
+  });
+
   it("removes the resize listener on unmount", () => {
     const addSpy = vi.spyOn(window, "addEventListener");
     const removeSpy = vi.spyOn(window, "removeEventListener");
