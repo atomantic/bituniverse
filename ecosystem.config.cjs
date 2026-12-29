@@ -20,6 +20,9 @@ module.exports = {
         PORT: PORTS.API,
         HOST: '0.0.0.0'
       },
+      // PM2 sends SIGKILL 1.6 s after SIGINT by default, which would cut off the
+      // server's 5 s graceful drain. Keep this above that drain limit.
+      kill_timeout: 8000,
       watch: false
     },
     {

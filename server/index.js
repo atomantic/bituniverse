@@ -221,20 +221,64 @@ export function createAppServer({ buildDir = DEFAULT_BUILD_DIR } = {}) {
   });
 }
 
+const SHUTDOWN_TIMEOUT_MS = 5000;
+
+// Returns an idempotent shutdown function. Stops accepting connections, closes
+// keep-alive sockets once their last response finishes, and force-closes
+// whatever is still open after timeoutMs so a stalled client cannot hold the process.
+export function createShutdownHandler(server, { timeoutMs = SHUTDOWN_TIMEOUT_MS, exit = process.exit } = {}) {
+  let shuttingDown = false;
+
+  server.on("request", (req, res) => {
+    if (shuttingDown) res.setHeader("Connection", "close");
+    // A socket busy when shutdown began is idle after this response and would
+    // otherwise keep server.close() waiting for the keep-alive timeout.
+    res.once("finish", () => {
+      if (shuttingDown) req.socket.end();
+    });
+  });
+
+  return function shutdown() {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    let exited = false;
+    const finish = () => {
+      if (exited) return;
+      exited = true;
+      clearTimeout(timer);
+      exit(0);
+    };
+    const timer = setTimeout(() => {
+      server.closeAllConnections?.();
+      finish();
+    }, timeoutMs);
+    timer.unref();
+    server.close(finish);
+    server.closeIdleConnections?.();
+  };
+}
+
 const isDirectRun =
   process.argv[1] &&
   path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
 if (isDirectRun) {
   const PORT = process.env.PORT || 3233;
+  const HOST = process.env.HOST;
   if (!fs.existsSync(path.join(DEFAULT_BUILD_DIR, "index.html"))) {
     console.error("Client build not found. Run: npm run build --prefix client");
   }
   const server = createAppServer();
-  server.listen(PORT, process.env.HOST, () => {
+  server.on("error", (err) => {
+    const where = HOST ? `${HOST}:${PORT}` : `port ${PORT}`;
+    console.error(`Failed to listen on ${where}: ${err.message}`);
+    process.exit(1);
+  });
+  server.listen(PORT, HOST, () => {
     console.log(`🚀 bituniverse server listening on port ${PORT}`);
   });
+  const shutdown = createShutdownHandler(server);
   for (const signal of ["SIGINT", "SIGTERM"]) {
-    process.on(signal, () => process.exit(0));
+    process.on(signal, shutdown);
   }
 }

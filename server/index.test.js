@@ -5,11 +5,16 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
+import net from "node:net";
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { randomBytes } from "node:crypto";
 import { gunzipSync } from "node:zlib";
-import { createAppServer } from "./index.js";
+import { createAppServer, createShutdownHandler } from "./index.js";
 
-function sendRequest(port, { method = "GET", path: reqPath = "/", headers = {} } = {}) {
+const SERVER_ENTRY = fileURLToPath(new URL("./index.js", import.meta.url));
+
+function sendRequest(port, { method = "GET", path: reqPath = "/", headers = {}, agent } = {}) {
   return new Promise((resolve, reject) => {
     const req = http.request(
       {
@@ -18,6 +23,7 @@ function sendRequest(port, { method = "GET", path: reqPath = "/", headers = {} }
         method,
         path: reqPath,
         headers,
+        agent,
       },
       (res) => {
         const chunks = [];
@@ -389,5 +395,167 @@ describe("createAppServer", () => {
     });
     assert.equal(stale.status, 200);
     assert.equal(stale.body, "console.log('app');");
+  });
+});
+
+function listen(server, port = 0) {
+  return new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, "127.0.0.1", () => resolve(server.address().port));
+  });
+}
+
+function closeServer(server) {
+  return new Promise((resolve) => server.close(() => resolve()));
+}
+
+async function freePort() {
+  const probe = net.createServer();
+  const port = await listen(probe);
+  await closeServer(probe);
+  return port;
+}
+
+// Spawns server/index.js on a real port. Output is collected and waitFor()
+// resolves as soon as a matching line arrives, so tests never sleep.
+function spawnServer(port) {
+  const child = spawn(process.execPath, [SERVER_ENTRY], {
+    env: { ...process.env, HOST: "127.0.0.1", PORT: String(port) },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  const output = { stdout: "", stderr: "" };
+  const listeners = new Set();
+  const notify = () => listeners.forEach((fn) => fn());
+  child.stdout.on("data", (chunk) => { output.stdout += chunk; notify(); });
+  child.stderr.on("data", (chunk) => { output.stderr += chunk; notify(); });
+  const exited = new Promise((resolve, reject) => {
+    child.once("error", reject);
+    child.once("exit", (code, signal) => resolve({ code, signal }));
+  });
+  const waitFor = (pattern) => new Promise((resolve, reject) => {
+    const check = () => {
+      if (pattern.test(output.stdout) || pattern.test(output.stderr)) {
+        listeners.delete(check);
+        resolve();
+      }
+    };
+    const onExit = () => reject(new Error(`server exited before printing ${pattern}`));
+    listeners.add(check);
+    exited.then(onExit);
+    check();
+  });
+  return { child, exited, output, waitFor };
+}
+
+function killChild(child) {
+  if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+}
+
+function withTimeout(promise, ms, label) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`timed out waiting for ${label}`)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+describe("server/index.js as a process", () => {
+  it("exits 1 with a clear message when the port is already in use", { timeout: 8000 }, async () => {
+    const blocker = net.createServer();
+    const port = await listen(blocker);
+    const proc = spawnServer(port);
+    try {
+      const { code } = await withTimeout(proc.exited, 5000, "exit");
+      assert.equal(code, 1);
+      assert.match(proc.output.stderr, new RegExp(`Failed to listen on 127\\.0\\.0\\.1:${port}: listen EADDRINUSE`));
+      assert.doesNotMatch(proc.output.stderr, /Unhandled 'error' event/);
+    } finally {
+      killChild(proc.child);
+      await closeServer(blocker);
+    }
+  });
+
+  for (const signal of ["SIGTERM", "SIGINT"]) {
+    it(`exits 0 on ${signal} and refuses new connections afterwards`, { timeout: 8000 }, async () => {
+      const port = await freePort();
+      const proc = spawnServer(port);
+      try {
+        await withTimeout(proc.waitFor(new RegExp(`listening on port ${port}`)), 5000, "listening line");
+        const before = await sendRequest(port, { path: "/" });
+        assert.equal(before.status, 404);
+
+        proc.child.kill(signal);
+        const { code, signal: exitSignal } = await withTimeout(proc.exited, 5000, "exit");
+        assert.equal(code, 0);
+        assert.equal(exitSignal, null);
+
+        await assert.rejects(sendRequest(port, { path: "/" }), { code: "ECONNREFUSED" });
+      } finally {
+        killChild(proc.child);
+      }
+    });
+  }
+});
+
+describe("createShutdownHandler", () => {
+  it("lets an in-flight response finish, closes its keep-alive socket, and exits 0 once", { timeout: 3000 }, async () => {
+    // The keep-alive timeout is 5 s, so finishing well inside 3 s shows the socket was closed by shutdown.
+    let markArrived;
+    const arrived = new Promise((resolve) => { markArrived = resolve; });
+    let release;
+    const released = new Promise((resolve) => { release = resolve; });
+    const server = http.createServer((req, res) => {
+      markArrived();
+      released.then(() => res.end("done"));
+    });
+    const port = await listen(server);
+    const agent = new http.Agent({ keepAlive: true });
+    const exitCalls = [];
+    let markExited;
+    const exited = new Promise((resolve) => { markExited = resolve; });
+    const shutdown = createShutdownHandler(server, {
+      timeoutMs: 10_000,
+      exit: (code) => { exitCalls.push(code); markExited(); },
+    });
+    try {
+      const pending = sendRequest(port, { path: "/slow", agent });
+      await arrived;
+      shutdown();
+      shutdown();
+      release();
+
+      const res = await pending;
+      assert.equal(res.status, 200);
+      assert.equal(res.body, "done");
+      await exited;
+      assert.deepEqual(exitCalls, [0]);
+    } finally {
+      agent.destroy();
+      server.closeAllConnections();
+      await closeServer(server);
+    }
+  });
+
+  it("forces exit after the timeout when a client stalls", { timeout: 5000 }, async () => {
+    const server = http.createServer(() => {});
+    const port = await listen(server);
+    const exitCalls = [];
+    let markExited;
+    const exited = new Promise((resolve) => { markExited = resolve; });
+    const shutdown = createShutdownHandler(server, {
+      timeoutMs: 200,
+      exit: (code) => { exitCalls.push(code); markExited(); },
+    });
+    const stalled = sendRequest(port, { path: "/stall" }).catch(() => {});
+    try {
+      await new Promise((resolve) => server.once("request", resolve));
+      shutdown();
+      await withTimeout(exited, 3000, "forced exit");
+      assert.deepEqual(exitCalls, [0]);
+    } finally {
+      server.closeAllConnections();
+      await stalled;
+      await closeServer(server);
+    }
   });
 });
