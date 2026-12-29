@@ -70,11 +70,20 @@ if (variant) {
   process.exit(0);
 }
 
-const samples = ["baseline", "current"].map((name) => JSON.parse(execFileSync(
-  process.execPath,
-  [fileURLToPath(import.meta.url), baselineRef, name],
-  { encoding: "utf8" },
-)));
+const baselineSamples = [];
+const currentSamples = [];
+// Reverse the order on the second pass to balance host load and thermal drift.
+for (const [name, destination] of [
+  ["baseline", baselineSamples], ["current", currentSamples],
+  ["current", currentSamples], ["baseline", baselineSamples],
+]) {
+  destination.push(...JSON.parse(execFileSync(
+    process.execPath,
+    [fileURLToPath(import.meta.url), baselineRef, name],
+    { encoding: "utf8" },
+  )));
+}
+const samples = [baselineSamples, currentSamples];
 
 for (const [metric, label] of [["elapsed", "Wall time"], ["cpu", "Main-thread CPU"]]) {
   const [before, after] = samples.map((runs) => runs.reduce((sum, run) => sum + run[metric], 0) / runs.length);

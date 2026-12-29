@@ -186,6 +186,30 @@ function computeSpiralPoint(cfg, rNorm, armIndex, angularJitter, radialJitter, o
   out.warp = cfg.warpAmplitude * rNorm * rNorm * Math.sin(theta - cfg.warpPhase);
 }
 
+class BufferedStarRng {
+  constructor(source) {
+    this.source = source;
+    this.buffer = new Float64Array(1024);
+    this.index = this.buffer.length;
+  }
+
+  next() {
+    if (this.index === this.buffer.length) {
+      this.source.fill(this.buffer);
+      this.index = 0;
+    }
+    return this.buffer[this.index++];
+  }
+
+  skip() {
+    this.next();
+  }
+
+  finish() {
+    this.source.rewind(this.buffer.length - this.index);
+  }
+}
+
 function writeWhitenedColor(colors, palette, base, amount, dest) {
   const r = palette[base];
   const g = palette[base + 1];
@@ -211,10 +235,12 @@ function generateBulgeStars(data, bulgeCount) {
   const barCount = cfg.barLength > 0 ? Math.floor(bulgeCount * 0.45) : 0;
   const sphereBulgeEnd = bulgeCount - barCount;
 
+  // u is sampled in [-1, 1), so 1 - u * u is nonnegative.
+
   for (let idx = 0; idx < sphereBulgeEnd; idx++) {
     const u = rng.next() * 2 - 1;
     const phi = rng.next() * Math.PI * 2;
-    const sinT = Math.sqrt(Math.max(0, 1 - u * u));
+    const sinT = Math.sqrt(1 - u * u);
     const radial = Math.pow(rng.next(), 1.55) * 1.48;
 
     let x = sinT * Math.cos(phi) * cfg.bulgeRadius * radial;
@@ -232,7 +258,7 @@ function generateBulgeStars(data, bulgeCount) {
       z *= pushScale;
     }
 
-    const base = Math.floor(rng.next() * bulgeColorCount) * 3;
+    const base = (rng.next() * bulgeColorCount | 0) * 3;
     writeWhitenedColor(colors, bulgePalette, base, Math.max(0, 0.35 - radial * 0.32), idx * 3);
 
     const isBright = rng.next() < 0.008;
@@ -251,7 +277,7 @@ function generateBulgeStars(data, bulgeCount) {
     const across = seededGaussian(rng) * cfg.bulgeRadius * 0.24 * taper;
     const y = seededGaussian(rng) * cfg.bulgeHeight * 0.36 * taper;
 
-    const base = Math.floor(rng.next() * bulgeColorCount) * 3;
+    const base = (rng.next() * bulgeColorCount | 0) * 3;
     writeWhitenedColor(colors, bulgePalette, base, (1.0 - tNorm) * 0.25, idx * 3);
     const isBright = rng.next() < 0.008;
     const sizeDraw = rng.next();
@@ -263,7 +289,7 @@ function generateBulgeStars(data, bulgeCount) {
 
 // 2) Thin Disk Logarithmic Spiral Arms & Secondary Feather Spurs (~45%)
 function generateArmStars(data, start, end) {
-  const { cfg, rng, colors, bulgePalette, armPalette, bulgeColorCount, armColorCount } = data;
+  const { cfg, rng, colors, bulgePalette, armPalette, bulgeColorCount, armColorCount, whiteArmPalette } = data;
   const pt = { x: 0, z: 0, warp: 0 };
   const armCount = cfg.arms;
   let armIdx = 0;
@@ -300,16 +326,12 @@ function generateArmStars(data, start, end) {
     const ridgeCloseness = Math.exp(-Math.abs(angularJitter) * 4.2);
     const armRidge = ridgeCloseness > 0.42 && rng.next() < 0.75;
     const warm = !armRidge && rng.next() < 0.28;
-    const palette = warm ? bulgePalette : armPalette;
-    const base = Math.floor(rng.next() * (warm ? bulgeColorCount : armColorCount)) * 3;
+    const base = (rng.next() * (warm ? bulgeColorCount : armColorCount) | 0) * 3;
     const i3 = idx * 3;
-    if (armRidge || warm) {
-      colors[i3] = palette[base];
-      colors[i3 + 1] = palette[base + 1];
-      colors[i3 + 2] = palette[base + 2];
-    } else {
-      writeWhitenedColor(colors, palette, base, 0.35, i3);
-    }
+    const starPalette = warm ? bulgePalette : armRidge ? armPalette : whiteArmPalette;
+    colors[i3] = starPalette[base];
+    colors[i3 + 1] = starPalette[base + 1];
+    colors[i3 + 2] = starPalette[base + 2];
     rng.skip();
 
     const isHero = ridgeCloseness > 0.52 && rng.next() < 0.014;
@@ -338,8 +360,8 @@ function generateThickDiskStars(data, start, end) {
     const scaleH = cfg.thickDiskHeight * (1.05 - 0.35 * rNorm) + cfg.outerFlare * 0.65 * rNorm * rNorm;
     const y = seededGaussian(rng) * scaleH + warp;
 
-    const warmBase = Math.floor(rng.next() * bulgeColorCount) * 3;
-    const coolBase = Math.floor(rng.next() * armColorCount) * 3;
+    const warmBase = (rng.next() * bulgeColorCount | 0) * 3;
+    const coolBase = (rng.next() * armColorCount | 0) * 3;
     const blend = rNorm * 0.55;
     const i3 = idx * 3;
     for (let channel = 0; channel < 3; channel++) {
@@ -356,14 +378,14 @@ function generateThickDiskStars(data, start, end) {
 
 // 4) H-II Starburst Cluster Pearls (~8%)
 function generateKnotStars(data, start, end, knots, knotPalette) {
-  const { rng, colors, armPalette, armColorCount } = data;
+  const { rng, colors, knotArmPalette, armColorCount } = data;
+  let knotIndex = 0;
   for (let idx = start; idx < end; idx++) {
-    const knotIndex = (idx - start) % knots.length;
     const knot = knots[knotIndex];
     const rad = Math.pow(rng.next(), 1.45) * knot.radius;
     const u = rng.next() * 2 - 1;
     const phi = rng.next() * Math.PI * 2;
-    const sinT = Math.sqrt(Math.max(0, 1 - u * u));
+    const sinT = Math.sqrt(1 - u * u);
 
     const x = knot.x + sinT * Math.cos(phi) * rad;
     const y = knot.y + u * rad * 0.72;
@@ -372,7 +394,11 @@ function generateKnotStars(data, start, end, knots, knotPalette) {
     if (rng.next() < 0.62) {
       writeWhitenedColor(colors, knotPalette, knotIndex * 3, rng.next() * 0.28, idx * 3);
     } else {
-      writeWhitenedColor(colors, armPalette, Math.floor(rng.next() * armColorCount) * 3, 0.25, idx * 3);
+      const base = (rng.next() * armColorCount | 0) * 3;
+      const i3 = idx * 3;
+      colors[i3] = knotArmPalette[base];
+      colors[i3 + 1] = knotArmPalette[base + 1];
+      colors[i3 + 2] = knotArmPalette[base + 2];
     }
 
     const isHero = rng.next() < 0.02;
@@ -380,6 +406,7 @@ function generateKnotStars(data, start, end, knots, knotPalette) {
     const size = isHero ? 7.2 + sizeDraw * 4.2 : 2.3 + Math.pow(sizeDraw, 1.9) * 4.2;
     rng.skip();
     writeStar(data, idx, x, y, z, size, isHero ? 0.78 : 0, rng.next());
+    if (++knotIndex === knots.length) knotIndex = 0;
   }
 }
 
@@ -402,14 +429,14 @@ function generateGlobularStars(data, start, total) {
     for (let s = 0; s < perCluster && idx < total; s++, idx++) {
       const u = rng.next() * 2 - 1;
       const phi = rng.next() * Math.PI * 2;
-      const sinT = Math.sqrt(Math.max(0, 1 - u * u));
+      const sinT = Math.sqrt(1 - u * u);
       const r = Math.pow(rng.next(), 2.25) * clusterRadius;
 
       const x = cx + sinT * Math.cos(phi) * r;
       const y = cy + u * r;
       const z = cz + sinT * Math.sin(phi) * r;
 
-      const base = Math.floor(rng.next() * bulgeColorCount) * 3;
+      const base = (rng.next() * bulgeColorCount | 0) * 3;
       writeWhitenedColor(colors, bulgePalette, base, Math.max(0, 0.45 - (r / clusterRadius) * 0.42), idx * 3);
       // Keep cluster cores silky round (no large square diffraction spikes on globulars)
       writeStar(data, idx, x, y, z, s === 0 ? 5.2 : 1.85 + rng.next() * 2.4, 0, rng.next());
@@ -420,11 +447,11 @@ function generateGlobularStars(data, start, total) {
 
 // 6) Diffuse 3D Spherical Stellar Halo (remaining ~5%)
 function generateHaloStars(data, start, total) {
-  const { cfg, rng, colors, bulgePalette, armPalette, bulgeColorCount, armColorCount } = data;
+  const { cfg, rng, colors, haloBulgePalette, haloArmPalette, bulgeColorCount, armColorCount } = data;
   for (let idx = start; idx < total; idx++) {
     const u = rng.next() * 2 - 1;
     const phi = rng.next() * Math.PI * 2;
-    const sinT = Math.sqrt(Math.max(0, 1 - u * u));
+    const sinT = Math.sqrt(1 - u * u);
     const r = cfg.bulgeRadius * 0.9 + Math.pow(rng.next(), 0.85) * cfg.diskRadius * 1.18;
 
     const x = sinT * Math.cos(phi) * r;
@@ -432,12 +459,12 @@ function generateHaloStars(data, start, total) {
     const z = sinT * Math.sin(phi) * r;
 
     const warm = rng.next() < 0.65;
-    const palette = warm ? bulgePalette : armPalette;
-    const base = Math.floor(rng.next() * (warm ? bulgeColorCount : armColorCount)) * 3;
+    const palette = warm ? haloBulgePalette : haloArmPalette;
+    const base = (rng.next() * (warm ? bulgeColorCount : armColorCount) | 0) * 3;
     const i3 = idx * 3;
-    colors[i3] = palette[base] * 0.72;
-    colors[i3 + 1] = palette[base + 1] * 0.72;
-    colors[i3 + 2] = palette[base + 2] * 0.72;
+    colors[i3] = palette[base];
+    colors[i3 + 1] = palette[base + 1];
+    colors[i3 + 2] = palette[base + 2];
     writeStar(data, idx, x, y, z, 1.7 + rng.next() * 2.5, 0, rng.next());
   }
 }
@@ -713,7 +740,7 @@ export class Galaxy {
   // -------------------------------------------------------------------------
   generateStarData() {
     const cfg = this.config;
-    const rng = this.rng;
+    const rng = new BufferedStarRng(this.rng);
     const total = this.totalStars;
 
     const positions = new Float32Array(total * 3);
@@ -732,6 +759,10 @@ export class Galaxy {
     const data = {
       cfg, rng, positions, colors, sizes, spikes, twinkles,
       bulgePalette, armPalette, bulgeColorCount, armColorCount,
+      whiteArmPalette: armPalette.map((channel) => channel + (1 - channel) * 0.35),
+      knotArmPalette: armPalette.map((channel) => channel + (1 - channel) * 0.25),
+      haloBulgePalette: bulgePalette.map((channel) => channel * 0.72),
+      haloArmPalette: armPalette.map((channel) => channel * 0.72),
       // Gravitational tidal evacuation radius around the central black hole.
       bhCavity: 380 * cfg.blackHoleScale,
     };
@@ -747,6 +778,8 @@ export class Galaxy {
     generateKnotStars(data, diskEnd, knotEnd, knots, knotPalette);
     const haloStart = generateGlobularStars(data, knotEnd, total);
     generateHaloStars(data, haloStart, total);
+
+    rng.finish();
 
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
