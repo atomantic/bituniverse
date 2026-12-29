@@ -38,7 +38,6 @@ const LEVEL_CONFIG = {
     childParam: "areaId",
     childLabel: "Area",
     keysText: "~10⁴⁰ keys",
-    scaleUnit: "km",
     slabW: 36,
     slabD: 22,
     amp: 4.4,
@@ -56,7 +55,6 @@ const LEVEL_CONFIG = {
     childParam: "groundId",
     childLabel: "Ground",
     keysText: "~10³³ keys",
-    scaleUnit: "m",
     slabW: 30,
     slabD: 18,
     amp: 2.6,
@@ -74,7 +72,6 @@ const LEVEL_CONFIG = {
     childParam: "grainId",
     childLabel: "Grain",
     keysText: "~10²⁶ keys",
-    scaleUnit: "mm",
     slabW: 24,
     slabD: 14,
     amp: 1.15,
@@ -535,8 +532,6 @@ export default function TerrainTileView({
       }),
     [seedVal, cfg, gridCols, gridRows]
   );
-
-  useEffect(() => () => { document.body.style.cursor = "default"; }, []);
 
   const handleChildClick = useCallback(
     (idx) => {

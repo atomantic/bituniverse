@@ -5,7 +5,11 @@ import React, {
   useMemo,
   useRef,
 } from "react";
-import { createSeededRandom, prefersReducedMotion } from "../../utils/sceneKit";
+import { createSeededRandom, motionTime, prefersReducedMotion } from "../../utils/sceneKit";
+import {
+  quantumFieldVertexShader,
+  quantumFieldFragmentShader,
+} from "../../shaders/CosmicShaders";
 import { createRoot } from "react-dom/client";
 import * as THREE from "three";
 import { OrbitControls as ThreeOrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -148,6 +152,53 @@ export const Stars = forwardRef(function Stars(
 
   return <points ref={ref} geometry={geometry} material={material} />;
 });
+
+/**
+ * Translucent shimmering quantum field sphere shared by the deep-zoom atom, quark
+ * and key views. Time follows motionTime(clock), so reduced motion freezes it.
+ */
+export function QuantumFieldShell({
+  radius,
+  segments = 48,
+  scale,
+  colorA,
+  colorB,
+  pulseAmp,
+  opacity,
+  side = THREE.DoubleSide,
+}) {
+  const mat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: quantumFieldVertexShader,
+        fragmentShader: quantumFieldFragmentShader,
+        uniforms: {
+          colorA: { value: new THREE.Color(colorA) },
+          colorB: { value: new THREE.Color(colorB) },
+          time: { value: 0 },
+          pulseAmp: { value: pulseAmp },
+          opacity: { value: opacity },
+        },
+        transparent: true,
+        side,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+    [colorA, colorB, pulseAmp, opacity, side]
+  );
+
+  useEffect(() => () => mat.dispose(), [mat]);
+
+  useFrame(({ clock }) => {
+    mat.uniforms.time.value = motionTime(clock);
+  });
+
+  return (
+    <mesh material={mat} scale={scale}>
+      <sphereGeometry args={[radius, segments, segments]} />
+    </mesh>
+  );
+}
 
 /**
  * Thin React Three Fiber wrapper around three/examples/jsm/controls/OrbitControls.

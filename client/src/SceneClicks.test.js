@@ -60,10 +60,15 @@ beforeAll(() => {
   );
   HTMLCanvasElement.prototype.getContext = () => context;
 });
-afterEach(async () => {
-  await act(async () => root?.unmount());
+async function close() {
+  if (root) {
+    const current = root;
+    root = null;
+    await act(async () => current.unmount());
+  }
   document.body.innerHTML = "";
-});
+}
+afterEach(close);
 
 function fire(type, x, y) {
   const event = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y, button: 0 });
@@ -87,10 +92,13 @@ const clickButton = (label) => act(async () => {
 });
 
 async function open(path) {
+  await close();
   window.history.replaceState(null, "", path);
   root = createRoot(document.body.appendChild(document.createElement("div")));
   await act(async () => root.render(<App />));
   await act(async () => new Promise((done) => setTimeout(done, 100)));
+  expect(document.querySelectorAll(".stage").length).toBe(1);
+  expect(document.querySelectorAll("canvas").length).toBe(1);
 }
 
 // Presses points across the scene until one opens something.
@@ -112,12 +120,32 @@ describe("Clicking in the 3D scenes", () => {
       await open(start);
       const { x, y, opened } = await findChild(start);
       expect(opened).toMatch(new RegExp(`^/${child}/\\d+$`));
-      await act(async () => root.unmount());
       await open(start);
       await press(x, y, x + 40);
       expect(window.location.pathname).toBe(start);
     }
   );
+
+  it("resumes star hover after the browser cancels a press", async () => {
+    const start = resolveLocation("galaxy", TOUR_TARGET).path;
+    await open(start);
+    const { x, y } = await findChild(start);
+    await open(start);
+    const canvas = document.querySelector("canvas");
+    const hover = () =>
+      act(async () => {
+        await new Promise((done) => setTimeout(done, 60)); // hover is throttled to 55 ms
+        fire("mousemove", x, y);
+      });
+
+    await act(async () => fire("pointerdown", x, y));
+    await hover();
+    expect(canvas.style.cursor).not.toBe("pointer");
+
+    await act(async () => window.dispatchEvent(new Event("pointercancel")));
+    await hover();
+    expect(canvas.style.cursor).toBe("pointer");
+  });
 
   it("keeps orbit input while a paused tour gates scene clicks, then restores navigation when ended", async () => {
     const start = resolveLocation("galaxy", TOUR_TARGET).path;

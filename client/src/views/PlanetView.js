@@ -294,20 +294,6 @@ export default function PlanetView({ interactive = true, onChildHover }) {
   // Normalized hero display radius so small dwarf planets and huge gas giants both frame grandly
   const planetRadius = 11.5;
 
-  const handleZoneHover = useCallback(
-    (idx) => {
-      onChildHover?.(idx);
-    },
-    [onChildHover]
-  );
-
-  useEffect(
-    () => () => {
-      document.body.style.cursor = "default";
-    },
-    []
-  );
-
   const handleZoneClick = useCallback(
     (idx) => {
       navigate(buildHierarchyPath("region", { ...params, regionId: idx }));
@@ -370,7 +356,7 @@ export default function PlanetView({ interactive = true, onChildHover }) {
         planetRadius={planetRadius}
         resetKey={planet.seed}
         interactive={interactive}
-        onZoneHover={handleZoneHover}
+        onZoneHover={onChildHover}
         onZoneClick={handleZoneClick}
       />
     </>

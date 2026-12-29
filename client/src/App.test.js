@@ -5,6 +5,7 @@ import { vi } from "vitest";
 import { HIERARCHY_LEVELS, keyToLocation, resolveLocation } from "./utils/keyspaceHierarchy";
 import { TOUR_TARGET } from "./components/GuidedTour";
 import { describeLocationContext } from "./utils/solarSystemData";
+import { hashPhrase } from "./components/KeyLookup";
 
 // The 3D scene needs WebGL. Everything around it is ordinary DOM.
 vi.mock("@react-three/fiber", async (original) => ({ ...(await original()), Canvas: () => null }));
@@ -293,6 +294,25 @@ describe("App", () => {
     expect(at()).toBe(keyToLocation("2b").path);
     await click("Undo all");
     expect(at()).toBe(keyToLocation("2a").path);
+  });
+
+  it("traces a hashed phrase from its galaxy down to the hashed key", async () => {
+    const hex = await hashPhrase("Hello, universe");
+    const target = keyToLocation(hex);
+    await open("/galaxy/7");
+    await press("f");
+    await click("Hello, universe");
+    await vi.waitFor(async () => {
+      await act(async () => {});
+      expect(button("Trace route").disabled).toBe(false);
+    });
+    await click("Trace route");
+    expect(panel()).toBeNull();
+    expect(at()).toBe(resolveLocation("galaxy", target).path);
+    expect(document.querySelector(".tour-context").textContent).toBe("Tracing “Hello, universe”");
+    for (let i = 1; i < HIERARCHY_LEVELS.length; i++) await click("Next stop");
+    expect(at()).toBe(resolveLocation(LAST, target).path);
+    expect(resolveLocation(LAST, target).start).toBe(BigInt("0x" + hex));
   });
 
   it("throttles held arrow keys to stay under Safari's history limit while allowing rapid taps", async () => {

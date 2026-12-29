@@ -14,7 +14,7 @@ import {
   getSoftParticleTexture,
   motionTime,
 } from "../utils/sceneKit";
-import { isDragEvent, useHoverPick } from "../utils/sceneInteraction";
+import { isDragEvent, useHoverPick, useInstancedHoverColor } from "../utils/sceneInteraction";
 import { planetSeed } from "../utils/solarSystemData";
 
 const GRAIN_COUNT = VISIBLE_MOLECULES;
@@ -161,22 +161,13 @@ function MacroGrainField({ seedVal, theme, interactive = true, onChildHover, onG
   );
 
   // Highlight only the changed grain on hover
-  const prevHoverRef = useRef(null);
-  useEffect(() => {
-    if (!meshRef.current || !meshRef.current.instanceColor) {
-      prevHoverRef.current = hoveredIdx;
-      return;
-    }
-    const prev = prevHoverRef.current;
-    if (prev !== null && prev !== hoveredIdx && grains[prev]) {
-      meshRef.current.setColorAt(prev, grains[prev].color);
-    }
-    if (hoveredIdx !== null && grains[hoveredIdx]) {
-      meshRef.current.setColorAt(hoveredIdx, new THREE.Color("#7df7ff"));
-    }
-    prevHoverRef.current = hoveredIdx;
-    meshRef.current.instanceColor.needsUpdate = true;
-  }, [hoveredIdx, grains]);
+  useInstancedHoverColor(
+    meshRef,
+    hoveredIdx,
+    (idx) => grains[idx]?.color ?? null,
+    "#7df7ff",
+    [grains]
+  );
 
   useFrame(({ clock }) => {
     if (ringRef.current) {
@@ -277,8 +268,6 @@ export default function GrainView({ interactive = true, onChildHover }) {
   const theme = useMemo(() => getPlanetBiomeTheme(planetType.id), [planetType.id]);
   const seedStr = `${seed}:r${regionId}:s${sectorId}:a${areaId}:g${groundId}:gr${grainId}`;
   const seedVal = useMemo(() => hashString(seedStr), [seedStr]);
-
-  useEffect(() => () => { document.body.style.cursor = "default"; }, []);
 
   const handleGrainClick = useCallback(
     (idx) => {

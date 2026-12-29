@@ -5,6 +5,7 @@ import SceneCallout from "../components/3d/SceneCallout";
 import { CAMERA } from "../config/renderConfig";
 import { buildHierarchyPath, STARS_PER_GALAXY } from "../utils/keyspaceHierarchy";
 import { useNavigate } from "../utils/router";
+import { DRAG_CLICK_THRESHOLD_PX } from "../utils/sceneInteraction";
 
 const starIdOf = (star) => star.starId ?? star.index % Number(STARS_PER_GALAXY);
 
@@ -85,7 +86,7 @@ export default function GalaxiesView({
           event.clientX - pointerDownPos.x,
           event.clientY - pointerDownPos.y
         );
-        if (dist > 6) return;
+        if (dist > DRAG_CLICK_THRESHOLD_PX) return;
       }
       galaxyInstanceRef.current.handleClick(event, camera, canvas);
     };
@@ -98,12 +99,14 @@ export default function GalaxiesView({
 
     targetEl.addEventListener("pointerdown", handlePointerDown);
     window.addEventListener("pointerup", handlePointerUp);
+    window.addEventListener("pointercancel", handlePointerUp);
     targetEl.addEventListener("mousemove", handleMouseMove);
     targetEl.addEventListener("click", handleClick);
     targetEl.addEventListener("pointerleave", handlePointerLeave);
     return () => {
       targetEl.removeEventListener("pointerdown", handlePointerDown);
       window.removeEventListener("pointerup", handlePointerUp);
+      window.removeEventListener("pointercancel", handlePointerUp);
       targetEl.removeEventListener("mousemove", handleMouseMove);
       targetEl.removeEventListener("click", handleClick);
       targetEl.removeEventListener("pointerleave", handlePointerLeave);

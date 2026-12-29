@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Modal from "./Modal";
 import { Icon } from "./Icons";
+import { prefersReducedMotion } from "../utils/sceneKit";
 import { TOTAL_KEYS } from "../utils/constants";
 import { formatPow10, superscript } from "../utils/bruteForce";
 import {
@@ -36,13 +37,10 @@ export default function ScaleComparison({ label, onClose, view, onSelectLevel })
     if (!stripRef.current) return;
     const btn = stripRef.current.children[selected.index];
     if (!btn || typeof btn.scrollIntoView !== "function") return;
-    const reduced =
-      typeof window !== "undefined" &&
-      Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
     btn.scrollIntoView({
       inline: "nearest",
       block: "nearest",
-      behavior: reduced ? "instant" : "smooth",
+      behavior: prefersReducedMotion() ? "instant" : "smooth",
     });
   }, [selected.index]);
 

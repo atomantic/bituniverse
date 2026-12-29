@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
+import * as THREE from "three";
 
 export const DRAG_CLICK_THRESHOLD_PX = 6;
 export const DEFAULT_HOVER_THROTTLE_MS = 45;
@@ -65,6 +66,40 @@ function captureSnapshot(target, pointer, camera) {
   target.qz = camera.quaternion.z;
   target.qw = camera.quaternion.w;
   target.zoom = camera.zoom;
+}
+
+/**
+ * Highlights the hovered instance of an InstancedMesh with `highlightHex` and
+ * restores the previously hovered instance to its base color.
+ * `getBaseColor(index)` returns the base THREE.Color for an existing item, or
+ * null when there is no item at that index. `deps` lists the data the base
+ * colors come from; the effect re-runs only on hover or those deps, so an
+ * inline getBaseColor arrow does not retrigger it.
+ */
+export function useInstancedHoverColor(meshRef, hoveredIdx, getBaseColor, highlightHex, deps = []) {
+  const prevHoverRef = useRef(null);
+  const getBaseColorRef = useRef(getBaseColor);
+  getBaseColorRef.current = getBaseColor;
+  const highlight = useMemo(() => new THREE.Color(highlightHex), [highlightHex]);
+
+  useEffect(() => {
+    const mesh = meshRef.current;
+    if (!mesh || !mesh.instanceColor) {
+      prevHoverRef.current = hoveredIdx;
+      return;
+    }
+    const baseColorOf = getBaseColorRef.current;
+    const prev = prevHoverRef.current;
+    if (prev !== null && prev !== hoveredIdx) {
+      const base = baseColorOf(prev);
+      if (base) mesh.setColorAt(prev, base);
+    }
+    if (hoveredIdx !== null && baseColorOf(hoveredIdx)) {
+      mesh.setColorAt(hoveredIdx, highlight);
+    }
+    prevHoverRef.current = hoveredIdx;
+    mesh.instanceColor.needsUpdate = true;
+  }, [hoveredIdx, highlight, ...deps]);
 }
 
 /**

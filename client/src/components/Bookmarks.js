@@ -7,6 +7,20 @@ import { useNavigate } from "../utils/router";
 
 const STORAGE_KEY = "bituniverse_bookmarks";
 
+// Returns a usable bookmark, or null for entries the panel cannot render or navigate safely.
+function sanitizeBookmark(entry) {
+  if (entry === null || typeof entry !== "object" || Array.isArray(entry)) return null;
+  const { path, label, id } = entry;
+  if (typeof path !== "string" || !path.startsWith("/")) return null;
+  if (typeof label !== "string") return null;
+  if (!(Number.isFinite(id) || (typeof id === "string" && id !== ""))) return null;
+  return {
+    ...entry,
+    name: typeof entry.name === "string" ? entry.name : null,
+    timestamp: Number.isFinite(entry.timestamp) ? entry.timestamp : 0,
+  };
+}
+
 function loadBookmarks() {
   let raw;
   try {
@@ -18,7 +32,7 @@ function loadBookmarks() {
   if (!raw) return [];
   try {
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed) ? parsed.map(sanitizeBookmark).filter(Boolean) : [];
   } catch {
     return [];
   }

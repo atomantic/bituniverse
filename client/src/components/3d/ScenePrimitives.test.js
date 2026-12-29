@@ -39,6 +39,11 @@ vi.mock("react-dom/client", () => ({
   },
 }));
 
+vi.mock("../../utils/sceneKit", async (importOriginal) => {
+  const actual = await importOriginal();
+  return { ...actual, motionTime: vi.fn(actual.motionTime) };
+});
+
 import {
   buildStarfieldData,
   StarfieldMaterial,
@@ -49,8 +54,10 @@ import {
   OrbitControls,
   Stars,
   Html,
+  QuantumFieldShell,
 } from "./ScenePrimitives";
 import { OrbitControls as ThreeOrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { motionTime } from "../../utils/sceneKit";
 
 function createFakeDomElement() {
   const listeners = new Map();
@@ -380,6 +387,46 @@ describe("ScenePrimitives parity tests", () => {
       } finally {
         globalThis.document = origDoc;
       }
+    });
+  });
+
+  describe("QuantumFieldShell", () => {
+    it("renders a sphere sized by radius and segments with the requested scale", () => {
+      const html = renderToStaticMarkup(
+        <QuantumFieldShell
+          radius={9.4}
+          scale={[0.78, 1.15, 0.78]}
+          colorA="#4df4ff"
+          colorB="#ff61d8"
+          pulseAmp={0.45}
+          opacity={0.16}
+        />
+      );
+
+      expect(html).toContain("<mesh");
+      expect(html).toContain("9.4,48,48");
+      expect(html).toContain("0.78,1.15,0.78");
+    });
+
+    it("honors an explicit segment count", () => {
+      const html = renderToStaticMarkup(
+        <QuantumFieldShell radius={1.65} segments={40} colorA="#ff61d8" colorB="#4df4ff" pulseAmp={0.18} opacity={0.34} />
+      );
+      expect(html).toContain("1.65,40,40");
+    });
+
+    it("drives its time uniform through motionTime(clock) so reduced motion can freeze it", () => {
+      r3fState.frameCallbacks = [];
+      renderToStaticMarkup(
+        <QuantumFieldShell radius={2} colorA="#ffffff" colorB="#000000" pulseAmp={0.1} opacity={0.5} />
+      );
+
+      const shellFrame = r3fState.frameCallbacks.at(-1);
+      expect(shellFrame).toBeDefined();
+      const clock = { getElapsedTime: () => 3.5 };
+      shellFrame.cb({ clock });
+
+      expect(motionTime).toHaveBeenCalledWith(clock);
     });
   });
 });

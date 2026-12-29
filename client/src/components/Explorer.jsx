@@ -5,6 +5,7 @@ import { BIT_ONE_ACCENT, BIT_ZERO_ACCENT, formatBitFlipSummary } from "../utils/
 import { Icon, Mark } from "./Icons";
 import GuidedTour, { CAPTIONS } from "./GuidedTour";
 import useSoundscape from "../utils/useSoundscape";
+import { CAMERA_EVENT, prefersReducedMotion } from "../utils/sceneKit";
 
 export const shortcuts = {
   f: ["lookup", "Find a location"],
@@ -48,7 +49,7 @@ export function Rail({ index, move }) {
     if (bar.contains(document.activeElement)) active.focus({ preventScroll: true });
     bar.scrollTo({
       left: active.offsetLeft + (active.offsetWidth - bar.clientWidth) / 2,
-      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+      behavior: prefersReducedMotion() ? "instant" : "smooth",
     });
   }, [index]);
   useEffect(() => {
@@ -223,8 +224,8 @@ export default function Explorer({
         setAngles(false);
       }
     };
-    window.addEventListener("bituniverse:camera", syncAngle);
-    return () => window.removeEventListener("bituniverse:camera", syncAngle);
+    window.addEventListener(CAMERA_EVENT, syncAngle);
+    return () => window.removeEventListener(CAMERA_EVENT, syncAngle);
   }, []);
   useEffect(() => {
     if ((!angles && !worldsOpen) || typeof window === "undefined") return undefined;
@@ -342,12 +343,6 @@ export default function Explorer({
                   e.preventDefault();
                   e.stopPropagation();
                 }
-                if (angles && e.key === "Escape") {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setAngles(false);
-                  angleTriggerRef.current?.focus();
-                }
               }}
             >
               <button
@@ -401,13 +396,6 @@ export default function Explorer({
                 if (worldsOpen && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
                   e.preventDefault();
                   e.stopPropagation();
-                }
-                if (worldsOpen && e.key === "Escape") {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setWorldsOpen(false);
-                  onPlanetFocus?.(null);
-                  worldsTriggerRef.current?.focus();
                 }
               }}
             >
