@@ -164,14 +164,9 @@ export function CrystalLattice({ seedVal, interactive = true, onChildHover, onMo
     if (meshRef.current.instanceColor) meshRef.current.instanceColor.needsUpdate = true;
   }, [nodes, dummy]);
 
-  useEffect(
-    () => () => {
-      nodeGeo.dispose();
-      nodeMat.dispose();
-      bondGeo.dispose();
-    },
-    [nodeGeo, nodeMat, bondGeo]
-  );
+  useEffect(() => () => nodeGeo.dispose(), [nodeGeo]);
+  useEffect(() => () => nodeMat.dispose(), [nodeMat]);
+  useEffect(() => () => bondGeo.dispose(), [bondGeo]);
 
   const staticGate = useMemo(() => createStaticFrameGate(), []);
   useInstancedHoverColor(

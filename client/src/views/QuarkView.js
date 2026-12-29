@@ -119,14 +119,9 @@ export function QuantumNucleus({ seedVal, interactive = true, onChildHover, onQu
     if (meshRef.current.instanceColor) meshRef.current.instanceColor.needsUpdate = true;
   }, [quarks, dummy]);
 
-  useEffect(
-    () => () => {
-      quarkGeo.dispose();
-      quarkMat.dispose();
-      gluonGeo.dispose();
-    },
-    [quarkGeo, quarkMat, gluonGeo]
-  );
+  useEffect(() => () => quarkGeo.dispose(), [quarkGeo]);
+  useEffect(() => () => quarkMat.dispose(), [quarkMat]);
+  useEffect(() => () => gluonGeo.dispose(), [gluonGeo]);
 
   const staticGate = useMemo(() => createStaticFrameGate(), []);
   useInstancedHoverColor(
