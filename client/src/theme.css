@@ -75,7 +75,7 @@ body {
 }
 
 /* Global keyboard focus indicator */
-:is(button, a, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
+:is(button, a, input, select, textarea, summary, .panel, [tabindex]:not([tabindex="-1"])):focus-visible {
   outline: 2px solid var(--theme-secondary);
   outline-offset: 2px;
 }

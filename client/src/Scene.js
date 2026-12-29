@@ -299,6 +299,13 @@ export function Modal({ children, close, label }) {
   useLayoutEffect(() => {
     const dialog = ref.current;
     dialog.showModal();
+    const focused = document.activeElement;
+    // Chromium can focus the scrollable panel before reaching its controls.
+    if (focused === dialog || focused?.matches(".panel")) {
+      dialog.querySelector(
+        ':is(button, a[href], input, select, textarea, summary, [tabindex]):not(.panel, :disabled, [tabindex="-1"])'
+      )?.focus({ preventScroll: true });
+    }
     return () => dialog.close();
   }, []);
   return (

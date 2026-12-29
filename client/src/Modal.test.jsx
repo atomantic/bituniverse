@@ -4,6 +4,39 @@ import { createRoot } from "react-dom/client";
 import { vi } from "vitest";
 import { Modal } from "./Scene";
 
+it("moves initial focus from an overflowing panel to its first enabled control", () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const showModal = HTMLDialogElement.prototype.showModal;
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const showModalSpy = vi.spyOn(HTMLDialogElement.prototype, "showModal").mockImplementation(function () {
+    showModal.call(this);
+    // Happy DOM does not run Chromium's scroll-container focus algorithm.
+    this.querySelector(".panel").focus();
+  });
+
+  try {
+    act(() => {
+      root.render(
+        <Modal close={() => {}} label="Controls">
+          <section className="panel" style={{ maxHeight: "2rem", overflow: "auto" }} tabIndex={0}>
+            <button disabled>Unavailable</button>
+            <button>Close</button>
+            <input aria-label="Setting" />
+          </section>
+        </Modal>
+      );
+    });
+
+    expect(document.activeElement).toBe(host.querySelector("button:not(:disabled)"));
+  } finally {
+    act(() => root.unmount());
+    host.remove();
+    showModalSpy.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});
+
 it("ignores drags across the panel edge and dismisses on a direct backdrop click", () => {
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
