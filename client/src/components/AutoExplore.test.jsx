@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AutoExplore from "./AutoExplore";
 
 vi.mock("../utils/router", () => ({ useNavigate: () => vi.fn() }));
@@ -10,12 +10,17 @@ describe("AutoExplore keyboard shortcuts", () => {
   let root;
   let host;
 
+  beforeEach(() => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  });
+
   afterEach(async () => {
     if (root) await act(async () => root.unmount());
     host?.remove();
     root = null;
     host = null;
     vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
   it("lets modified A shortcuts pass through while plain A and Escape stop exploration", async () => {
