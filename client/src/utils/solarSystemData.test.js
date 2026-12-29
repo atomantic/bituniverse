@@ -8,7 +8,8 @@ import {
   getStarTelemetry,
 } from "./solarSystemData";
 import { generateGalaxyName } from "./galaxyNames";
-import { generatePlanetName } from "./planetStats";
+import { generatePlanetName, generatePlanetStats } from "./planetStats";
+import { Galaxy } from "../components/3d/Galaxy";
 import { getRandomPlanetType } from "../config/planetTypes";
 import { getPlanetBiomeTheme } from "./sceneKit";
 
@@ -109,9 +110,15 @@ describe("solarSystemData", () => {
     const planetType = getRandomPlanetType("0423");
     const biome = getPlanetBiomeTheme(planetType.id);
 
-    expect(
-      describeLocationContext(0, params, { config: { archetypeLabel: "Grand-Design Spiral" } }).detail
-    ).toBe("Grand-Design Spiral");
+    const galaxyCtx = describeLocationContext(0, params);
+    expect(galaxyCtx.detail).toBe("Grand-Design Spiral");
+    expect(galaxyCtx.inspectorRows.Morphology).toBe(galaxyCtx.detail);
+    expect(Object.keys(galaxyCtx.inspectorRows)).toEqual([
+      "Morphology",
+      "Palette",
+      "Spiral arms",
+      "Halo clusters",
+    ]);
 
     const starCtx = describeLocationContext(1, params);
     expect(starCtx.detail).toContain(galaxyName);
@@ -121,6 +128,15 @@ describe("solarSystemData", () => {
 
     const planetCtx = describeLocationContext(2, params);
     expect(planetCtx.detail).toBe(`${planetType.name} · Planet 3`);
+    const stats = generatePlanetStats("0423", planetType, describePlanet("0", "42", "3").distance);
+    expect(planetCtx.inspectorRows).toEqual({
+      Biome: planetType.name,
+      Gravity: stats.gravity,
+      Temperature: stats.surfaceTemp,
+      Orbit: stats.orbitalPeriod,
+      Rotation: stats.rotationPeriod,
+      Atmosphere: stats.atmosphere.map((g) => `${g.name} ${g.percentage}%`).join(", "),
+    });
 
     for (const depthIdx of [3, 4, 5, 6, 7]) {
       const ctx = describeLocationContext(depthIdx, params);
@@ -145,5 +161,19 @@ describe("solarSystemData", () => {
 
     const keyCtx = describeLocationContext(11, params);
     expect(keyCtx.detail).toBe(`${galaxyName} · 256 bits`);
+  });
+
+  it("describes the same galaxy morphology that the 3D view renders", () => {
+    // Route params are strings; the view builds its Galaxy from a Number.
+    for (const galaxyId of ["1", "7"]) {
+      const rendered = new Galaxy(Number(galaxyId));
+      expect(describeLocationContext(0, { galaxyId }).inspectorRows).toEqual({
+        Morphology: rendered.config.archetypeLabel,
+        Palette: rendered.config.paletteName,
+        "Spiral arms": rendered.config.arms,
+        "Halo clusters": rendered.config.globularCount,
+      });
+      rendered.cleanup();
+    }
   });
 });

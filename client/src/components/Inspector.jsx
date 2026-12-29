@@ -4,7 +4,6 @@ import { computeKeyMetrics, computeBitcoinWif } from "../utils/bitcoinKeyUtils";
 import { generateGalaxyName } from "../utils/galaxyNames";
 import { HIERARCHY_LEVELS, describeBitScale, keyToLocation } from "../utils/keyspaceHierarchy";
 import { Icon } from "./Icons";
-import { generatePlanetStats } from "../utils/planetStats";
 import { CAPTIONS } from "./GuidedTour";
 import { useNavigate } from "../utils/router";
 import { Power } from "./Explorer";
@@ -219,36 +218,12 @@ export function BitEditor({ value, move, close, onBitInspect }) {
   );
 }
 
-function Telemetry({ index, config, star, planet, locationRows, count }) {
-  let rows;
-  if (index === 0 && config) {
-    rows = {
-      Morphology: config.archetypeLabel,
-      Palette: config.paletteName,
-      "Spiral arms": config.arms,
-      "Halo clusters": config.globularCount,
-    };
-  } else if (index === 1 && (locationRows || star)) {
-    rows = locationRows || {
-      Temperature: star.temperature + " K",
-      Mass: star.mass + " M☉",
-      Luminosity: star.luminosity + " L☉",
-    };
-  } else if (index === 2 && planet?.planetTypeConfig) {
-    const data = generatePlanetStats(planet.seed, planet.planetTypeConfig, planet.distance);
-    rows = {
-      Biome: planet.name,
-      Gravity: data.gravity,
-      Temperature: data.surfaceTemp,
-      Orbit: data.orbitalPeriod,
-      Rotation: data.rotationPeriod,
-    };
-    if (data.atmosphere)
-      rows.Atmosphere = data.atmosphere.map((g) => g.name + " " + g.percentage + "%").join(", ");
-  } else if (index >= 3) {
+function Telemetry({ index, locationRows, count }) {
+  let rows = locationRows;
+  if (index >= 3) {
     const next = HIERARCHY_LEVELS[index + 1];
     rows = {
-      ...(locationRows || {}),
+      ...locationRows,
       "Next scale": next.name,
       "Visible sample": next.visible.toLocaleString("en-US"),
       "Total subdivisions": ((count - 1n) / next.keysPerUnit + 1n).toLocaleString("en-US"),
@@ -272,9 +247,6 @@ export default function Inspector({
   move,
   label,
   onClose,
-  config,
-  star,
-  planet,
   locationRows,
   onBitInspect,
 }) {
@@ -293,7 +265,7 @@ export default function Inspector({
         <>
           <div className="kicker">Inside this {HIERARCHY_LEVELS[index].name}</div>
           <h2 id="inspector-title">{title}</h2>
-          <Telemetry {...{ index, config, star, planet, locationRows, count }} />
+          <Telemetry {...{ index, locationRows, count }} />
           <p>
             {count < HIERARCHY_LEVELS[index].keysPerUnit
               ? "This is the partial range left over at the end of its parent."

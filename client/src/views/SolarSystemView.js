@@ -375,8 +375,7 @@ function SolarSystem({
   starId,
   interactive = true,
   focusedPlanetId = null,
-  onPlanetHover,
-  onStarHover,
+  onChildHover,
 }) {
   const controlsRef = useRef();
   const lastPickRef = useRef(0);
@@ -407,15 +406,10 @@ function SolarSystem({
     events.update?.();
   });
 
-  // Immediately report star telemetry to HUD on mount / star change
+  // Keyboard descent follows the hovered or roster-focused planet
   useEffect(() => {
-    onStarHover?.(starInfo);
-  }, [starInfo, onStarHover]);
-
-  // Update hovered planet HUD live on hover or roster focus
-  useEffect(() => {
-    onPlanetHover?.(activePlanet);
-  }, [activePlanet, onPlanetHover]);
+    onChildHover?.(activePlanet?.id ?? null);
+  }, [activePlanet, onChildHover]);
 
   useEffect(() => {
     if (interactive) return;
@@ -433,7 +427,6 @@ function SolarSystem({
 
   const handlePlanetClick = (planet) => {
     if (!interactive) return;
-    onPlanetHover?.(planet);
     navigate(buildHierarchyPath("planet", { galaxyId, starId, planetId: planet.id }));
   };
 
@@ -507,8 +500,7 @@ function SolarSystem({
 export default function SolarSystemView({
   interactive = true,
   focusedPlanetId = null,
-  onPlanetHover,
-  onStarHover,
+  onChildHover,
 }) {
   const { galaxyId, starId } = useParams();
 
@@ -518,8 +510,7 @@ export default function SolarSystemView({
       starId={starId}
       interactive={interactive}
       focusedPlanetId={focusedPlanetId}
-      onPlanetHover={onPlanetHover}
-      onStarHover={onStarHover}
+      onChildHover={onChildHover}
     />
   );
 }

@@ -6,11 +6,12 @@ import { CAMERA } from "../config/renderConfig";
 import { buildHierarchyPath, STARS_PER_GALAXY } from "../utils/keyspaceHierarchy";
 import { useNavigate } from "../utils/router";
 
+const starIdOf = (star) => star.starId ?? star.index % Number(STARS_PER_GALAXY);
+
 export default function GalaxiesView({
   galaxyIndex = 0,
   interactive = true,
-  onStarHover,
-  onGalaxyConfig,
+  onChildHover,
 }) {
   const index = Number.isFinite(galaxyIndex) ? galaxyIndex : 0;
   const galaxyInstanceRef = useRef(null);
@@ -28,7 +29,6 @@ export default function GalaxiesView({
     setHoveredStar(null);
     const instance = new Galaxy(index);
     galaxyInstanceRef.current = instance;
-    onGalaxyConfig?.(instance.config);
 
     if (camera) {
       camera.up.set(...CAMERA.up);
@@ -47,7 +47,7 @@ export default function GalaxiesView({
         galaxyInstanceRef.current = null;
       }
     };
-  }, [index, camera, onGalaxyConfig]);
+  }, [index, camera]);
 
   // Handle mouse move and click events on R3F's connected container
   // (OrbitControls captures pointers on events.connected, so click fires there rather than on <canvas>)
@@ -124,12 +124,11 @@ export default function GalaxiesView({
 
     galaxyInstanceRef.current.onStarHover = (star) => {
       setHoveredStar((prev) => (prev?.index === star?.index ? prev : star));
-      onStarHover?.(star);
+      onChildHover?.(star ? starIdOf(star) : null);
     };
     galaxyInstanceRef.current.onStarClick = (star) => {
       if (star) {
-        const starId = star.starId ?? star.index % Number(STARS_PER_GALAXY);
-        navigate(buildHierarchyPath("star", { galaxyId: index, starId }));
+        navigate(buildHierarchyPath("star", { galaxyId: index, starId: starIdOf(star) }));
       }
     };
 
@@ -139,7 +138,7 @@ export default function GalaxiesView({
         galaxyInstanceRef.current.onStarClick = null;
       }
     };
-  }, [galaxyObject, onStarHover, index, navigate]);
+  }, [galaxyObject, onChildHover, index, navigate]);
 
   // Live 60fps animation: gentle galactic rotation, swirling accretion disk, star twinkle & raymarched bulge
   useFrame((state, delta) => {
