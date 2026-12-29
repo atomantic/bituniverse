@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
-import React from "react";
+import React, { useCallback, useState } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import GuidedTour, {
+  CAPTIONS,
   TOUR_STEP_MS,
   TOUR_TARGET,
   describeTourStep,
@@ -178,5 +179,111 @@ describe("GuidedTour previous stop focus", () => {
       host.remove();
       vi.unstubAllGlobals();
     }
+  });
+});
+
+function TourHarness({ start }) {
+  const [index, setIndex] = useState(start);
+  const [paused, setPaused] = useState(false);
+  const move = useCallback((next) => setIndex(next), []);
+  return (
+    <GuidedTour
+      index={index}
+      move={move}
+      finish={() => {}}
+      close={() => {}}
+      paused={paused}
+      setPaused={setPaused}
+    />
+  );
+}
+
+describe("GuidedTour timers and tab visibility", () => {
+  let host;
+  let root;
+  const stop = () => CAPTIONS.indexOf(host.querySelector(".tour-caption").textContent);
+  const primary = () => host.querySelector(".primary");
+  const isPaused = () => primary().textContent.trim() === "Resume";
+  const advance = (ms) => act(async () => vi.advanceTimersByTimeAsync(ms));
+  const tap = (el) => act(() => el.click());
+  const setHidden = (value) =>
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => value });
+  const dispatchVisibility = () => act(() => document.dispatchEvent(new Event("visibilitychange")));
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    host.remove();
+    // Undo the own-property override so later tests see the real document.hidden again.
+    delete document.hidden;
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  const mount = (start) => act(() => root.render(<TourHarness start={start} />));
+
+  it("holds the stop while paused, then resumes with the time that was left", async () => {
+    mount(0);
+    await advance(3000);
+    tap(primary());
+    expect(isPaused()).toBe(true);
+
+    await advance(60000);
+    expect(stop()).toBe(0);
+
+    tap(primary());
+    expect(isPaused()).toBe(false);
+    await advance(2490);
+    expect(stop()).toBe(0);
+    await advance(20);
+    expect(stop()).toBe(1);
+  });
+
+  it("gives a stop with less than the minimum resume time left at least 400 ms after resume", async () => {
+    mount(0);
+    await advance(5200);
+    tap(primary());
+    await advance(60000);
+    expect(stop()).toBe(0);
+
+    tap(primary());
+    await advance(390);
+    expect(stop()).toBe(0);
+    await advance(20);
+    expect(stop()).toBe(1);
+  });
+
+  it("pauses auto-advance while the tab is hidden and resumes with the time that was left", async () => {
+    mount(0);
+    await advance(2000);
+    setHidden(true);
+    dispatchVisibility();
+    await advance(60000);
+    expect(stop()).toBe(0);
+
+    setHidden(false);
+    dispatchVisibility();
+    await advance(3490);
+    expect(stop()).toBe(0);
+    await advance(20);
+    expect(stop()).toBe(1);
+  });
+
+  it("moves focus to Inspect bits when stepping from stop 11 to the last stop", () => {
+    mount(10);
+    const next = host.querySelector('[aria-label="Next stop"]');
+    next.focus();
+    tap(next);
+
+    expect(stop()).toBe(11);
+    expect(host.querySelector('[aria-label="Next stop"]').getAttribute("aria-disabled")).toBe("true");
+    expect(document.activeElement).toBe(primary());
+    expect(primary().textContent).toBe("Inspect bits");
   });
 });

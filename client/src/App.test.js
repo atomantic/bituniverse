@@ -245,6 +245,57 @@ describe("App", () => {
     expect(at()).toBe(resolveLocation(LAST, TOUR_TARGET).path);
   });
 
+  it("drives the tour from the keyboard: Space pauses, n/arrows step, p steps back, Enter on the last stop opens the Bit Inspector", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    const stopPath = (i) => resolveLocation(HIERARCHY_LEVELS[i].id, TOUR_TARGET).path;
+    const lastIndex = HIERARCHY_LEVELS.length - 1;
+    await open("/galaxy/0");
+    await press("t");
+    expect(at()).toBe(stopPath(0));
+
+    await wait(2000);
+    await press(" ");
+    expect(button("Resume")).toBeTruthy();
+    await wait(60000);
+    expect(at()).toBe(stopPath(0));
+    await press(" ");
+    expect(button("Pause")).toBeTruthy();
+    await wait(3400);
+    expect(at()).toBe(stopPath(0));
+    await wait(200);
+    expect(at()).toBe(stopPath(1));
+
+    await press("n");
+    expect(at()).toBe(stopPath(2));
+    await press("ArrowRight");
+    expect(at()).toBe(stopPath(3));
+    await press("p");
+    expect(at()).toBe(stopPath(2));
+    await press("ArrowLeft");
+    expect(at()).toBe(stopPath(1));
+
+    for (let i = 1; i < lastIndex; i++) await press("ArrowRight");
+    expect(at()).toBe(stopPath(lastIndex));
+    expect(button("End tour")).toBeTruthy();
+
+    await press("Enter");
+    expect(panel()).toBe("Flip a bit");
+    expect(button("End tour")).toBeUndefined();
+    expect(at()).toBe(stopPath(lastIndex));
+  });
+
+  it("ends an active tour with t and stops advancing", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    await open("/galaxy/0");
+    await press("t");
+    expect(button("End tour")).toBeTruthy();
+    await press("t");
+    expect(button("End tour")).toBeUndefined();
+    const stopped = at();
+    await wait(20000);
+    expect(at()).toBe(stopped);
+  });
+
   it("auto-explore visits every level and stops when asked", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
     await open("/galaxy/0");
