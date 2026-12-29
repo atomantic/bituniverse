@@ -25,7 +25,7 @@ import CanvasErrorBoundary from "./components/CanvasErrorBoundary";
 import Explorer, { Tools, shortcuts } from "./components/Explorer";
 import Inspector from "./components/Inspector";
 import { TOUR_TARGET } from "./components/GuidedTour";
-import { useParams, useNavigate, useLocation } from "./utils/router";
+import { useParams, useNavigate, useLocation, usePopCount } from "./utils/router";
 import { BLOOM_PARAMS, CAMERA, ORBIT_CONTROLS, FOG } from "./config/renderConfig";
 import { generateGalaxyName } from "./utils/galaxyNames";
 import { generatePlanetName } from "./utils/planetStats";
@@ -285,6 +285,8 @@ export default function Scene({ view = "galaxy" }) {
   const params = useParams();
   const { pathname, hash } = useLocation();
   const navigate = useNavigate();
+  const popCount = usePopCount();
+  const seenPopCount = useRef(popCount);
   const range = useMemo(() => resolveLocation(view, params), [view, params]);
   const index = HIERARCHY_BY_VIEW[view].depth - 1;
   const [panel, show] = useState(null);
@@ -354,9 +356,24 @@ export default function Scene({ view = "galaxy" }) {
     setBitFlip((prev) => (prev && prev.nextPath !== pathname ? null : prev));
   }, [pathname]);
 
+  const close = () => {
+    setInspectedBit(null);
+    show(null);
+  };
+
+  // One effect for both, so that a popstate onto a tour link starts the tour instead of stopping it.
   useEffect(() => {
+    const popped = seenPopCount.current !== popCount;
+    seenPopCount.current = popCount;
     const match = /^#tour=([0-9a-f]{64})$/i.exec(hash);
-    if (!match) return;
+    if (!match) {
+      if (popped) {
+        setTour(null);
+        show((p) => (p === "auto" ? null : p));
+      }
+      return;
+    }
+    close();
     const destination = keyToLocation(match[1]);
     trail.current = destination;
     setTour({
@@ -367,16 +384,7 @@ export default function Scene({ view = "galaxy" }) {
     });
     setPaused(false);
     navigate(resolveLocation("galaxy", destination).path, { replace: true });
-  }, [hash, navigate]);
-
-  useEffect(() => {
-    const stop = () => {
-      setTour(null);
-      show((p) => (p === "auto" ? null : p));
-    };
-    window.addEventListener("popstate", stop);
-    return () => window.removeEventListener("popstate", stop);
-  }, []);
+  }, [hash, popCount, navigate]);
 
   const move = useCallback(
     (i) => {
@@ -389,10 +397,6 @@ export default function Scene({ view = "galaxy" }) {
   );
   const step = (delta) => navigate(stepLocation(view, params, delta), { replace: true });
   const random = () => navigate("/galaxy/" + randomGalaxyId());
-  const close = () => {
-    setInspectedBit(null);
-    show(null);
-  };
   const trace = (destination, meta = {}) => {
     trail.current = destination;
     close();
