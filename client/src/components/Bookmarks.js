@@ -190,8 +190,6 @@ export default function Bookmarks({ label, onClose, currentPath, currentLabel })
   }, [removed]);
 
   useEffect(() => {
-    // No window in a non-DOM test environment (see Bookmarks.test.js); nothing to subscribe to.
-    if (typeof window === "undefined") return undefined;
     // Keep the open panel in sync with other tabs. Skip while a save has failed, so unsaved
     // in-memory work is not replaced by whatever is in storage.
     const onStorage = (event) => {
