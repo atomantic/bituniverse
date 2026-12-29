@@ -30,6 +30,15 @@ let root;
 
 beforeAll(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  // Repeated raycasts at the same coordinates need a stationary scene and camera.
+  const matchMedia = window.matchMedia.bind(window);
+  vi.spyOn(window, "matchMedia").mockImplementation((query) => {
+    const result = matchMedia(query);
+    if (query === "(prefers-reduced-motion: reduce)") {
+      Object.defineProperty(result, "matches", { value: true });
+    }
+    return result;
+  });
   Element.prototype.scrollTo = () => {};
   // happy-dom does no layout, so give the canvas a size.
   HTMLElement.prototype.getBoundingClientRect = () => SIZE;
@@ -60,6 +69,8 @@ beforeAll(() => {
   );
   HTMLCanvasElement.prototype.getContext = () => context;
 });
+afterAll(() => vi.restoreAllMocks());
+
 async function close() {
   if (root) {
     const current = root;

@@ -150,7 +150,7 @@ export default function GalaxiesView({
     instance.update(delta, state.camera);
     const activeStar = hoveredStarRef.current;
     if (activeStar && calloutAnchorRef.current && instance.stars) {
-      instance.rootGroup.updateMatrixWorld();
+      if (!instance.bulgeMesh?.material?.uniforms) instance.rootGroup.updateMatrixWorld();
       calloutAnchorRef.current.position
         .copy(activeStar.localPosition)
         .applyMatrix4(instance.stars.matrixWorld);

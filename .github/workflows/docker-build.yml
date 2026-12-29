@@ -1,5 +1,6 @@
 name: Build Docker Images
 permissions:
+  contents: read
   packages: write
 
 on:
@@ -13,7 +14,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Login to GitHub Container Registry
         env:

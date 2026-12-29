@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import React, { act, forwardRef, useImperativeHandle } from "react";
+import React, { act, forwardRef, useEffect, useImperativeHandle } from "react";
 import { createRoot } from "react-dom/client";
 import * as THREE from "three";
 import { vi } from "vitest";
@@ -52,11 +52,15 @@ vi.mock("@react-three/fiber", async (original) => {
   return { ...fiber, Canvas: (props) => <fiber.Canvas frameloop="never" {...props} gl={fakeRenderer} /> };
 });
 
+const orbitSubscription = vi.fn();
 vi.mock("./components/3d/ScenePrimitives", async (original) => {
   const actual = await original();
   return {
     ...actual,
-    OrbitControls: forwardRef(function MockOrbitControls(_props, ref) {
+    OrbitControls: forwardRef(function MockOrbitControls({ onStart }, ref) {
+      useEffect(() => {
+        orbitSubscription(onStart);
+      }, [onStart]);
       useImperativeHandle(ref, () => controlsInstance, []);
       return null;
     }),
@@ -74,6 +78,19 @@ vi.mock("./views/GalaxiesView", async () => {
       hoverChild = onChildHover;
       scene = useThree();
       return null;
+    },
+  };
+});
+
+const explorerRender = vi.fn();
+vi.mock("./components/Explorer", async (original) => {
+  const actual = await original();
+  const Explorer = actual.default;
+  return {
+    ...actual,
+    default: (props) => {
+      explorerRender();
+      return <Explorer {...props} />;
     },
   };
 });
@@ -128,6 +145,27 @@ async function open(path) {
   await act(async () => root.render(<App />));
   await act(async () => new Promise((done) => setTimeout(done, 50)));
 }
+
+it("shows a WebGL recovery alert while keeping the tools usable", async () => {
+  await open("/galaxy/5");
+  const canvas = document.querySelector("canvas");
+  const alert = () => document.querySelector('.webgl-error[role="alert"]');
+  const loss = new Event("webglcontextlost", { cancelable: true });
+  expect(alert()).toBeNull();
+
+  await act(async () => canvas.dispatchEvent(loss));
+  expect(loss.defaultPrevented).toBe(true);
+  expect(alert()?.textContent).toMatch(/3D graphics context was lost.*resume automatically.*reload/s);
+
+  await act(async () => document.querySelector('button[aria-label="Tools"]').click());
+  const tools = document.querySelector('dialog[aria-label="Tools"]');
+  expect(tools?.open).toBe(true);
+
+  await act(async () => canvas.dispatchEvent(new Event("webglcontextrestored")));
+  expect(alert()).toBeNull();
+  expect(document.querySelector("canvas")).toBe(canvas);
+  expect(tools.isConnected).toBe(true);
+});
 
 describe("Scene galaxy orbit target reset", () => {
   it("resets orbit target on Next, Previous, and Random galaxy while preserving pan within a galaxy", async () => {
@@ -245,6 +283,36 @@ describe("Scene guided tour camera start", () => {
 });
 
 describe("Scene hovered child", () => {
+  it("keeps Explorer renders and listeners stable across hover changes and navigation", async () => {
+    const add = vi.spyOn(window, "addEventListener");
+    const remove = vi.spyOn(window, "removeEventListener");
+    await open("/galaxy/5");
+    const renders = explorerRender.mock.calls.length;
+    const subscriptions = orbitSubscription.mock.calls.length;
+    const keydownCalls = (spy) => spy.mock.calls.filter(([type]) => type === "keydown");
+    const additions = keydownCalls(add).length;
+    const removals = keydownCalls(remove).length;
+
+    for (const id of [42, 17, null, 23]) {
+      await act(async () => hoverChild(id));
+    }
+    expect(explorerRender).toHaveBeenCalledTimes(renders);
+    expect(orbitSubscription).toHaveBeenCalledTimes(subscriptions);
+    expect(keydownCalls(add)).toHaveLength(additions);
+    expect(keydownCalls(remove)).toHaveLength(removals);
+
+    await press("ArrowRight");
+    expect(at()).toBe("/galaxy/6");
+    expect(explorerRender.mock.calls.length).toBeGreaterThan(renders);
+    expect(orbitSubscription).toHaveBeenCalledTimes(subscriptions);
+    expect(keydownCalls(add)).toHaveLength(additions);
+    expect(keydownCalls(remove)).toHaveLength(removals);
+
+    await act(async () => hoverChild(42));
+    await press(" ");
+    expect(at()).toBe("/galaxy/6/star/42");
+  });
+
   it("descends into the hovered child on Enter and forgets it after navigation", async () => {
     await open("/galaxy/5");
     await act(async () => hoverChild(42));

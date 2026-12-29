@@ -1,5 +1,13 @@
 import React from "react";
 
+export function WebGLAlert({ children }) {
+  return (
+    <div className="webgl-error" role="alert">
+      {children}
+    </div>
+  );
+}
+
 export default class CanvasErrorBoundary extends React.Component {
   state = { hasError: false };
 
@@ -10,10 +18,10 @@ export default class CanvasErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="webgl-error" role="alert">
+        <WebGLAlert>
           The 3D view could not start. Check that hardware acceleration is turned on in your
           browser, then reload. The other tools still work.
-        </div>
+        </WebGLAlert>
       );
     }
 

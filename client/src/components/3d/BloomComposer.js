@@ -73,6 +73,7 @@ export default function BloomComposer({
   }, [gl, scene, camera, strength, radius, threshold]);
 
   useFrame(() => {
+    if (gl.getContext?.()?.isContextLost?.()) return;
     pipelineRef.current?.composer.render();
   }, 1);
 

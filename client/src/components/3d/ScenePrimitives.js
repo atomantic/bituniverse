@@ -313,7 +313,7 @@ export function updateHtmlOverlay(el, group, camera, size, tracking) {
   const vec = calculateScreenPosition(group, camera, size);
   const visible = !isObjectBehindCamera(group, camera);
 
-  const labelWidth = el.firstElementChild?.offsetWidth ?? 0;
+  const labelWidth = tracking.labelWidth ?? el.firstElementChild?.offsetWidth ?? 0;
   const inset = labelWidth / 2 + 8;
   if (labelWidth && size.width > inset * 2) {
     vec[0] = THREE.MathUtils.clamp(vec[0], inset, size.width - inset);
@@ -342,6 +342,31 @@ export function updateHtmlOverlay(el, group, camera, size, tracking) {
   tracking.zoom = camera.zoom;
   tracking.initialized = true;
   return true;
+}
+
+function HtmlContent({ style, children, tracking }) {
+  const labelRef = useRef(null);
+
+  useIsomorphicLayoutEffect(() => {
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const label = labelRef.current;
+    const observer = new ResizeObserver(() => {
+      tracking.labelWidth = label.offsetWidth;
+    });
+    // The positioned wrapper has no intrinsic width. Observe the label itself.
+    observer.observe(label, { box: "border-box" });
+    return () => observer.disconnect();
+  }, [tracking]);
+
+  useIsomorphicLayoutEffect(() => {
+    if (typeof ResizeObserver !== "undefined") return undefined;
+    const frame = requestAnimationFrame(() => {
+      tracking.labelWidth = labelRef.current.offsetWidth;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [style, children, tracking]);
+
+  return <div ref={labelRef} style={style}>{children}</div>;
 }
 
 /**
@@ -375,6 +400,7 @@ export function Html({ position, center = false, style, children }) {
     trackingRef.current = {
       initialized: false,
       visible: false,
+      labelWidth: 0,
       zoom: 0,
       position: [0, 0],
     };
@@ -410,8 +436,10 @@ export function Html({ position, center = false, style, children }) {
 
   useIsomorphicLayoutEffect(() => {
     if (!rootRef.current) return;
-    rootRef.current.render(<div style={innerStyle}>{children}</div>);
-  });
+    rootRef.current.render(
+      <HtmlContent style={innerStyle} tracking={trackingRef.current}>{children}</HtmlContent>
+    );
+  }, [target, hasDocument, innerStyle, children]);
 
   useFrame(() => {
     updateHtmlOverlay(

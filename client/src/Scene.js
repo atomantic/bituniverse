@@ -21,7 +21,7 @@ import AutoExplore from "./components/AutoExplore";
 import Bookmarks from "./components/Bookmarks";
 import ScaleComparison from "./components/ScaleComparison";
 import ControlsOverlay from "./components/ControlsOverlay";
-import CanvasErrorBoundary from "./components/CanvasErrorBoundary";
+import CanvasErrorBoundary, { WebGLAlert } from "./components/CanvasErrorBoundary";
 import Explorer, { Tools, shortcuts } from "./components/Explorer";
 import Inspector from "./components/Inspector";
 import { TOUR_TARGET } from "./components/GuidedTour";
@@ -79,12 +79,32 @@ function SceneContent({
   onChildHover,
   onBitFlip,
   inspectedBit,
+  onContextLostChange,
 }) {
   const { camera, size, pointer, gl } = useThree();
   const controlsRef = useRef();
   const { galaxyId } = useParams();
   const flight = useRef(null);
+  const cancelFlight = useCallback(() => {
+    flight.current = null;
+  }, []);
   const galaxy = view === "galaxy";
+
+  useLayoutEffect(() => {
+    const canvas = gl.domElement;
+    const loseContext = (event) => {
+      event.preventDefault();
+      onContextLostChange(true);
+    };
+    const restoreContext = () => onContextLostChange(false);
+
+    canvas.addEventListener("webglcontextlost", loseContext);
+    canvas.addEventListener("webglcontextrestored", restoreContext);
+    return () => {
+      canvas.removeEventListener("webglcontextlost", loseContext);
+      canvas.removeEventListener("webglcontextrestored", restoreContext);
+    };
+  }, [gl, onContextLostChange]);
 
   useLayoutEffect(() => {
     // R3F starts the pointer at (0,0), which otherwise picks a region in
@@ -226,9 +246,7 @@ function SceneContent({
         <OrbitControls
           ref={controlsRef}
           {...ORBIT_CONTROLS}
-          onStart={() => {
-            flight.current = null;
-          }}
+          onStart={cancelFlight}
         />
       )}
 
@@ -317,10 +335,14 @@ export default function Scene({ view = "galaxy" }) {
   const seenPopCount = useRef(popCount);
   const range = useMemo(() => resolveLocation(view, params), [view, params]);
   const index = HIERARCHY_BY_VIEW[view].depth - 1;
+  const [contextLost, setContextLost] = useState(false);
   const [panel, show] = useState(null);
   const [tour, setTour] = useState(null);
   const [paused, setPaused] = useState(false);
-  const [hoveredId, setHoveredId] = useState(null);
+  const hoveredIdRef = useRef(null);
+  const handleChildHover = useCallback((id) => {
+    hoveredIdRef.current = id;
+  }, []);
   const [focusedPlanetId, setFocusedPlanetId] = useState(null);
   const [inspectedBit, setInspectedBit] = useState(null);
   const [bitFlip, setBitFlip] = useState(null);
@@ -376,7 +398,7 @@ export default function Scene({ view = "galaxy" }) {
   }, [range, pathname, navigate, view, currentLabel]);
 
   useLayoutEffect(() => {
-    setHoveredId(null);
+    hoveredIdRef.current = null;
     setFocusedPlanetId(null);
   }, [pathname]);
 
@@ -475,8 +497,9 @@ export default function Scene({ view = "galaxy" }) {
     if (!sceneInteractive) setFocusedPlanetId(null);
   }, [sceneInteractive]);
 
-  useEffect(() => {
-    const keydown = (e) => {
+  const keydownRef = useRef(null);
+  useLayoutEffect(() => {
+    keydownRef.current = (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
       const key = e.key.toLowerCase();
       if (panel) {
@@ -518,6 +541,7 @@ export default function Scene({ view = "galaxy" }) {
       else if (key === "arrowleft" || key === "arrowright") step(key === "arrowleft" ? -1 : 1);
       else if (key === "escape" || key === "backspace") move(index - 1);
       else if (key === "enter" || key === " ") {
+        const hoveredId = hoveredIdRef.current;
         if (index === 11) show("info");
         else if (hoveredId == null) move(index + 1);
         else {
@@ -527,9 +551,13 @@ export default function Scene({ view = "galaxy" }) {
       } else return;
       e.preventDefault();
     };
+  });
+
+  useEffect(() => {
+    const keydown = (event) => keydownRef.current(event);
     window.addEventListener("keydown", keydown);
     return () => window.removeEventListener("keydown", keydown);
-  });
+  }, []);
 
   const modalProps = { label: PANEL_LABELS[panel], onClose: close };
 
@@ -555,12 +583,19 @@ export default function Scene({ view = "galaxy" }) {
             playback={tour ?? auto}
             interactive={sceneInteractive}
             focusedPlanetId={view === "star" && sceneInteractive ? focusedPlanetId : null}
-            onChildHover={setHoveredId}
+            onChildHover={handleChildHover}
             onBitFlip={handleBitFlip}
             inspectedBit={view === "string" && panel === "info" ? inspectedBit : null}
+            onContextLostChange={setContextLost}
           />
         </Canvas>
       </CanvasErrorBoundary>
+      {contextLost && (
+        <WebGLAlert>
+          The 3D graphics context was lost. The view will resume automatically if the browser
+          restores it. If it stays blank, reload the page. The other tools still work.
+        </WebGLAlert>
+      )}
       <div key={view} className="arrival" />
       <Explorer
         {...{ index, range, title, detail, move, step, random, show, auto, onCamera }}
