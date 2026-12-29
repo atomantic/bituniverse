@@ -126,6 +126,27 @@ describe("Clicking in the 3D scenes", () => {
     }
   );
 
+  it("resumes star hover after the browser cancels a press", async () => {
+    const start = resolveLocation("galaxy", TOUR_TARGET).path;
+    await open(start);
+    const { x, y } = await findChild(start);
+    await open(start);
+    const canvas = document.querySelector("canvas");
+    const hover = () =>
+      act(async () => {
+        await new Promise((done) => setTimeout(done, 60)); // hover is throttled to 55 ms
+        fire("mousemove", x, y);
+      });
+
+    await act(async () => fire("pointerdown", x, y));
+    await hover();
+    expect(canvas.style.cursor).not.toBe("pointer");
+
+    await act(async () => window.dispatchEvent(new Event("pointercancel")));
+    await hover();
+    expect(canvas.style.cursor).toBe("pointer");
+  });
+
   it("keeps orbit input while a paused tour gates scene clicks, then restores navigation when ended", async () => {
     const start = resolveLocation("galaxy", TOUR_TARGET).path;
     await open(start);
