@@ -152,6 +152,13 @@ describe("Accessibility semantics", () => {
     expect(inspectorHtml).toContain('aria-label="256-bit binary matrix"');
     expect(inspectorHtml).toContain("View galaxy");
     expect(inspectorHtml).toContain("~500 billion galaxies");
+    const routeHtml = renderToStaticMarkup(
+      <StaticRouter location="/galaxy/0">
+        <Inspector range={keyRange} index={2} title="Solar system" move={() => {}} close={() => {}} />
+      </StaticRouter>
+    );
+    expect(routeHtml).toContain('aria-current="location"');
+    expect((routeHtml.match(/aria-current="location"/g) ?? [])).toHaveLength(1);
 
     const editorHtml = renderToStaticMarkup(
       <StaticRouter location="/galaxy/0">
@@ -160,6 +167,8 @@ describe("Accessibility semantics", () => {
     );
     expect(editorHtml).not.toMatch(/class="bit-readout[^"]*"[^>]*aria-live/);
     expect(editorHtml).toContain('<p class="bit-metrics" aria-live="polite">');
+    expect(editorHtml).toContain('class="copy-status" role="status" aria-live="polite" aria-atomic="true"></span>');
+    expect(editorHtml).toContain('class="glass">Copy hex</button>');
     expect(editorHtml).toMatch(/<button type="button" class="glass" aria-disabled="true">Undo all<\/button>/);
     const matrixChunk = editorHtml.split('aria-label="256-bit binary matrix"')[1].split("</div>")[0];
     const bitButtons = matrixChunk.match(/<button[^>]*>/g) ?? [];

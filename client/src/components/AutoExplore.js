@@ -113,6 +113,7 @@ export default function AutoExplore({ active, onClose }) {
   useEffect(() => {
     if (!active) return;
     const handleKey = (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       // Let Escape and 'a' close auto-explore
       if (e.key === "Escape" || e.key.toLowerCase() === "a") {
         e.stopPropagation();

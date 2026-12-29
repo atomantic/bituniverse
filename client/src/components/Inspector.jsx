@@ -19,7 +19,8 @@ export function BitEditor({ value, move, close, onBitInspect }) {
   const galaxyName = generateGalaxyName(location.galaxyId);
   const [original] = useState(value);
   const [wif, setWif] = useState(null);
-  const [message, setMessage] = useState("Copy hex");
+  const [copyStatus, setCopyStatus] = useState("");
+  const copyGenerationRef = useRef(0);
   const [activeCell, setActiveCell] = useState(0);
   const [hoveredCell, setHoveredCell] = useState(null);
   const [focusedCell, setFocusedCell] = useState(null);
@@ -35,14 +36,16 @@ export function BitEditor({ value, move, close, onBitInspect }) {
   useEffect(() => () => onBitInspect?.(null), [onBitInspect]);
 
   useEffect(() => {
+    const generation = ++copyGenerationRef.current;
     let current = true;
     setWif(null);
-    setMessage("Copy hex");
+    setCopyStatus("");
     computeBitcoinWif(hex).then((result) => {
       if (current) setWif(result);
     });
     return () => {
       current = false;
+      if (copyGenerationRef.current === generation) copyGenerationRef.current++;
     };
   }, [hex]);
 
@@ -90,11 +93,12 @@ export function BitEditor({ value, move, close, onBitInspect }) {
   }
 
   async function copy() {
+    const generation = copyGenerationRef.current;
     try {
       await navigator.clipboard.writeText(hex);
-      setMessage("Copied");
+      if (generation === copyGenerationRef.current) setCopyStatus("Hex key copied to clipboard");
     } catch {
-      setMessage("Select hex to copy");
+      if (generation === copyGenerationRef.current) setCopyStatus("Could not copy; select hex to copy");
     }
   }
 
@@ -125,7 +129,7 @@ export function BitEditor({ value, move, close, onBitInspect }) {
               tabIndex={i === activeCell ? 0 : -1}
               className={changed ? "changed" : undefined}
               data-scale={scale.level.id}
-              aria-label={`Bit ${scale.bit}, value ${bit}, flips by ${scale.jumpText}`}
+              aria-label={`Bit ${scale.bit}, value ${bit}, flips by ${scale.jumpText}${changed ? ", flipped" : ""}`}
               aria-pressed={!!bit}
               title={`Bit ${scale.bit} (${bit}) · 2^${scale.bit} · ${scale.jumpText}`}
               onMouseEnter={() => setHoveredCell(i)}
@@ -192,9 +196,7 @@ export function BitEditor({ value, move, close, onBitInspect }) {
       </div>
       <code className="bit-hex">{hex}</code>
       <div className="actions">
-        <button type="button" className="glass" onClick={copy}>
-          {message}
-        </button>
+        <button type="button" className="glass" onClick={copy}>Copy hex</button>
         <button
           type="button"
           className="glass"
@@ -204,6 +206,7 @@ export function BitEditor({ value, move, close, onBitInspect }) {
           Undo all
         </button>
       </div>
+      <span className="copy-status" role="status" aria-live="polite" aria-atomic="true">{copyStatus}</span>
       {wif && (
         <details className="bit-wif">
           <summary>Educational WIF</summary>
@@ -309,6 +312,7 @@ export default function Inspector({
               <button
                 className="line"
                 key={l.id}
+                aria-current={i === index ? "location" : undefined}
                 onClick={() => {
                   move(i);
                   close();

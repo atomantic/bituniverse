@@ -192,11 +192,17 @@ export default function Explorer({
   const [angles, setAngles] = useState(false);
   const [angle, setAngle] = useState("Oblique");
   const [worldsOpen, setWorldsOpen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(() => Boolean(document.fullscreenElement));
   const angleTriggerRef = useRef(null);
   const worldsTriggerRef = useRef(null);
   const worldsMenuRef = useRef(null);
   const primaryRef = useRef(null);
   const tourOrAutoActive = Boolean(tour || auto);
+  useEffect(() => {
+    const syncFullscreen = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", syncFullscreen);
+    return () => document.removeEventListener("fullscreenchange", syncFullscreen);
+  }, []);
   const wasTourOrAutoActive = useRef(tourOrAutoActive);
   useEffect(() => {
     if (wasTourOrAutoActive.current && !tourOrAutoActive && document.activeElement === document.body) {
@@ -317,6 +323,7 @@ export default function Explorer({
               <Button
                 name="expand"
                 label="Toggle fullscreen"
+                aria-pressed={isFullscreen}
                 onClick={() =>
                   (document.fullscreenElement
                     ? document.exitFullscreen()
