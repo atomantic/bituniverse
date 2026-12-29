@@ -494,6 +494,18 @@ describe("App shared tour links", () => {
     expect(at()).toBe(stop(EFFS, "star"));
   });
 
+  it("gives a second link's opening stop its full time", async () => {
+    await open("/galaxy/0");
+    await visit("/galaxy/0#tour=" + ONES);
+    await wait(5000);
+    expect(at()).toBe(stop(ONES));
+    await visit("/galaxy/0#tour=" + EFFS);
+    await wait(5400);
+    expect(at()).toBe(stop(EFFS));
+    await wait(100);
+    expect(at()).toBe(stop(EFFS, "star"));
+  });
+
   it.each(["/", "/no/such/page"])("starts a tour shared as %s#tour=", async (path) => {
     await open(path + "#tour=" + EFFS);
     expect(context()).toBe(tracing(EFFS));
