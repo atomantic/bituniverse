@@ -28,20 +28,29 @@ const jsxInJs = {
       : null,
 };
 
-export default defineConfig({
-  base: process.env.VITE_BASE_PATH || "/",
-  plugins: [jsxInJs, react({ include: /\.(js|jsx)$/ }), fontNotices],
-  server: {
-    port: 3218,
-    // Vite rejects requests whose Host header it does not recognise; allow the
-    // Tailscale MagicDNS names the dev server is opened from.
-    allowedHosts: [".ts.net"],
-  },
-  build: { outDir: "build", sourcemap: false },
-  test: {
-    environment: "node",
-    include: ["src/**/*.{test,spec}.{js,jsx}"],
-    globals: true,
-    server: { deps: { inline: [/@react-three/] } },
-  },
+export default defineConfig(({ command, mode }) => {
+  // Keep React's runtime independent of NODE_ENV inherited from the caller.
+  if (command === "build") {
+    process.env.NODE_ENV = "production";
+  } else if (mode === "test") {
+    process.env.NODE_ENV = "test";
+  }
+
+  return {
+    base: process.env.VITE_BASE_PATH || "/",
+    plugins: [jsxInJs, react({ include: /\.(js|jsx)$/ }), fontNotices],
+    server: {
+      port: 3218,
+      // Vite rejects requests whose Host header it does not recognise; allow the
+      // Tailscale MagicDNS names the dev server is opened from.
+      allowedHosts: [".ts.net"],
+    },
+    build: { outDir: "build", sourcemap: false },
+    test: {
+      environment: "node",
+      include: ["src/**/*.{test,spec}.{js,jsx}"],
+      globals: true,
+      server: { deps: { inline: [/@react-three/] } },
+    },
+  };
 });
