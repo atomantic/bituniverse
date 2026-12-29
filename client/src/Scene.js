@@ -49,6 +49,7 @@ import { describeLocationContext, generateSystemPlanets, planetSeed } from "./ut
 import "./explorer.css";
 
 export { CAMERA_EVENT };
+export { default as Modal } from "./components/Modal";
 export function formatDocumentTitle(title) {
   return title ? `${title} • BitUniverse` : "BitUniverse • Bitcoin Keyspace Explorer";
 }
@@ -293,46 +294,6 @@ export const PANEL_LABELS = {
   tools: "Tools",
 };
 
-export function Modal({ children, close, label }) {
-  const ref = useRef(null);
-  const pressedShade = useRef(false);
-  useLayoutEffect(() => {
-    const dialog = ref.current;
-    dialog.showModal();
-    const focused = document.activeElement;
-    // Chromium can focus the scrollable panel before reaching its controls.
-    if (focused === dialog || focused?.matches(".panel")) {
-      dialog.querySelector(
-        ':is(button, a[href], input, select, textarea, summary, [tabindex]):not(.panel, :disabled, [tabindex="-1"])'
-      )?.focus({ preventScroll: true });
-    }
-    return () => dialog.close();
-  }, []);
-  return (
-    <dialog
-      className="modal"
-      ref={ref}
-      aria-label={label}
-      onCancel={close}
-      onPointerDownCapture={(event) => {
-        pressedShade.current = event.target.classList?.contains("shade");
-      }}
-      onPointerUpCapture={(event) => {
-        pressedShade.current = pressedShade.current && event.target.classList?.contains("shade");
-      }}
-      onClickCapture={(event) => {
-        // A drag across the panel edge can dispatch its click on the common ancestor.
-        if (event.target.classList?.contains("shade") && !pressedShade.current) {
-          event.stopPropagation();
-        }
-        pressedShade.current = false;
-      }}
-    >
-      {children}
-    </dialog>
-  );
-}
-
 export default function Scene({ view = "galaxy" }) {
   const params = useParams();
   const { pathname, hash } = useLocation();
@@ -558,6 +519,8 @@ export default function Scene({ view = "galaxy" }) {
     return () => window.removeEventListener("keydown", keydown);
   });
 
+  const modalProps = { label: PANEL_LABELS[panel], onClose: close };
+
   return (
     <div className="stage">
       <CanvasErrorBoundary>
@@ -614,11 +577,12 @@ export default function Scene({ view = "galaxy" }) {
       />
       <AutoExplore active={auto} onClose={close} />
       {panel && !auto && (
-        <Modal key={panel} close={close} label={PANEL_LABELS[panel]}>
-          {panel === "tools" && <Tools show={show} />}
+        <>
+          {panel === "tools" && <Tools {...modalProps} show={show} />}
           {panel === "info" && (
             <Inspector
-              {...{ range, title, index, move, close }}
+              {...modalProps}
+              {...{ range, title, index, move }}
               config={config}
               star={star}
               planet={planet}
@@ -626,41 +590,33 @@ export default function Scene({ view = "galaxy" }) {
               onBitInspect={setInspectedBit}
             />
           )}
-          {panel === "controls" && <ControlsOverlay isVisible onClose={close} />}
+          {panel === "controls" && <ControlsOverlay {...modalProps} />}
           {panel === "lookup" && (
             <KeyLookup
-              active
+              {...modalProps}
               onTrace={trace}
               onTarget={(target) => {
                 trail.current = target;
               }}
-              onClose={close}
             />
           )}
           {panel === "share" && (
             <ShareOverlay
-              active
-              onClose={close}
+              {...modalProps}
               view={view}
               destination={resolveLocation("string", { ...trail.current, ...params }).start}
             />
           )}
           {panel === "history" && (
-            <NavigationHistory active onClose={close} history={history} currentPath={pathname} />
+            <NavigationHistory {...modalProps} history={history} currentPath={pathname} />
           )}
-          {panel === "calculator" && <BruteForceCalculator active onClose={close} />}
+          {panel === "calculator" && <BruteForceCalculator {...modalProps} />}
           {panel === "bookmarks" && (
-            <Bookmarks
-              active
-              onClose={close}
-              currentPath={pathname}
-              currentLabel={currentLabel}
-            />
+            <Bookmarks {...modalProps} currentPath={pathname} currentLabel={currentLabel} />
           )}
           {panel === "compare" && (
             <ScaleComparison
-              active
-              onClose={close}
+              {...modalProps}
               view={view}
               onSelectLevel={(levelIndex) => {
                 move(levelIndex);
@@ -668,7 +624,7 @@ export default function Scene({ view = "galaxy" }) {
               }}
             />
           )}
-        </Modal>
+        </>
       )}
     </div>
   );

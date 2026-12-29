@@ -47,33 +47,35 @@ describe("Accessibility semantics", () => {
     });
   });
 
-  it("Panel overlays omit nested dialog roles while exposing labelled headings and native buttons, and Modal maps every panel label", () => {
+  it("all nine overlays render a native dialog with a labelled panel and one dismiss button", () => {
+    const onClose = () => {};
     const dialogs = [
-      <KeyLookup active onClose={() => {}} />,
-      <Bookmarks active onClose={() => {}} currentPath="/galaxy/0" currentLabel="Galaxy 0" />,
-      <ShareOverlay active onClose={() => {}} view="galaxy" />,
-      <BruteForceCalculator active onClose={() => {}} />,
-      <NavigationHistory active onClose={() => {}} history={[]} currentPath="/galaxy/0" />,
-      <ScaleComparison active onClose={() => {}} view="galaxy" />,
+      ["lookup", "lookup-title", <KeyLookup onClose={onClose} />],
+      ["bookmarks", "bookmarks-title", <Bookmarks onClose={onClose} currentPath="/galaxy/0" />],
+      ["share", "share-title", <ShareOverlay onClose={onClose} view="galaxy" />],
+      ["calculator", "brute-force-title", <BruteForceCalculator onClose={onClose} />],
+      ["history", "navigation-history-title", <NavigationHistory onClose={onClose} history={[]} />],
+      ["compare", "scale-comparison-title", <ScaleComparison onClose={onClose} view="galaxy" />],
+      ["controls", "controls-title", <ControlsOverlay onClose={onClose} />],
+      ["tools", "tools-title", <Tools onClose={onClose} show={() => {}} />],
+      ["info", "inspector-title", (
+        <Inspector onClose={onClose} range={resolveLocation("galaxy", { galaxyId: 0 })} index={0} title="Xaremias" />
+      )],
     ];
 
-    for (const el of dialogs) {
-      const html = renderToStaticMarkup(<StaticRouter location="/galaxy/0">{el}</StaticRouter>);
+    for (const [panel, titleId, overlay] of dialogs) {
+      const html = renderToStaticMarkup(
+        <StaticRouter location="/galaxy/0">
+          {React.cloneElement(overlay, { label: PANEL_LABELS[panel] })}
+        </StaticRouter>
+      );
+      expect(html.match(/<dialog\b/g)).toHaveLength(1);
+      expect(html).toContain(`<dialog class="modal" aria-label="${PANEL_LABELS[panel]}">`);
       expect(html).not.toContain('role="dialog"');
-      expect(html).not.toContain('aria-modal="true"');
-      expect(html).toContain("aria-labelledby=");
-      expect(html).toMatch(/<button[^>]*type="button"/);
-      expect(html).toContain('class="shade"');
-      expect(html).toContain('class="circle dismiss"');
+      expect(html).toMatch(new RegExp(`<(section|form)[^>]*aria-labelledby="${titleId}"`));
+      expect(html).toContain(`<h2 id="${titleId}">`);
+      expect(html.match(/<button type="button" class="circle dismiss"/g)).toHaveLength(1);
     }
-
-    const controlsHtml = renderToStaticMarkup(<ControlsOverlay isVisible onClose={() => {}} />);
-    expect(controlsHtml).not.toContain('role="dialog"');
-    expect(controlsHtml).not.toContain('aria-modal="true"');
-
-    const toolsHtml = renderToStaticMarkup(<Tools show={() => {}} />);
-    expect(toolsHtml).not.toContain('role="dialog"');
-    expect(toolsHtml).not.toContain('aria-modal="true"');
 
     for (const [, [panelKey, expectedLabel]] of Object.entries(shortcuts)) {
       expect(PANEL_LABELS[panelKey]).toBe(expectedLabel);
@@ -82,7 +84,7 @@ describe("Accessibility semantics", () => {
   });
 
   it("BruteForceCalculator exposes computing-power presets as pressed-state buttons and a live Insight region", () => {
-    const html = renderToStaticMarkup(<BruteForceCalculator active onClose={() => {}} />);
+    const html = renderToStaticMarkup(<BruteForceCalculator onClose={() => {}} />);
     expect(html).toContain('role="group"');
     expect(html).toContain('aria-label="Computing power presets"');
     const chips = html.match(/<button[^>]*class="chip"[^>]*>/g) ?? [];
@@ -103,7 +105,7 @@ describe("Accessibility semantics", () => {
     };
     const bookmarksHtml = renderToStaticMarkup(
       <StaticRouter location="/galaxy/0">
-        <Bookmarks active onClose={() => {}} currentPath="/galaxy/0" currentLabel="Xaremias" />
+        <Bookmarks onClose={() => {}} currentPath="/galaxy/0" currentLabel="Xaremias" />
       </StaticRouter>
     );
     expect(bookmarksHtml).toContain('<ul class="list-scroll">');
@@ -117,7 +119,6 @@ describe("Accessibility semantics", () => {
     const historyHtml = renderToStaticMarkup(
       <StaticRouter location="/galaxy/1">
         <NavigationHistory
-          active
           onClose={() => {}}
           currentPath="/galaxy/1"
           history={[
@@ -142,7 +143,7 @@ describe("Accessibility semantics", () => {
     };
     const inspectorHtml = renderToStaticMarkup(
       <StaticRouter location="/galaxy/0">
-        <Inspector range={keyRange} index={11} title="0000002A" move={() => {}} close={() => {}} />
+        <Inspector range={keyRange} index={11} title="0000002A" move={() => {}} onClose={() => {}} />
       </StaticRouter>
     );
     expect(inspectorHtml).not.toContain('role="dialog"');
@@ -154,7 +155,7 @@ describe("Accessibility semantics", () => {
     expect(inspectorHtml).toContain("~500 billion galaxies");
     const routeHtml = renderToStaticMarkup(
       <StaticRouter location="/galaxy/0">
-        <Inspector range={keyRange} index={2} title="Solar system" move={() => {}} close={() => {}} />
+        <Inspector range={keyRange} index={2} title="Solar system" move={() => {}} onClose={() => {}} />
       </StaticRouter>
     );
     expect(routeHtml).toContain('aria-current="location"');
@@ -233,7 +234,7 @@ describe("Accessibility semantics", () => {
 
     const lookupHtml = renderToStaticMarkup(
       <StaticRouter location="/galaxy/0">
-        <KeyLookup active onClose={() => {}} />
+        <KeyLookup onClose={() => {}} />
       </StaticRouter>
     );
     expect(lookupHtml).not.toMatch(/class="result lookup-card[^"]*"[^>]*aria-live/);
@@ -483,7 +484,7 @@ describe("Accessibility semantics", () => {
             index={3}
             title="Region 24"
             move={() => {}}
-            close={() => {}}
+            onClose={() => {}}
             locationRows={regionCtx.inspectorRows}
           />
         </StaticRouter>
@@ -500,7 +501,7 @@ describe("Accessibility semantics", () => {
 
   it("ScaleComparison exposes an accessible 12-level scale toolbar with roving tabindex and live analogy spotlight", () => {
     const html = renderToStaticMarkup(
-      <ScaleComparison active onClose={() => {}} view="molecule" onSelectLevel={() => {}} />
+      <ScaleComparison onClose={() => {}} view="molecule" onSelectLevel={() => {}} />
     );
     expect(html).toContain('role="toolbar"');
     expect(html).toContain('aria-label="Inspect a BitUniverse scale"');
@@ -562,7 +563,7 @@ describe("Accessibility semantics", () => {
       globalThis.document = origDocument;
     }
 
-    const controlsHtml = renderToStaticMarkup(<ControlsOverlay isVisible onClose={() => {}} />);
+    const controlsHtml = renderToStaticMarkup(<ControlsOverlay onClose={() => {}} />);
     expect(controlsHtml).toContain("Rotate camera");
     expect(controlsHtml).toContain("Shift + ← ↑ ↓ →");
   });

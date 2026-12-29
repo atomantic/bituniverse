@@ -1,5 +1,5 @@
-import React, { useEffect, useLayoutEffect, useRef, useState, useMemo } from "react";
-import { useFrame, useThree } from "@react-three/fiber";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, useMemo } from "react";
+import { useFrame } from "@react-three/fiber";
 import { OrbitControls } from "../components/3d/ScenePrimitives";
 import SceneCallout from "../components/3d/SceneCallout";
 import * as THREE from "three";
@@ -16,11 +16,9 @@ import {
 } from "../shaders/CosmicShaders";
 import {
   CameraArrival,
-  RESET_CAMERA_EVENT,
   createSeededRandom,
   motionDelta,
   motionTime,
-  prefersReducedMotion,
 } from "../utils/sceneKit";
 import {
   PLANET_ORBITAL_RATE,
@@ -372,64 +370,6 @@ function LivingStar({ starColor, seed, isHovered, onHover, onUnhover, onClick })
   );
 }
 
-// Smoothly frames a planet previewed from the Star System worlds roster while
-// keeping the host star centered and yielding immediately on manual orbit drag.
-function PlanetFocusRig({ planet, controlsRef }) {
-  const { camera, clock } = useThree();
-  const flightRef = useRef(null);
-
-  useEffect(() => {
-    const cancel = () => {
-      flightRef.current = null;
-    };
-    const controls = controlsRef?.current;
-    controls?.addEventListener("start", cancel);
-    window.addEventListener(RESET_CAMERA_EVENT, cancel);
-    return () => {
-      controls?.removeEventListener("start", cancel);
-      window.removeEventListener(RESET_CAMERA_EVENT, cancel);
-    };
-  }, [controlsRef]);
-
-  useEffect(() => {
-    if (!planet) {
-      flightRef.current = null;
-      return;
-    }
-    const [tx, ty, tz] = computePlanetFrameCamera(planet, motionTime(clock));
-    const to = new THREE.Vector3(tx, ty, tz);
-    if (prefersReducedMotion()) {
-      flightRef.current = null;
-      camera.position.copy(to);
-      if (controlsRef?.current) {
-        controlsRef.current.target.set(0, 0, 0);
-        controlsRef.current.update();
-      } else {
-        camera.lookAt(0, 0, 0);
-      }
-      return;
-    }
-    flightRef.current = { from: camera.position.clone(), to, t: 0 };
-  }, [planet, camera, clock, controlsRef]);
-
-  useFrame((_, delta) => {
-    const f = flightRef.current;
-    if (!f) return;
-    f.t = Math.min(1, f.t + Math.min(delta, 0.05) * 1.65);
-    const eased = THREE.MathUtils.smootherstep(f.t, 0, 1);
-    camera.position.lerpVectors(f.from, f.to, eased);
-    if (controlsRef?.current) {
-      controlsRef.current.target.set(0, 0, 0);
-      controlsRef.current.update();
-    } else {
-      camera.lookAt(0, 0, 0);
-    }
-    if (f.t >= 1) flightRef.current = null;
-  });
-
-  return null;
-}
-
 function SolarSystem({
   galaxyId,
   starId,
@@ -452,6 +392,10 @@ function SolarSystem({
   const focusedPlanet = useMemo(
     () => (focusedPlanetId != null ? planets.find((p) => p.id === focusedPlanetId) ?? null : null),
     [planets, focusedPlanetId]
+  );
+  const getFocusPosition = useCallback(
+    (clock) => (focusedPlanet ? computePlanetFrameCamera(focusedPlanet, motionTime(clock)) : null),
+    [focusedPlanet]
   );
   const activePlanet = interactive ? focusedPlanet ?? hoveredPlanet : null;
 
@@ -511,8 +455,9 @@ function SolarSystem({
         target={[0, 0, 0]}
         controlsRef={controlsRef}
         resetKey={`${galaxyId}-${starId}`}
+        focusKey={interactive ? focusedPlanet?.id ?? null : null}
+        getFocusPosition={getFocusPosition}
       />
-      <PlanetFocusRig planet={interactive ? focusedPlanet : null} controlsRef={controlsRef} />
 
       {/* Deep cosmic starlight */}
       <color attach="background" args={["#02030a"]} />

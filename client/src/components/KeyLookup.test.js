@@ -51,7 +51,7 @@ describe("KeyLookup helpers and avalanche behavior", () => {
   it("renders accessible example chips and form controls", () => {
     const html = renderToStaticMarkup(
       <StaticRouter location="/galaxy/0">
-        <KeyLookup active onClose={() => {}} />
+        <KeyLookup onClose={() => {}} />
       </StaticRouter>
     );
     expect(html).toContain('role="group"');
@@ -68,7 +68,7 @@ describe("KeyLookup helpers and avalanche behavior", () => {
   it("does not rely on the autofocus attribute for the phrase field", () => {
     const html = renderToStaticMarkup(
       <StaticRouter location="/galaxy/0">
-        <KeyLookup active onClose={() => {}} />
+        <KeyLookup onClose={() => {}} />
       </StaticRouter>
     );
     expect(html).toContain('aria-label="Public text"');

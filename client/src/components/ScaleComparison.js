@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import Modal from "./Modal";
 import { Icon } from "./Icons";
 import { TOTAL_KEYS } from "../utils/constants";
 import { formatPow10, superscript } from "../utils/bruteForce";
@@ -13,30 +14,16 @@ import {
   getLevelScale,
 } from "../utils/scaleComparison";
 
-export default function ScaleComparison({ active, onClose, view, onSelectLevel }) {
+export default function ScaleComparison({ label, onClose, view, onSelectLevel }) {
   const current = getLevelScale(view);
   const [selectedId, setSelectedId] = useState(current.id);
   const [focusedIdx, setFocusedIdx] = useState(null);
   const stripRef = useRef(null);
 
   useEffect(() => {
-    if (active) {
-      setSelectedId(getLevelScale(view).id);
-      setFocusedIdx(null);
-    }
-  }, [active, view]);
-
-  useEffect(() => {
-    if (!active) return undefined;
-    const handleKey = (e) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", handleKey, true);
-    return () => window.removeEventListener("keydown", handleKey, true);
-  }, [active, onClose]);
+    setSelectedId(getLevelScale(view).id);
+    setFocusedIdx(null);
+  }, [view]);
 
   const selected = getLevelScale(selectedId);
   const comparison = useMemo(() => describeLevelComparison(selected.id), [selected.id]);
@@ -46,7 +33,7 @@ export default function ScaleComparison({ active, onClose, view, onSelectLevel }
   );
 
   useEffect(() => {
-    if (!active || !stripRef.current) return;
+    if (!stripRef.current) return;
     const btn = stripRef.current.children[selected.index];
     if (!btn || typeof btn.scrollIntoView !== "function") return;
     const reduced =
@@ -57,9 +44,7 @@ export default function ScaleComparison({ active, onClose, view, onSelectLevel }
       block: "nearest",
       behavior: reduced ? "instant" : "smooth",
     });
-  }, [active, selected.index]);
-
-  if (!active) return null;
+  }, [selected.index]);
 
   const totalKeysLog = bigIntLog10(TOTAL_KEYS);
   const isCurrent = selected.id === current.id;
@@ -83,125 +68,117 @@ export default function ScaleComparison({ active, onClose, view, onSelectLevel }
   }
 
   return (
-    <div className="shade" onClick={onClose}>
-      <section
-        className="panel compare"
-        aria-labelledby="scale-comparison-title"
-        onClick={(e) => e.stopPropagation()}
+    <Modal
+      label={label}
+      onClose={onClose}
+      titleId="scale-comparison-title"
+      panelClassName="compare"
+      closeLabel="Close Compare scales"
+    >
+      <div className="kicker">Logarithmic scale</div>
+      <h2 id="scale-comparison-title">Compare scales</h2>
+      <p className="panel-lead">
+        Each 10 orders of magnitude is a 10-billion-fold jump. Select any BitUniverse level to see
+        where it lands against physical reality ({totalKeysLog.toFixed(2)} orders across 2²⁵⁶).
+      </p>
+
+      <div
+        className="compare-levels"
+        ref={stripRef}
+        role="toolbar"
+        aria-label="Inspect a BitUniverse scale"
       >
-        <button
-          type="button"
-          className="circle dismiss"
-          aria-label="Close Compare scales"
-          onClick={onClose}
-        >
-          <Icon name="close" />
-        </button>
-        <div className="kicker">Logarithmic scale</div>
-        <h2 id="scale-comparison-title">Compare scales</h2>
-        <p className="panel-lead">
-          Each 10 orders of magnitude is a 10-billion-fold jump. Select any BitUniverse level to see
-          where it lands against physical reality ({totalKeysLog.toFixed(2)} orders across 2²⁵⁶).
-        </p>
+        {BITUNIVERSE_LEVEL_SCALES.map((level, i) => {
+          const activeItem = level.id === selected.id;
+          const here = level.id === current.id;
+          return (
+            <button
+              key={level.id}
+              type="button"
+              tabIndex={i === (focusedIdx ?? selected.index) ? 0 : -1}
+              aria-pressed={activeItem}
+              className={
+                here ? "compare-level-btn here" : "compare-level-btn"
+              }
+              title={`${level.name} (${level.keysLabel})${here ? " — Current view" : ""}`}
+              onFocus={() => setFocusedIdx(i)}
+              onBlur={() => setFocusedIdx(null)}
+              onKeyDown={(event) => browseLevels(event, i)}
+              onClick={() => setSelectedId(level.id)}
+            >
+              <Icon name={level.id} size={13} />
+              <span>{level.name}</span>
+              {here && <i className="compare-here-dot" aria-hidden="true" />}
+            </button>
+          );
+        })}
+      </div>
 
-        <div
-          className="compare-levels"
-          ref={stripRef}
-          role="toolbar"
-          aria-label="Inspect a BitUniverse scale"
-        >
-          {BITUNIVERSE_LEVEL_SCALES.map((level, i) => {
-            const activeItem = level.id === selected.id;
-            const here = level.id === current.id;
-            return (
+      <div className="compare-spotlight" aria-live="polite">
+        <div className="compare-spotlight-head">
+          <div className="compare-spotlight-title">
+            <span className="compare-spotlight-icon" aria-hidden="true">
+              <Icon name={selected.id} size={15} />
+            </span>
+            <strong>{selected.name}</strong>
+            <span className="compare-spotlight-meta">
+              {selected.keysLabel} · {comparison.ordersLabel}
+            </span>
+          </div>
+          {isCurrent ? (
+            <span className="compare-here-badge">Current view</span>
+          ) : (
+            onSelectLevel && (
               <button
-                key={level.id}
                 type="button"
-                tabIndex={i === (focusedIdx ?? selected.index) ? 0 : -1}
-                aria-pressed={activeItem}
-                className={
-                  here ? "compare-level-btn here" : "compare-level-btn"
-                }
-                title={`${level.name} (${level.keysLabel})${here ? " — Current view" : ""}`}
-                onFocus={() => setFocusedIdx(i)}
-                onBlur={() => setFocusedIdx(null)}
-                onKeyDown={(event) => browseLevels(event, i)}
-                onClick={() => setSelectedId(level.id)}
+                className="compare-jump"
+                onClick={() => onSelectLevel(selected.index)}
               >
-                <Icon name={level.id} size={13} />
-                <span>{level.name}</span>
-                {here && <i className="compare-here-dot" aria-hidden="true" />}
+                Go to {selected.name}
+                <Icon name="right" size={13} />
               </button>
-            );
-          })}
+            )
+          )}
         </div>
+        <p className="compare-spotlight-summary">{comparison.summary}</p>
+      </div>
 
-        <div className="compare-spotlight" aria-live="polite">
-          <div className="compare-spotlight-head">
-            <div className="compare-spotlight-title">
-              <span className="compare-spotlight-icon" aria-hidden="true">
-                <Icon name={selected.id} size={15} />
-              </span>
-              <strong>{selected.name}</strong>
-              <span className="compare-spotlight-meta">
-                {selected.keysLabel} · {comparison.ordersLabel}
-              </span>
-            </div>
-            {isCurrent ? (
-              <span className="compare-here-badge">Current view</span>
-            ) : (
-              onSelectLevel && (
-                <button
-                  type="button"
-                  className="compare-jump"
-                  onClick={() => onSelectLevel(selected.index)}
-                >
-                  Go to {selected.name}
-                  <Icon name="right" size={13} />
-                </button>
-              )
-            )}
-          </div>
-          <p className="compare-spotlight-summary">{comparison.summary}</p>
-        </div>
+      <div className="compare-chart">
+        {rows.map((row) => (
+          <ComparisonRow
+            key={row.id}
+            label={row.label}
+            note={row.note}
+            log10={row.log10}
+            color={row.color}
+            isKeyspace={row.isKeyspace}
+            isSelected={row.isSelected}
+            isNearest={row.isNearest}
+            guidePct={row.isSelected ? null : selected.pct}
+          />
+        ))}
 
-        <div className="compare-chart">
-          {rows.map((row) => (
-            <ComparisonRow
-              key={row.id}
-              label={row.label}
-              note={row.note}
-              log10={row.log10}
-              color={row.color}
-              isKeyspace={row.isKeyspace}
-              isSelected={row.isSelected}
-              isNearest={row.isNearest}
-              guidePct={row.isSelected ? null : selected.pct}
+        <div className="compare-axis-row" aria-hidden="true">
+          <div className="compare-axis">
+            {SCALE_TICKS.map((t) => (
+              <span key={t} className="compare-tick" style={{ left: `${barPercent(t)}%` }}>
+                {t === 0 ? "10⁰" : `10${superscript(t)}`}
+              </span>
+            ))}
+            <span
+              className="compare-axis-pin"
+              style={{ left: `${selected.pct}%` }}
             />
-          ))}
-
-          <div className="compare-axis-row" aria-hidden="true">
-            <div className="compare-axis">
-              {SCALE_TICKS.map((t) => (
-                <span key={t} className="compare-tick" style={{ left: `${barPercent(t)}%` }}>
-                  {t === 0 ? "10⁰" : `10${superscript(t)}`}
-                </span>
-              ))}
-              <span
-                className="compare-axis-pin"
-                style={{ left: `${selected.pct}%` }}
-              />
-            </div>
           </div>
         </div>
+      </div>
 
-        <p className="compare-footnote">
-          Even if every person on Earth had checked a billion keys per second since the Big Bang,
-          together they would have tried just 1 key in every {formatPow10(EVERYONE_SEARCH_STATS.logShort)}.
-          Bitcoin&apos;s security rests entirely on this absurd emptiness.
-        </p>
-      </section>
-    </div>
+      <p className="compare-footnote">
+        Even if every person on Earth had checked a billion keys per second since the Big Bang,
+        together they would have tried just 1 key in every {formatPow10(EVERYONE_SEARCH_STATS.logShort)}.
+        Bitcoin&apos;s security rests entirely on this absurd emptiness.
+      </p>
+    </Modal>
   );
 }
 

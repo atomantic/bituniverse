@@ -10,7 +10,6 @@ describe("deep location labels", () => {
     const html = renderToStaticMarkup(
       <StaticRouter location="/string/2">
         <NavigationHistory
-          active
           onClose={() => {}}
           currentPath="/string/2"
           history={[
@@ -49,7 +48,7 @@ describe("deep location labels", () => {
     try {
       const html = renderToStaticMarkup(
         <StaticRouter location="/string/2">
-          <Bookmarks active onClose={() => {}} currentPath="/string/2" />
+          <Bookmarks onClose={() => {}} currentPath="/string/2" />
         </StaticRouter>
       );
       expect(html).toContain('<span class="list-title">My key</span>');
