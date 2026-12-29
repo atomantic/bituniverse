@@ -79,6 +79,9 @@ function SceneContent({
   const controlsRef = useRef();
   const { galaxyId } = useParams();
   const flight = useRef(null);
+  const cancelFlight = useCallback(() => {
+    flight.current = null;
+  }, []);
   const galaxy = view === "galaxy";
 
   useLayoutEffect(() => {
@@ -198,9 +201,7 @@ function SceneContent({
         <OrbitControls
           ref={controlsRef}
           {...ORBIT_CONTROLS}
-          onStart={() => {
-            flight.current = null;
-          }}
+          onStart={cancelFlight}
         />
       )}
 
@@ -290,7 +291,10 @@ export default function Scene({ view = "galaxy" }) {
   const [panel, show] = useState(null);
   const [tour, setTour] = useState(null);
   const [paused, setPaused] = useState(false);
-  const [hoveredId, setHoveredId] = useState(null);
+  const hoveredIdRef = useRef(null);
+  const handleChildHover = useCallback((id) => {
+    hoveredIdRef.current = id;
+  }, []);
   const [focusedPlanetId, setFocusedPlanetId] = useState(null);
   const [inspectedBit, setInspectedBit] = useState(null);
   const [bitFlip, setBitFlip] = useState(null);
@@ -346,7 +350,7 @@ export default function Scene({ view = "galaxy" }) {
   }, [range, pathname, navigate, view, currentLabel]);
 
   useLayoutEffect(() => {
-    setHoveredId(null);
+    hoveredIdRef.current = null;
     setFocusedPlanetId(null);
   }, [pathname]);
 
@@ -443,8 +447,9 @@ export default function Scene({ view = "galaxy" }) {
     if (!sceneInteractive) setFocusedPlanetId(null);
   }, [sceneInteractive]);
 
-  useEffect(() => {
-    const keydown = (e) => {
+  const keydownRef = useRef(null);
+  useLayoutEffect(() => {
+    keydownRef.current = (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
       const key = e.key.toLowerCase();
       if (panel) {
@@ -486,6 +491,7 @@ export default function Scene({ view = "galaxy" }) {
       else if (key === "arrowleft" || key === "arrowright") step(key === "arrowleft" ? -1 : 1);
       else if (key === "escape" || key === "backspace") move(index - 1);
       else if (key === "enter" || key === " ") {
+        const hoveredId = hoveredIdRef.current;
         if (index === 11) show("info");
         else if (hoveredId == null) move(index + 1);
         else {
@@ -495,9 +501,13 @@ export default function Scene({ view = "galaxy" }) {
       } else return;
       e.preventDefault();
     };
+  });
+
+  useEffect(() => {
+    const keydown = (event) => keydownRef.current(event);
     window.addEventListener("keydown", keydown);
     return () => window.removeEventListener("keydown", keydown);
-  });
+  }, []);
 
   const modalProps = { label: PANEL_LABELS[panel], onClose: close };
 
@@ -522,7 +532,7 @@ export default function Scene({ view = "galaxy" }) {
             playing={tourPlaying || auto}
             interactive={sceneInteractive}
             focusedPlanetId={view === "star" && sceneInteractive ? focusedPlanetId : null}
-            onChildHover={setHoveredId}
+            onChildHover={handleChildHover}
             onBitFlip={handleBitFlip}
             inspectedBit={view === "string" && panel === "info" ? inspectedBit : null}
           />

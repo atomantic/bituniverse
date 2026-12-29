@@ -1,4 +1,5 @@
-import React from "react";
+// @vitest-environment happy-dom
+import React, { act } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import * as THREE from "three";
 import { vi } from "vitest";
@@ -21,23 +22,18 @@ vi.mock("@react-three/fiber", () => ({
 }));
 
 const mockRoots = [];
-vi.mock("react-dom/client", () => ({
-  createRoot: (container) => {
-    const root = {
-      container,
-      rendered: null,
-      unmounted: false,
-      render(node) {
-        this.rendered = node;
-      },
-      unmount() {
-        this.unmounted = true;
-      },
-    };
-    mockRoots.push(root);
-    return root;
-  },
-}));
+const { createRoot: createTestRoot } = await vi.importActual("react-dom/client");
+vi.mock("react-dom/client", async (original) => {
+  const { createRoot } = await original();
+  return {
+    createRoot: (container) => {
+      const root = createRoot(container);
+      vi.spyOn(root, "render");
+      mockRoots.push(root);
+      return root;
+    },
+  };
+});
 
 vi.mock("../../utils/sceneKit", async (importOriginal) => {
   const actual = await importOriginal();
@@ -371,6 +367,70 @@ describe("ScenePrimitives parity tests", () => {
   });
 
   describe("Html component", () => {
+    it("reuses measured width across frames and renders the nested root only for content changes", async () => {
+      vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+      let resize;
+      const disconnect = vi.fn();
+      vi.stubGlobal("ResizeObserver", class {
+        constructor(callback) {
+          resize = callback;
+        }
+        observe() {}
+        disconnect = disconnect;
+      });
+      const width = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(120);
+      const anchor = new THREE.Group();
+      anchor.position.x = -20;
+      const createElement = document.createElement.bind(document);
+      vi.spyOn(document, "createElement").mockImplementation((tag, options) => {
+        const element = createElement(tag, options);
+        if (tag === "group") {
+          element.matrixWorld = anchor.matrixWorld;
+          element.updateWorldMatrix = anchor.updateWorldMatrix.bind(anchor);
+        }
+        return element;
+      });
+      const host = document.body.appendChild(document.createElement("div"));
+      const target = host.appendChild(document.createElement("div"));
+      r3fState.events.connected = target;
+      const root = createTestRoot(host.appendChild(document.createElement("div")));
+      const style = { pointerEvents: "none" };
+      const render = (children, labelStyle = style) => act(async () => {
+        root.render(<Html position={[0, 0, 0]} style={labelStyle}>{children}</Html>);
+      });
+      try {
+        await render("Star");
+        const nested = mockRoots[0];
+        expect(nested.render).toHaveBeenCalledTimes(1);
+        expect(width).not.toHaveBeenCalled();
+
+        resize();
+        expect(width).toHaveBeenCalledTimes(1);
+        for (let i = 0; i < 3; i++) r3fState.frameCallbacks.at(-1).cb();
+        expect(target.firstElementChild.style.transform).toMatch(/^translate3d\(68px,/);
+        expect(width).toHaveBeenCalledTimes(1);
+
+        await render("Star");
+        expect(nested.render).toHaveBeenCalledTimes(1);
+        await render("Planet");
+        expect(nested.render).toHaveBeenCalledTimes(2);
+        await render("Planet", { ...style, fontSize: "20px" });
+        expect(nested.render).toHaveBeenCalledTimes(3);
+
+        width.mockReturnValue(200);
+        resize();
+        r3fState.frameCallbacks.at(-1).cb();
+        expect(target.firstElementChild.style.transform).toMatch(/^translate3d\(108px,/);
+        expect(width).toHaveBeenCalledTimes(2);
+      } finally {
+        await act(async () => root.unmount());
+        host.remove();
+        vi.restoreAllMocks();
+        vi.unstubAllGlobals();
+      }
+      expect(disconnect).toHaveBeenCalledTimes(1);
+    });
+
     it("renders an R3F anchor group and registers a projection frame loop", () => {
       const origDoc = globalThis.document;
       globalThis.document = {

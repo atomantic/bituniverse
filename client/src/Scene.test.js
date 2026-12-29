@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import React, { act, forwardRef, useImperativeHandle } from "react";
+import React, { act, forwardRef, useEffect, useImperativeHandle } from "react";
 import { createRoot } from "react-dom/client";
 import * as THREE from "three";
 import { vi } from "vitest";
@@ -50,11 +50,15 @@ vi.mock("@react-three/fiber", async (original) => {
   return { ...fiber, Canvas: (props) => <fiber.Canvas {...props} gl={fakeRenderer} /> };
 });
 
+const orbitSubscription = vi.fn();
 vi.mock("./components/3d/ScenePrimitives", async (original) => {
   const actual = await original();
   return {
     ...actual,
-    OrbitControls: forwardRef(function MockOrbitControls(_props, ref) {
+    OrbitControls: forwardRef(function MockOrbitControls({ onStart }, ref) {
+      useEffect(() => {
+        orbitSubscription(onStart);
+      }, [onStart]);
       useImperativeHandle(ref, () => controlsInstance, []);
       return null;
     }),
@@ -70,6 +74,19 @@ vi.mock("./views/GalaxiesView", () => ({
     return null;
   },
 }));
+
+const explorerRender = vi.fn();
+vi.mock("./components/Explorer", async (original) => {
+  const actual = await original();
+  const Explorer = actual.default;
+  return {
+    ...actual,
+    default: (props) => {
+      explorerRender();
+      return <Explorer {...props} />;
+    },
+  };
+});
 
 import App from "./App";
 
@@ -177,6 +194,36 @@ describe("Scene galaxy orbit target reset", () => {
 });
 
 describe("Scene hovered child", () => {
+  it("keeps Explorer renders and listeners stable across hover changes and navigation", async () => {
+    const add = vi.spyOn(window, "addEventListener");
+    const remove = vi.spyOn(window, "removeEventListener");
+    await open("/galaxy/5");
+    const renders = explorerRender.mock.calls.length;
+    const subscriptions = orbitSubscription.mock.calls.length;
+    const keydownCalls = (spy) => spy.mock.calls.filter(([type]) => type === "keydown");
+    const additions = keydownCalls(add).length;
+    const removals = keydownCalls(remove).length;
+
+    for (const id of [42, 17, null, 23]) {
+      await act(async () => hoverChild(id));
+    }
+    expect(explorerRender).toHaveBeenCalledTimes(renders);
+    expect(orbitSubscription).toHaveBeenCalledTimes(subscriptions);
+    expect(keydownCalls(add)).toHaveLength(additions);
+    expect(keydownCalls(remove)).toHaveLength(removals);
+
+    await press("ArrowRight");
+    expect(at()).toBe("/galaxy/6");
+    expect(explorerRender.mock.calls.length).toBeGreaterThan(renders);
+    expect(orbitSubscription).toHaveBeenCalledTimes(subscriptions);
+    expect(keydownCalls(add)).toHaveLength(additions);
+    expect(keydownCalls(remove)).toHaveLength(removals);
+
+    await act(async () => hoverChild(42));
+    await press(" ");
+    expect(at()).toBe("/galaxy/6/star/42");
+  });
+
   it("descends into the hovered child on Enter and forgets it after navigation", async () => {
     await open("/galaxy/5");
     await act(async () => hoverChild(42));
