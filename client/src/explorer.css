@@ -156,22 +156,12 @@ header .actions {
 .panel select {
   height: 44px;
   padding: 0 18px;
-  border: var(--border);
+  border: var(--control-border);
   border-radius: 26px;
   background: var(--glass);
   backdrop-filter: blur(18px);
   font-weight: 550;
   font-size: 14px;
-}
-.stage .glass,
-.stage .circle,
-.camera,
-.angles > div,
-.panel select,
-.panel .glass,
-.panel .chip,
-.entry input {
-  border: var(--control-border);
 }
 .stage .glass:hover,
 .stage .circle:hover,
@@ -369,7 +359,6 @@ header .actions {
   border-radius: 28px;
 }
 .camera .circle {
-  border: 1px solid rgba(214, 220, 255, 0.44);
   background: transparent;
   backdrop-filter: none;
   width: 40px;
@@ -1054,7 +1043,7 @@ header .actions {
   flex: 1;
   min-width: 0;
   padding: 12px;
-  border: var(--border);
+  border: var(--control-border);
   border-radius: 12px;
   background: #060817;
 }
@@ -1270,7 +1259,7 @@ header .actions {
 .panel .chip {
   min-height: 36px;
   padding: 6px 13px;
-  border: var(--border);
+  border: var(--control-border);
   border-radius: 99px;
   background: #070917;
   color: #cfd2e8;
@@ -1279,7 +1268,6 @@ header .actions {
 }
 .panel .chip:hover {
   background: #aba2ed26;
-  border-color: #c2adff55;
   color: #fff;
 }
 .panel .chip[aria-pressed="true"] {
@@ -2314,16 +2302,6 @@ ul.list-scroll {
       0 1px 4px #000,
       0 0 12px #000;
   }
-}
-.stage .glass,
-.stage .circle,
-.stage .camera,
-.stage .angles > div,
-.stage .panel select,
-.stage .panel .glass,
-.stage .panel .chip,
-.stage .entry input {
-  border: var(--control-border);
 }
 @media (forced-colors: active) {
   .stage button[aria-pressed="true"],
