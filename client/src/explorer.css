@@ -16,6 +16,7 @@
 .stage {
   --lilac: #c2adff;
   --border: 1px solid #d6dcff30;
+  --control-border: 1px solid rgba(214, 220, 255, 0.44);
   --glass: rgba(19, 21, 38, 0.64);
   --display: "Space Grotesk Variable", sans-serif;
   --pad: clamp(24px, 3.6vw, 80px);
@@ -146,6 +147,16 @@ header .actions {
   backdrop-filter: blur(18px);
   font-weight: 550;
   font-size: 14px;
+}
+.stage .glass,
+.stage .circle,
+.camera,
+.angles > div,
+.panel select,
+.panel .glass,
+.panel .chip,
+.entry input {
+  border: var(--control-border);
 }
 .stage .glass:hover,
 .stage .circle:hover,
@@ -343,7 +354,7 @@ header .actions {
   border-radius: 28px;
 }
 .camera .circle {
-  border: none;
+  border: 1px solid rgba(214, 220, 255, 0.44);
   background: transparent;
   backdrop-filter: none;
   width: 40px;
@@ -2267,6 +2278,13 @@ ul.list-scroll {
 .stage .auto-stop span {
   color: var(--lilac);
 }
+.copy-status {
+  display: block;
+  min-height: 1.2em;
+  margin-top: 6px;
+  color: #cfd2e8;
+  font-size: 12px;
+}
 @media (max-width: 1080px) {
   .stage .auto-stop {
     top: 74px;
@@ -2282,10 +2300,31 @@ ul.list-scroll {
       0 0 12px #000;
   }
 }
+.stage .glass,
+.stage .circle,
+.stage .camera,
+.stage .angles > div,
+.stage .panel select,
+.stage .panel .glass,
+.stage .panel .chip,
+.stage .entry input {
+  border: var(--control-border);
+}
 @media (forced-colors: active) {
-  .panel button[aria-pressed="true"] {
+  .stage button[aria-pressed="true"],
+  .panel button[aria-pressed="true"],
+  .angles > div button.active,
+  .angles.worlds .world-item.active {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;
+    border-color: Highlight;
+  }
+  .matrix button {
+    border: 1px solid ButtonBorder;
+  }
+  .matrix button.changed {
+    outline: 2px solid CanvasText;
+    outline-offset: -2px;
   }
 }
