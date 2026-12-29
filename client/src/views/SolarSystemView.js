@@ -213,7 +213,7 @@ function AsteroidBelt({ seed, starColor }) {
 }
 
 // Living boiling photosphere star + volumetric corona + prominence loops
-function LivingStar({ starColor, seed, isHovered, onHover, onUnhover, onClick }) {
+function LivingStar({ starColor, seed, isHovered, onHover, onUnhover }) {
   const starRef = useRef();
   const flareGroupRef = useRef();
   const colorObj = useMemo(() => new THREE.Color(starColor), [starColor]);

@@ -5,6 +5,7 @@ import SceneCallout from "../components/3d/SceneCallout";
 import { CAMERA } from "../config/renderConfig";
 import { buildHierarchyPath, STARS_PER_GALAXY } from "../utils/keyspaceHierarchy";
 import { useNavigate } from "../utils/router";
+import { DRAG_CLICK_THRESHOLD_PX } from "../utils/sceneInteraction";
 
 const starIdOf = (star) => star.starId ?? star.index % Number(STARS_PER_GALAXY);
 
@@ -70,6 +71,13 @@ export default function GalaxiesView({
       isPointerDown = false;
     };
 
+    // A cancelled gesture is neither a drag nor a click: drop the pointer-down record
+    // so a later click without a fresh pointerdown is ignored.
+    const handlePointerCancel = () => {
+      isPointerDown = false;
+      pointerDownPos = null;
+    };
+
     const handleMouseMove = (event) => {
       if (!interactive || isPointerDown || !galaxyInstanceRef.current) return;
       const now = performance.now();
@@ -79,14 +87,12 @@ export default function GalaxiesView({
     };
 
     const handleClick = (event) => {
-      if (!interactive || !galaxyInstanceRef.current) return;
-      if (pointerDownPos) {
-        const dist = Math.hypot(
-          event.clientX - pointerDownPos.x,
-          event.clientY - pointerDownPos.y
-        );
-        if (dist > 6) return;
-      }
+      if (!interactive || !galaxyInstanceRef.current || !pointerDownPos) return;
+      const dist = Math.hypot(
+        event.clientX - pointerDownPos.x,
+        event.clientY - pointerDownPos.y
+      );
+      if (dist > DRAG_CLICK_THRESHOLD_PX) return;
       galaxyInstanceRef.current.handleClick(event, camera, canvas);
     };
 
@@ -98,12 +104,14 @@ export default function GalaxiesView({
 
     targetEl.addEventListener("pointerdown", handlePointerDown);
     window.addEventListener("pointerup", handlePointerUp);
+    window.addEventListener("pointercancel", handlePointerCancel);
     targetEl.addEventListener("mousemove", handleMouseMove);
     targetEl.addEventListener("click", handleClick);
     targetEl.addEventListener("pointerleave", handlePointerLeave);
     return () => {
       targetEl.removeEventListener("pointerdown", handlePointerDown);
       window.removeEventListener("pointerup", handlePointerUp);
+      window.removeEventListener("pointercancel", handlePointerCancel);
       targetEl.removeEventListener("mousemove", handleMouseMove);
       targetEl.removeEventListener("click", handleClick);
       targetEl.removeEventListener("pointerleave", handlePointerLeave);

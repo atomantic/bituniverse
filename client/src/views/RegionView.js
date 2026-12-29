@@ -248,8 +248,6 @@ export default function RegionView({ interactive = true, onChildHover }) {
 
   const heightAt = useCallback((x, z) => sampleRegionHeight(x, z, seedVal), [seedVal]);
 
-  useEffect(() => () => { document.body.style.cursor = "default"; }, []);
-
   const handleSectorClick = useCallback(
     (idx) => {
       navigate(buildHierarchyPath("sector", { ...params, sectorId: idx }));
