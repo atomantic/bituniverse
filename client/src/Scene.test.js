@@ -220,6 +220,17 @@ describe("Scene guided tour camera start", () => {
     expect(scene.camera.position.y).toBeCloseTo(CAMERA.position[1], 3);
   });
 
+  it("labels the view Oblique again when the tour ends on its first stop", async () => {
+    const label = () => document.querySelector(".angles > button").textContent.trim();
+    await open("/galaxy/0");
+    await press("m");
+    expect(label()).toBe("Core view");
+    await press("t");
+    await press("Escape");
+    expect(at()).toBe("/galaxy/0");
+    expect(label()).toBe("Oblique view");
+  });
+
   it("keeps the visitor's camera when Resume follows a Pause", async () => {
     await open("/galaxy/0");
     await press("t");
