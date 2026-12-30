@@ -3,7 +3,7 @@ import Modal from "./Modal";
 import { HIERARCHY_LEVELS as levels } from "../utils/keyspaceHierarchy";
 import { BIT_ONE_ACCENT, BIT_ZERO_ACCENT, formatBitFlipSummary } from "../utils/quarkKeyInteraction";
 import { Icon, Mark } from "./Icons";
-import GuidedTour, { CAPTIONS } from "./GuidedTour";
+import GuidedTour, { getTourCaption } from "./GuidedTour";
 import useSoundscape from "../utils/useSoundscape";
 import { CAMERA_EVENT, prefersReducedMotion } from "../utils/sceneKit";
 
@@ -133,17 +133,14 @@ function Quantity({ count }) {
         1 of <Power base={2} exponent={256} /> possible values
       </>
     );
-  const exp = count.toString().length - 1;
+  const digits = count.toString();
+  const exp = digits.length - 1;
+  if (exp < 8) return <>{count.toLocaleString("en-US")} possible keys</>;
+  // Round to the nearest order of magnitude (10^0.5 ≈ 3.1623).
+  const roundedExp = exp + (Number(digits.slice(0, 4)) >= 3163 ? 1 : 0);
   return (
     <>
-      {exp < 8 ? (
-        count.toLocaleString("en-US")
-      ) : (
-        <>
-          ~<Power base={10} exponent={exp} />
-        </>
-      )}{" "}
-      possible keys
+      ~<Power base={10} exponent={roundedExp} /> possible keys
     </>
   );
 }
@@ -156,7 +153,7 @@ export function formatLiveAnnouncement({ index, title, tour = null, flipSummary 
   const locationName = !safeTitle ? level.name : hasPrefix ? safeTitle : `${level.name} ${safeTitle}`;
   const location = `${locationName}, level ${level.depth} of ${levels.length}`;
   if (tour) {
-    const caption = CAPTIONS[index];
+    const caption = getTourCaption(index, tour.range);
     return caption ? `${location}. ${caption}` : location;
   }
   if (flipSummary && !auto) {

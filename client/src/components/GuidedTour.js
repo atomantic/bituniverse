@@ -84,10 +84,23 @@ export function formatStepFactor(index, range) {
   return `÷ ${Number(finalSiblings).toLocaleString("en-US")}`;
 }
 
+export function getTourCaption(index, range) {
+  const level = HIERARCHY_LEVELS[index];
+  if (!level) return "";
+  if (range?.count != null && range.count < level.keysPerUnit) {
+    if (index === 0) {
+      return "This remainder galaxy holds the leftover values past the first trillion full galaxies.";
+    }
+    return "This is the partial range left over at the end of its parent.";
+  }
+  return CAPTIONS[index] ?? "";
+}
+
 export function describeTourStep(index, { range, label, hex, custom, paused } = {}) {
   const last = index === CAPTIONS.length - 1;
   return {
     last,
+    caption: getTourCaption(index, range),
     contextLabel: formatTourContext({ label, hex, custom }),
     stepFactor: formatStepFactor(index, range),
     statusHint: last ? "Arrived · Drag to orbit" : paused ? "Paused · Drag to orbit" : null,
@@ -160,7 +173,7 @@ export default function GuidedTour({
         {meta.statusHint && <span className="tour-status">{meta.statusHint}</span>}
       </div>
       <div className="tour-caption" key={index}>
-        {CAPTIONS[index]}
+        {meta.caption}
       </div>
       <div
         className="tour-progress"

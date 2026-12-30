@@ -11,6 +11,7 @@ import GuidedTour, {
   describeTourStep,
   formatStepFactor,
   formatTourContext,
+  getTourCaption,
 } from "./GuidedTour";
 import { HIERARCHY_LEVELS, keyToLocation, resolveLocation } from "../utils/keyspaceHierarchy";
 import { TOTAL_KEYS } from "../utils/constants";
@@ -64,6 +65,37 @@ describe("GuidedTour helpers", () => {
     expect(formatStepFactor(11, lastKey)).toBe(
       `÷ ${Number(lastKey.siblings).toLocaleString("en-US")}`,
     );
+  });
+
+  it("switches to partial-range narration on remainder buckets without altering full stops", () => {
+    const maxLoc = keyToLocation((TOTAL_KEYS - 1n).toString(16));
+    const lastGalaxy = resolveLocation("galaxy", maxLoc);
+    const lastPlanet = resolveLocation("planet", maxLoc);
+    const lastQuark = resolveLocation("quark", maxLoc);
+    const lastKey = resolveLocation("string", maxLoc);
+
+    expect(getTourCaption(0, lastGalaxy)).toContain("remainder galaxy");
+    expect(getTourCaption(2, lastPlanet)).toBe(
+      "This is the partial range left over at the end of its parent.",
+    );
+    expect(getTourCaption(10, lastQuark)).toBe(
+      "This is the partial range left over at the end of its parent.",
+    );
+    expect(getTourCaption(11, lastKey)).toBe(CAPTIONS[11]);
+
+    const planetHtml = renderToStaticMarkup(
+      <GuidedTour
+        index={2}
+        move={() => {}}
+        finish={() => {}}
+        close={() => {}}
+        paused={true}
+        setPaused={() => {}}
+        range={lastPlanet}
+      />,
+    );
+    expect(planetHtml).toContain("partial range left over");
+    expect(planetHtml).not.toContain("10⁶¹");
   });
 
   it("describes orbit availability and status hints for playing, paused, and arrived stops", () => {

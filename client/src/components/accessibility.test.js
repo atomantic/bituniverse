@@ -129,6 +129,7 @@ describe("Accessibility semantics", () => {
       </StaticRouter>
     );
     expect(historyHtml).toContain('<ul class="list-scroll">');
+    expect(historyHtml).toContain('aria-label="Close Navigation history"');
     expect(historyHtml).toContain('<li data-current="true">');
     expect(historyHtml).toContain('aria-current="location"');
     expect(historyHtml).toContain("Xaremias");
@@ -273,6 +274,23 @@ describe("Accessibility semantics", () => {
       expect(html).toContain(
         '<div class="sr-only" aria-live="polite" aria-atomic="true">Galaxy Xaremias, level 1 of 12</div>'
       );
+      const remainderHtml = renderToStaticMarkup(
+        <Explorer
+          index={0}
+          title="Remainder"
+          range={resolveLocation("galaxy", { galaxyId: "1000000000000" })}
+          move={() => {}}
+          step={() => {}}
+          random={() => {}}
+          show={() => {}}
+          startTour={() => {}}
+          tour={null}
+          onCamera={() => {}}
+          detail="Grand-Design Spiral"
+          auto={false}
+        />
+      );
+      expect(remainderHtml).toContain('~10<sup aria-hidden="true">12</sup><span class="sr-only"> to the power 12</span> possible keys');
       expect(GALAXY_CAMERA_VIEWS.map((v) => v.label)).toEqual([
         "Oblique",
         "Edge-on",
@@ -347,6 +365,14 @@ describe("Accessibility semantics", () => {
     expect(formatLiveAnnouncement({ index: 1, title: "Star System 42", tour: { paused: false } })).toBe(
       `Star System 42, level 2 of 12. ${CAPTIONS[1]}`
     );
+    const partialPlanet = resolveLocation("planet", { galaxyId: "1000000000000", starId: "0", planetId: "0" });
+    expect(
+      formatLiveAnnouncement({
+        index: 2,
+        title: "Aurelia",
+        tour: { paused: false, range: partialPlanet },
+      })
+    ).toBe("Planet Aurelia, level 3 of 12. This is the partial range left over at the end of its parent.");
 
     const origDocument = globalThis.document;
     globalThis.document = { fullscreenEnabled: false };

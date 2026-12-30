@@ -51,6 +51,7 @@ describe("scaleComparison helpers", () => {
     const leaf = describeLevelComparison("string");
     expect(leaf.nearestId).toBeNull();
     expect(leaf.summary).toContain("single coordinate out of 2²⁵⁶");
+    expect(leaf.summary).toContain("1 in 1.6 billion of every Bitcoin address ever used");
 
     const galaxy = describeLevelComparison("galaxy");
     expect(galaxy.nearestId).toBe("milky-atoms");
