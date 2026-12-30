@@ -243,7 +243,7 @@ function MolecularAssembly({ seedVal, interactive = true, onChildHover, onAtomCl
           </mesh>
           <SceneCallout
             position={[0, hovered.el.radius + 0.85, 0]}
-            title={`Quark #${hovered.idx} · ${hovered.el.name} (${hovered.el.symbol}-${hovered.el.z})`}
+            title={`Quark #${hovered.idx}`}
             subtitle="~10⁵ keys"
             action="Click to enter"
             accent={hovered.el.color}

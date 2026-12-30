@@ -106,7 +106,7 @@ export function CrystalLattice({ seedVal, interactive = true, onChildHover, onMo
               ? colO.clone().lerp(new THREE.Color("#7bfffa"), 0.25 * (1 - distFromCenter))
               : colSi.clone().lerp(new THREE.Color("#9b5de5"), 0.35 * distFromCenter);
           const radius = isDopant ? 0.34 : parity === 0 ? 0.26 : 0.21;
-          const species = isDopant ? "Trace Gold-Lattice Dopant" : parity === 0 ? "SiO₄ Silicate Tetrahedra" : "Bridging Oxygen Site";
+          const species = isDopant ? "Trace Gold-Lattice Dopant" : parity === 0 ? "Silicon Site" : "Bridging Oxygen Site";
           const node = { idx, x, y, z, p, baseColor, radius, species, phase: (x * 0.6 + y * 0.8 + z * 0.5) };
           grid[x][y][z] = node;
           list.push(node);
