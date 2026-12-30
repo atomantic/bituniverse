@@ -1,9 +1,8 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig, transformWithOxc } from "vite";
-import react from "@vitejs/plugin-react";
 
-// The source uses JSX inside .js files; compile those as JSX before the React plugin runs.
+// The source uses JSX inside .js files; compile those as JSX before OXC's own pass.
 const srcDir = fileURLToPath(new URL("./src/", import.meta.url));
 
 const fontNotices = {
@@ -38,7 +37,18 @@ export default defineConfig(({ command, mode }) => {
 
   return {
     base: process.env.VITE_BASE_PATH || "/",
-    plugins: [jsxInJs, react({ include: /\.(js|jsx)$/ }), fontNotices],
+    plugins: [jsxInJs, fontNotices],
+    oxc: {
+      jsx: { runtime: "automatic" },
+    },
+    optimizeDeps: {
+      include: ["react", "react-dom", "react/jsx-dev-runtime", "react/jsx-runtime"],
+      rolldownOptions: {
+        // The dependency scanner skips jsxInJs, so it needs its own .js loader.
+        moduleTypes: { ".js": "jsx" },
+        transform: { jsx: { runtime: "automatic" } },
+      },
+    },
     server: {
       port: 3218,
       // Vite rejects requests whose Host header it does not recognise; allow the
