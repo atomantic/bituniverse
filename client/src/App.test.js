@@ -8,8 +8,8 @@ import { describeLocationContext } from "./utils/solarSystemData";
 import { hashPhrase } from "./components/KeyLookup";
 
 // The 3D scene needs WebGL. Everything around it is ordinary DOM.
-vi.mock("@react-three/fiber", async (original) => ({ ...(await original()), Canvas: vi.fn(() => null) }));
-import { Canvas } from "@react-three/fiber";
+vi.mock("./utils/threeHost", async (original) => ({ ...(await original()), Canvas: vi.fn(() => null) }));
+import { Canvas } from "./utils/threeHost";
 import App from "./App";
 
 const KEY = "bituniverse_bookmarks";

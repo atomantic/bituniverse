@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useThree, useFrame } from "@react-three/fiber";
+import { useThree, useFrame } from "./threeHost";
 import * as THREE from "three";
 
 /**
@@ -524,6 +524,7 @@ export function getSoftParticleTexture() {
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
   const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
   _softParticleTexture = tex;
   return tex;

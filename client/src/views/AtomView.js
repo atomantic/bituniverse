@@ -1,7 +1,17 @@
 import React, { useRef, useMemo, useCallback, useEffect, useLayoutEffect } from "react";
 import * as THREE from "three";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useSceneEnvironment } from "../utils/threeHost";
 import { OrbitControls, QuantumFieldShell } from "../components/3d/ScenePrimitives";
+import {
+  AmbientLight,
+  DirectionalLight,
+  Group,
+  InstancedMesh,
+  Mesh,
+  MeshBasicMaterial,
+  PointLight,
+  TorusGeometry,
+} from "../components/3d/ThreeElements";
 import SceneCallout from "../components/3d/SceneCallout";
 import { useParams, useNavigate } from "../utils/router";
 import { buildHierarchyPath, VISIBLE_QUARKS } from "../utils/keyspaceHierarchy";
@@ -214,8 +224,8 @@ function MolecularAssembly({ seedVal, interactive = true, onChildHover, onAtomCl
   const hovered = hoveredIdx !== null ? atoms[hoveredIdx] : null;
 
   return (
-    <group ref={groupRef}>
-      <instancedMesh
+    <Group ref={groupRef}>
+      <InstancedMesh
         ref={atomMeshRef}
         args={[atomGeo, atomMat, atoms.length]}
         onClick={(e) => {
@@ -224,7 +234,7 @@ function MolecularAssembly({ seedVal, interactive = true, onChildHover, onAtomCl
           if (e.instanceId != null) onAtomClick?.(e.instanceId);
         }}
       />
-      <instancedMesh ref={bondMeshRef} args={[bondGeo, bondMat, bonds.length]} />
+      <InstancedMesh ref={bondMeshRef} args={[bondGeo, bondMat, bonds.length]} />
       {/* Translucent shimmering quantum electron density cloud around the molecule */}
       <QuantumFieldShell
         radius={9.4}
@@ -236,11 +246,11 @@ function MolecularAssembly({ seedVal, interactive = true, onChildHover, onAtomCl
       />
 
       {hovered && (
-        <group position={hovered.pos}>
-          <mesh ref={haloRef}>
-            <torusGeometry args={[hovered.el.radius + 0.25, 0.035, 10, 32]} />
-            <meshBasicMaterial color="#4df4ff" toneMapped={false} />
-          </mesh>
+        <Group position={hovered.pos}>
+          <Mesh ref={haloRef}>
+            <TorusGeometry args={[hovered.el.radius + 0.25, 0.035, 10, 32]} />
+            <MeshBasicMaterial color="#4df4ff" toneMapped={false} />
+          </Mesh>
           <SceneCallout
             position={[0, hovered.el.radius + 0.85, 0]}
             title={`Quark #${hovered.idx}`}
@@ -248,9 +258,9 @@ function MolecularAssembly({ seedVal, interactive = true, onChildHover, onAtomCl
             action="Click to enter"
             accent={hovered.el.color}
           />
-        </group>
+        </Group>
       )}
-    </group>
+    </Group>
   );
 }
 
@@ -269,6 +279,8 @@ export default function AtomView({ interactive = true, onChildHover }) {
     },
     [navigate, params]
   );
+
+  useSceneEnvironment({ background: "#040412", fog: ["#040412", 28, 72] });
 
   return (
     <>
@@ -291,13 +303,10 @@ export default function AtomView({ interactive = true, onChildHover }) {
         resetKey={seedStr}
       />
 
-      <color attach="background" args={["#040412"]} />
-      <fog attach="fog" args={["#040412", 28, 72]} />
-
-      <ambientLight intensity={0.35} color="#8ab8ff" />
-      <pointLight position={[0, 0, 0]} intensity={2.0} color="#4df4ff" distance={28} />
-      <pointLight position={[12, 10, 12]} intensity={1.5} color="#ff61d8" distance={40} />
-      <directionalLight position={[-8, 10, 10]} intensity={1.0} color="#ffffff" />
+      <AmbientLight intensity={0.35} color="#8ab8ff" />
+      <PointLight position={[0, 0, 0]} intensity={2.0} color="#4df4ff" distance={28} />
+      <PointLight position={[12, 10, 12]} intensity={1.5} color="#ff61d8" distance={40} />
+      <DirectionalLight position={[-8, 10, 10]} intensity={1.0} color="#ffffff" />
 
       <MolecularAssembly
         seedVal={seedVal}

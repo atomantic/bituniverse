@@ -1,7 +1,19 @@
 import React, { useRef, useMemo, useCallback, useEffect, useLayoutEffect } from "react";
 import * as THREE from "three";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useSceneEnvironment } from "../utils/threeHost";
 import { OrbitControls, QuantumFieldShell } from "../components/3d/ScenePrimitives";
+import {
+  AmbientLight,
+  Group,
+  InstancedMesh,
+  LineBasicMaterial,
+  LineSegments,
+  Mesh,
+  MeshBasicMaterial,
+  PointLight,
+  SphereGeometry,
+  TorusGeometry,
+} from "../components/3d/ThreeElements";
 import SceneCallout from "../components/3d/SceneCallout";
 import { useParams, useNavigate, useLocation } from "../utils/router";
 import { hashString } from "../config/planetTypes";
@@ -224,10 +236,10 @@ export function BitcoinKeySingularity({
   }, [hoveredBit, bitPositions, bits]);
 
   return (
-    <group ref={groupRef}>
+    <Group ref={groupRef}>
       {/* Glowing harmonic superstring filament */}
-      <mesh geometry={ribbonGeo}>
-        <meshBasicMaterial
+      <Mesh geometry={ribbonGeo}>
+        <MeshBasicMaterial
           color="#4df4ff"
           transparent
           opacity={0.45}
@@ -235,10 +247,10 @@ export function BitcoinKeySingularity({
           depthWrite={false}
           toneMapped={false}
         />
-      </mesh>
+      </Mesh>
 
       {/* 256 individual interactive bit crystals encoding this exact SHA-256 / Bitcoin private key */}
-      <instancedMesh
+      <InstancedMesh
         ref={bitMeshRef}
         args={[bitGeo, bitMat, 256]}
         onClick={(e) => {
@@ -249,10 +261,10 @@ export function BitcoinKeySingularity({
       />
 
       {/* Luminous dual-ring targeting reticle locked to whichever bit is hovered in 3D or focused in the Bit Inspector */}
-      <group ref={inspectRingRef} visible={false}>
-        <mesh>
-          <torusGeometry args={[0.56, 0.04, 10, 32]} />
-          <meshBasicMaterial
+      <Group ref={inspectRingRef} visible={false}>
+        <Mesh>
+          <TorusGeometry args={[0.56, 0.04, 10, 32]} />
+          <MeshBasicMaterial
             color="#e7dfff"
             transparent
             opacity={0.95}
@@ -260,10 +272,10 @@ export function BitcoinKeySingularity({
             depthWrite={false}
             toneMapped={false}
           />
-        </mesh>
-        <mesh rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[0.56, 0.032, 10, 32]} />
-          <meshBasicMaterial
+        </Mesh>
+        <Mesh rotation={[Math.PI / 2, 0, 0]}>
+          <TorusGeometry args={[0.56, 0.032, 10, 32]} />
+          <MeshBasicMaterial
             color="#4df4ff"
             transparent
             opacity={0.8}
@@ -271,11 +283,11 @@ export function BitcoinKeySingularity({
             depthWrite={false}
             toneMapped={false}
           />
-        </mesh>
-      </group>
+        </Mesh>
+      </Group>
 
       {callout && (
-        <group ref={calloutAnchorRef} position={initialCalloutPos}>
+        <Group ref={calloutAnchorRef} position={initialCalloutPos}>
           <SceneCallout
             position={[0, 0, 0]}
             placement="above"
@@ -284,7 +296,7 @@ export function BitcoinKeySingularity({
             action={callout.action}
             accent={callout.accent}
           />
-        </group>
+        </Group>
       )}
 
       {/* Central Planck Singularity energy core */}
@@ -296,23 +308,23 @@ export function BitcoinKeySingularity({
         pulseAmp={0.18}
         opacity={0.34}
       />
-      <mesh>
-        <sphereGeometry args={[0.55, 24, 24]} />
-        <meshBasicMaterial color="#fff2ff" toneMapped={false} />
-      </mesh>
+      <Mesh>
+        <SphereGeometry args={[0.55, 24, 24]} />
+        <MeshBasicMaterial color="#fff2ff" toneMapped={false} />
+      </Mesh>
 
       {/* Gyroscopic cryptographic containment rings */}
-      <group ref={coreRingRef}>
-        <mesh rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[5.4, 0.025, 8, 96]} />
-          <meshBasicMaterial color="#ff61d8" transparent opacity={0.35} blending={THREE.AdditiveBlending} depthWrite={false} />
-        </mesh>
-        <mesh rotation={[0, Math.PI / 3, Math.PI / 4]}>
-          <torusGeometry args={[5.7, 0.02, 8, 96]} />
-          <meshBasicMaterial color="#4df4ff" transparent opacity={0.28} blending={THREE.AdditiveBlending} depthWrite={false} />
-        </mesh>
-      </group>
-    </group>
+      <Group ref={coreRingRef}>
+        <Mesh rotation={[Math.PI / 2, 0, 0]}>
+          <TorusGeometry args={[5.4, 0.025, 8, 96]} />
+          <MeshBasicMaterial color="#ff61d8" transparent opacity={0.35} blending={THREE.AdditiveBlending} depthWrite={false} />
+        </Mesh>
+        <Mesh rotation={[0, Math.PI / 3, Math.PI / 4]}>
+          <TorusGeometry args={[5.7, 0.02, 8, 96]} />
+          <MeshBasicMaterial color="#4df4ff" transparent opacity={0.28} blending={THREE.AdditiveBlending} depthWrite={false} />
+        </Mesh>
+      </Group>
+    </Group>
   );
 }
 
@@ -416,8 +428,8 @@ export function SiblingKeyField({
   const hovered = hoveredIdx !== null ? nodes[hoveredIdx] : null;
 
   return (
-    <group ref={groupRef}>
-      <instancedMesh
+    <Group ref={groupRef}>
+      <InstancedMesh
         ref={meshRef}
         args={[geo, mat, STRING_COUNT]}
         onClick={(e) => {
@@ -426,15 +438,15 @@ export function SiblingKeyField({
           if (e.instanceId != null) onStringSelect?.(e.instanceId);
         }}
       />
-      <lineSegments geometry={fluxGeo}>
-        <lineBasicMaterial
+      <LineSegments geometry={fluxGeo}>
+        <LineBasicMaterial
           color="#ff61d8"
           transparent
           opacity={0.14}
           blending={THREE.AdditiveBlending}
           depthWrite={false}
         />
-      </lineSegments>
+      </LineSegments>
 
       {hovered && (
         <SceneCallout
@@ -445,7 +457,7 @@ export function SiblingKeyField({
           accent="#ff7ee2"
         />
       )}
-    </group>
+    </Group>
   );
 }
 
@@ -533,6 +545,8 @@ export default function KeyView({
     [navigate, params]
   );
 
+  useSceneEnvironment({ background: "#03010a", fog: ["#03010a", 26, 70] });
+
   return (
     <>
       <OrbitControls
@@ -554,13 +568,10 @@ export default function KeyView({
         resetKey="string"
       />
 
-      <color attach="background" args={["#03010a"]} />
-      <fog attach="fog" args={["#03010a", 26, 70]} />
-
-      <ambientLight intensity={0.28} color="#a088ff" />
-      <pointLight position={[0, 0, 0]} intensity={3.0} color="#ff61d8" distance={30} />
-      <pointLight position={[12, 8, 12]} intensity={1.4} color="#4df4ff" distance={45} />
-      <pointLight position={[-10, -8, -10]} intensity={1.0} color="#ffd166" distance={40} />
+      <AmbientLight intensity={0.28} color="#a088ff" />
+      <PointLight position={[0, 0, 0]} intensity={3.0} color="#ff61d8" distance={30} />
+      <PointLight position={[12, 8, 12]} intensity={1.4} color="#4df4ff" distance={45} />
+      <PointLight position={[-10, -8, -10]} intensity={1.0} color="#ffd166" distance={40} />
 
       <BitcoinKeySingularity
         hexKey={activeHexKey}

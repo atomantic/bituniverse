@@ -1,28 +1,10 @@
 // @vitest-environment happy-dom
-import React, { act } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import React, { createRef } from "react";
 import * as THREE from "three";
 import { vi } from "vitest";
-
-const r3fState = {
-  camera: null,
-  gl: null,
-  scene: null,
-  size: { width: 800, height: 600 },
-  events: { connected: null },
-  invalidate: vi.fn(),
-  frameCallbacks: [],
-};
-
-vi.mock("@react-three/fiber", () => ({
-  useThree: (selector) => (selector ? selector(r3fState) : r3fState),
-  useFrame: (cb, priority = 0) => {
-    r3fState.frameCallbacks.push({ cb, priority });
-  },
-}));
+import { createStage, stubLayout } from "../../utils/threeTestUtils";
 
 const mockRoots = [];
-const { createRoot: createTestRoot } = await vi.importActual("react-dom/client");
 vi.mock("react-dom/client", async (original) => {
   const { createRoot } = await original();
   return {
@@ -33,11 +15,6 @@ vi.mock("react-dom/client", async (original) => {
       return root;
     },
   };
-});
-
-vi.mock("../../utils/sceneKit", async (importOriginal) => {
-  const actual = await importOriginal();
-  return { ...actual, motionTime: vi.fn(actual.motionTime) };
 });
 
 import {
@@ -53,54 +30,7 @@ import {
   QuantumFieldShell,
 } from "./ScenePrimitives";
 import { OrbitControls as ThreeOrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { motionTime } from "../../utils/sceneKit";
-
-function createFakeDomElement() {
-  const listeners = new Map();
-  const children = [];
-  const docListeners = new Map();
-  const doc = {
-    addEventListener(type, fn) {
-      if (!docListeners.has(type)) docListeners.set(type, new Set());
-      docListeners.get(type).add(fn);
-    },
-    removeEventListener(type, fn) {
-      docListeners.get(type)?.delete(fn);
-    },
-    _listeners: docListeners,
-  };
-  const makeNode = (tag = "div") => ({
-    tagName: tag.toUpperCase(),
-    style: { cssText: "", touchAction: "" },
-    className: "",
-    children,
-    parentNode: null,
-    appendChild(child) {
-      child.parentNode = this;
-      this.children.push(child);
-      return child;
-    },
-    removeChild(child) {
-      const idx = this.children.indexOf(child);
-      if (idx >= 0) this.children.splice(idx, 1);
-      child.parentNode = null;
-      return child;
-    },
-    getRootNode() {
-      return doc;
-    },
-    addEventListener(type, fn) {
-      if (!listeners.has(type)) listeners.set(type, new Set());
-      listeners.get(type).add(fn);
-    },
-    removeEventListener(type, fn) {
-      listeners.get(type)?.delete(fn);
-    },
-    _listeners: listeners,
-    _doc: doc,
-  });
-  return makeNode("canvas");
-}
+import { Group } from "./ThreeElements";
 
 function makeCamera(pos = [0, 0, 10], lookAt = [0, 0, 0]) {
   const cam = new THREE.PerspectiveCamera(75, 800 / 600, 0.1, 1000);
@@ -112,20 +42,6 @@ function makeCamera(pos = [0, 0, 10], lookAt = [0, 0, 0]) {
 }
 
 describe("ScenePrimitives parity tests", () => {
-  beforeEach(() => {
-    r3fState.camera = makeCamera();
-    const parent = createFakeDomElement();
-    const canvas = createFakeDomElement();
-    parent.appendChild(canvas);
-    r3fState.gl = { domElement: canvas };
-    r3fState.scene = new THREE.Scene();
-    r3fState.size = { width: 800, height: 600 };
-    r3fState.events = { connected: null };
-    r3fState.invalidate = vi.fn();
-    r3fState.frameCallbacks = [];
-    mockRoots.length = 0;
-  });
-
   describe("buildStarfieldData & StarfieldMaterial", () => {
     it("generates positions, HSL colors, and sizes matching drei Stars geometry", () => {
       const data = buildStarfieldData({
@@ -246,7 +162,7 @@ describe("ScenePrimitives parity tests", () => {
       const size = { width: 800, height: 600 };
       const group = new THREE.Group();
       group.position.set(0, 0, 0);
-      const el = createFakeDomElement();
+      const el = { style: {} };
       const tracking = { initialized: false, visible: true, zoom: 0, position: [0, 0] };
 
       // First update paints transform, display, and zIndex
@@ -278,8 +194,7 @@ describe("ScenePrimitives parity tests", () => {
     it("clamps horizontal overlay position to stay 8px inside left and right edges while staying centered away from edges", () => {
       const camera = makeCamera([0, 0, 10], [0, 0, 0]);
       const size = { width: 1280, height: 720 };
-      const el = createFakeDomElement();
-      el.firstElementChild = { offsetWidth: 200 }; // inset = 200 / 2 + 8 = 108
+      const el = { style: {}, firstElementChild: { offsetWidth: 200 } }; // inset = 200 / 2 + 8 = 108
 
       // Near left edge (projected x < 108 -> clamped to 108)
       const leftGroup = new THREE.Group();
@@ -304,189 +219,173 @@ describe("ScenePrimitives parity tests", () => {
     });
   });
 
-  describe("OrbitControls component", () => {
-    it("registers a priority -1 frame loop and renders a primitive wrapping Three OrbitControls", () => {
-      // react-dom/server warns on R3F camelCase props placed on <primitive>
-      const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-      try {
-        const html = renderToStaticMarkup(
-          <OrbitControls minDistance={5} maxDistance={40} dampingFactor={0.07} />
+  describe("components", () => {
+    let stage;
+    let resize;
+
+    beforeEach(() => {
+      mockRoots.length = 0;
+      resize = stubLayout({ width: 800, height: 600 });
+      stage = createStage();
+    });
+
+    afterEach(() => {
+      stage.unmount();
+      vi.restoreAllMocks();
+    });
+
+    const only = () => {
+      expect(stage.state.scene.children).toHaveLength(1);
+      return stage.state.scene.children[0];
+    };
+
+    describe("OrbitControls", () => {
+      it("exposes three's controls with its props applied and updates them each frame", () => {
+        const ref = createRef();
+        stage.render(<OrbitControls ref={ref} minDistance={5} maxDistance={40} target={[1, 2, 3]} />);
+        const controls = ref.current;
+        expect(controls).toBeInstanceOf(ThreeOrbitControls);
+        expect(controls).toMatchObject({ minDistance: 5, maxDistance: 40, enableDamping: true });
+        expect(controls.target.toArray()).toEqual([1, 2, 3]);
+
+        // The camera is farther out than this maxDistance, so the next update pulls it in.
+        stage.render(<OrbitControls ref={ref} minDistance={5} maxDistance={6} target={[1, 2, 3]} />);
+        expect(ref.current).toBe(controls);
+        stage.frame();
+        expect(stage.state.camera.position.distanceTo(controls.target)).toBeCloseTo(6, 5);
+      });
+
+      it("keeps the visitor's pan when a re-render repeats the same target", () => {
+        const ref = createRef();
+        stage.render(<OrbitControls ref={ref} target={[0, 0, 0]} />);
+        ref.current.target.set(4, 0, 0);
+        stage.render(<OrbitControls ref={ref} target={[0, 0, 0]} />);
+        expect(ref.current.target.toArray()).toEqual([4, 0, 0]);
+      });
+
+      it("listens on the canvas container, reports the start of a gesture, and lets go on unmount", () => {
+        const onStart = vi.fn();
+        stage.render(<OrbitControls onStart={onStart} />);
+        const container = stage.state.events.connected;
+        const { style } = container;
+        expect(style.touchAction).toBe("none");
+        const wheel = () => container.dispatchEvent(new WheelEvent("wheel", { deltaY: 10, cancelable: true }));
+        wheel();
+        expect(onStart).toHaveBeenCalledTimes(1);
+
+        stage.render(null);
+        expect(style.touchAction).toBe("auto");
+        wheel();
+        expect(onStart).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    describe("Stars", () => {
+      it("draws one point per star and advances its shader clock, then frees both resources", () => {
+        stage.render(<Stars radius={420} depth={50} count={100} factor={3} saturation={1} speed={0.5} />);
+        const { geometry, material, isPoints } = only();
+        expect(isPoints).toBe(true);
+        expect(geometry.attributes.position.count).toBe(100);
+        expect(material).toBeInstanceOf(StarfieldMaterial);
+        expect(material.uniforms.time.value).toBe(0);
+
+        stage.frame(10);
+        expect(material.uniforms.time.value).toBeCloseTo(5, 5);
+
+        const freed = [vi.spyOn(geometry, "dispose"), vi.spyOn(material, "dispose")];
+        stage.render(null);
+        for (const dispose of freed) expect(dispose).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    describe("Html", () => {
+      const overlay = () => stage.state.events.connected.lastElementChild;
+
+      it("starts at its anchor's screen position, follows it, and leaves with it", () => {
+        const parent = createRef();
+        stage.render(
+          <Group ref={parent} position={[2, 0, 0]}>
+            <Html position={[0, 1, 0]} center>
+              Tooltip
+            </Html>
+          </Group>
         );
-        expect(html).toContain("<primitive");
-        expect(r3fState.frameCallbacks.length).toBe(1);
-        expect(r3fState.frameCallbacks[0].priority).toBe(-1);
-        // Frame callback runs safely when invoked
-        expect(() => r3fState.frameCallbacks[0].cb()).not.toThrow();
-      } finally {
-        errSpy.mockRestore();
-      }
-    });
+        // Placed before the first frame, using the ancestor's transform.
+        const [x, y] = calculateScreenPosition(parent.current.children[0], stage.state.camera, stage.state.size);
+        expect(x).toBeGreaterThan(400);
+        expect(y).toBeLessThan(300);
+        expect(overlay().style.transform).toBe(`translate3d(${x}px,${y}px,0)`);
+        expect(overlay().style.display).toBe("block");
+        expect(overlay().textContent).toBe("Tooltip");
 
-    it("connects and disconnects Three OrbitControls cleanly on a DOM element", () => {
-      const dom = createFakeDomElement();
-      const ctrl = new ThreeOrbitControls(r3fState.camera);
-      ctrl.connect(dom);
-      expect(dom.style.touchAction).toBe("none");
-      expect(dom._listeners.get("pointerdown")?.size).toBe(1);
-      expect(dom._listeners.get("wheel")?.size).toBe(1);
+        parent.current.position.set(0, -1, 0);
+        stage.frame();
+        expect(overlay().style.transform).toBe("translate3d(400px,300px,0)");
 
-      ctrl.dispose();
-      expect(dom.style.touchAction).toBe("auto");
-      expect(dom._listeners.get("pointerdown")?.size).toBe(0);
-      expect(dom._listeners.get("wheel")?.size).toBe(0);
-    });
-  });
+        parent.current.position.z = 20;
+        stage.frame();
+        expect(overlay().style.display).toBe("none");
 
-  describe("Stars component", () => {
-    it("renders a points primitive and advances shader time uniform on frame ticks", () => {
-      let createdMaterial = null;
-      const origSetValues = THREE.ShaderMaterial.prototype.setValues;
-      const spy = vi
-        .spyOn(THREE.ShaderMaterial.prototype, "setValues")
-        .mockImplementation(function (values) {
-          if (this instanceof StarfieldMaterial) {
-            createdMaterial = this;
-          }
-          return origSetValues.call(this, values);
-        });
-      try {
-        const html = renderToStaticMarkup(
-          <Stars radius={420} depth={50} count={100} factor={3} saturation={1} speed={0.5} />
-        );
-        expect(html).toContain("<points");
-        expect(createdMaterial).toBeInstanceOf(StarfieldMaterial);
-        expect(createdMaterial.uniforms.time.value).toBe(0);
-        expect(r3fState.frameCallbacks.length).toBe(1);
-
-        r3fState.frameCallbacks[0].cb({ clock: { elapsedTime: 10 } });
-        expect(createdMaterial.uniforms.time.value).toBeCloseTo(5, 5);
-      } finally {
-        spy.mockRestore();
-      }
-    });
-  });
-
-  describe("Html component", () => {
-    it("reuses measured width across frames and renders the nested root only for content changes", async () => {
-      vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-      let resize;
-      const disconnect = vi.fn();
-      vi.stubGlobal("ResizeObserver", class {
-        constructor(callback) {
-          resize = callback;
-        }
-        observe() {}
-        disconnect = disconnect;
+        stage.render(null);
+        expect(overlay().tagName).toBe("CANVAS");
       });
-      const width = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(120);
-      const anchor = new THREE.Group();
-      anchor.position.x = -20;
-      const createElement = document.createElement.bind(document);
-      vi.spyOn(document, "createElement").mockImplementation((tag, options) => {
-        const element = createElement(tag, options);
-        if (tag === "group") {
-          element.matrixWorld = anchor.matrixWorld;
-          element.updateWorldMatrix = anchor.updateWorldMatrix.bind(anchor);
-        }
-        return element;
-      });
-      const host = document.body.appendChild(document.createElement("div"));
-      const target = host.appendChild(document.createElement("div"));
-      r3fState.events.connected = target;
-      const root = createTestRoot(host.appendChild(document.createElement("div")));
-      const style = { pointerEvents: "none" };
-      const render = (children, labelStyle = style) => act(async () => {
-        root.render(<Html position={[0, 0, 0]} style={labelStyle}>{children}</Html>);
-      });
-      try {
-        await render("Star");
-        const nested = mockRoots[0];
+
+      it("reuses measured width across frames and renders the nested root only for content changes", () => {
+        const width = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(120);
+        const style = { pointerEvents: "none" };
+        const render = (children, labelStyle = style) =>
+          stage.render(<Html position={[-20, 0, 0]} style={labelStyle}>{children}</Html>);
+        const remeasure = () => resize(800, 600);
+
+        render("Star");
+        const nested = mockRoots.at(-1);
         expect(nested.render).toHaveBeenCalledTimes(1);
+
+        remeasure();
+        width.mockClear();
+        for (let i = 0; i < 3; i++) stage.frame();
+        expect(overlay().style.transform).toMatch(/^translate3d\(68px,/);
         expect(width).not.toHaveBeenCalled();
 
-        resize();
-        expect(width).toHaveBeenCalledTimes(1);
-        for (let i = 0; i < 3; i++) r3fState.frameCallbacks.at(-1).cb();
-        expect(target.firstElementChild.style.transform).toMatch(/^translate3d\(68px,/);
-        expect(width).toHaveBeenCalledTimes(1);
-
-        await render("Star");
+        render("Star");
         expect(nested.render).toHaveBeenCalledTimes(1);
-        await render("Planet");
+        render("Planet");
         expect(nested.render).toHaveBeenCalledTimes(2);
-        await render("Planet", { ...style, fontSize: "20px" });
+        render("Planet", { ...style, fontSize: "20px" });
         expect(nested.render).toHaveBeenCalledTimes(3);
 
         width.mockReturnValue(200);
-        resize();
-        r3fState.frameCallbacks.at(-1).cb();
-        expect(target.firstElementChild.style.transform).toMatch(/^translate3d\(108px,/);
-        expect(width).toHaveBeenCalledTimes(2);
-      } finally {
-        await act(async () => root.unmount());
-        host.remove();
-        vi.restoreAllMocks();
-        vi.unstubAllGlobals();
-      }
-      expect(disconnect).toHaveBeenCalledTimes(1);
+        remeasure();
+        stage.frame();
+        expect(overlay().style.transform).toMatch(/^translate3d\(108px,/);
+      });
     });
 
-    it("renders an R3F anchor group and registers a projection frame loop", () => {
-      const origDoc = globalThis.document;
-      globalThis.document = {
-        createElement: () => createFakeDomElement(),
-      };
-      try {
-        const html = renderToStaticMarkup(
-          <Html position={[0, 2.35, 0]} center style={{ pointerEvents: "none" }}>
-            <div>Tooltip</div>
-          </Html>
-        );
-        expect(html).toContain("<group");
-        expect(r3fState.frameCallbacks.length).toBe(1);
-      } finally {
-        globalThis.document = origDoc;
-      }
-    });
-  });
+    describe("QuantumFieldShell", () => {
+      const colors = { colorA: "#4df4ff", colorB: "#ff61d8", pulseAmp: 0.45, opacity: 0.16 };
 
-  describe("QuantumFieldShell", () => {
-    it("renders a sphere sized by radius and segments with the requested scale", () => {
-      const html = renderToStaticMarkup(
-        <QuantumFieldShell
-          radius={9.4}
-          scale={[0.78, 1.15, 0.78]}
-          colorA="#4df4ff"
-          colorB="#ff61d8"
-          pulseAmp={0.45}
-          opacity={0.16}
-        />
-      );
+      it("renders a sphere sized by radius and segments with the requested scale", () => {
+        stage.render(<QuantumFieldShell {...colors} radius={9.4} scale={[0.78, 1.15, 0.78]} />);
+        const { geometry, scale } = only();
+        expect(geometry.parameters).toMatchObject({ radius: 9.4, widthSegments: 48, heightSegments: 48 });
+        expect(scale.toArray()).toEqual([0.78, 1.15, 0.78]);
+      });
 
-      expect(html).toContain("<mesh");
-      expect(html).toContain("9.4,48,48");
-      expect(html).toContain("0.78,1.15,0.78");
-    });
+      it("honors an explicit segment count", () => {
+        stage.render(<QuantumFieldShell {...colors} radius={1.65} segments={40} />);
+        expect(only().geometry.parameters).toMatchObject({ radius: 1.65, widthSegments: 40, heightSegments: 40 });
+      });
 
-    it("honors an explicit segment count", () => {
-      const html = renderToStaticMarkup(
-        <QuantumFieldShell radius={1.65} segments={40} colorA="#ff61d8" colorB="#4df4ff" pulseAmp={0.18} opacity={0.34} />
-      );
-      expect(html).toContain("1.65,40,40");
-    });
+      it("advances its time uniform, and freezes it under reduced motion", () => {
+        stage.render(<QuantumFieldShell {...colors} radius={2} />);
+        const { time } = only().material.uniforms;
+        stage.frame(3.5);
+        expect(time.value).toBe(3.5);
 
-    it("drives its time uniform through motionTime(clock) so reduced motion can freeze it", () => {
-      r3fState.frameCallbacks = [];
-      renderToStaticMarkup(
-        <QuantumFieldShell radius={2} colorA="#ffffff" colorB="#000000" pulseAmp={0.1} opacity={0.5} />
-      );
-
-      const shellFrame = r3fState.frameCallbacks.at(-1);
-      expect(shellFrame).toBeDefined();
-      const clock = { getElapsedTime: () => 3.5 };
-      shellFrame.cb({ clock });
-
-      expect(motionTime).toHaveBeenCalledWith(clock);
+        vi.spyOn(window, "matchMedia").mockReturnValue({ matches: true });
+        stage.frame(4);
+        expect(time.value).toBe(0);
+      });
     });
   });
 });

@@ -60,7 +60,6 @@ export default defineConfig(({ command, mode }) => {
       environment: "node",
       include: ["src/**/*.{test,spec}.{js,jsx}"],
       globals: true,
-      server: { deps: { inline: [/@react-three/] } },
     },
   };
 });

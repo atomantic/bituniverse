@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
-import { useThree, useFrame } from "@react-three/fiber";
+import { useThree, useFrame } from "../utils/threeHost";
 import { Galaxy } from "../components/3d/Galaxy";
 import SceneCallout from "../components/3d/SceneCallout";
+import { Group, Primitive } from "../components/3d/ThreeElements";
 import { CAMERA } from "../config/renderConfig";
 import { buildHierarchyPath, STARS_PER_GALAXY } from "../utils/keyspaceHierarchy";
 import { useNavigate } from "../utils/router";
@@ -50,13 +51,13 @@ export default function GalaxiesView({
     };
   }, [index, camera]);
 
-  // Handle mouse move and click events on R3F's connected container
+  // Handle mouse move and click events on the canvas container
   // (OrbitControls captures pointers on events.connected, so click fires there rather than on <canvas>)
   useEffect(() => {
     if (!galaxyInstanceRef.current || !galaxyObject) return;
 
     const canvas = gl.domElement;
-    const targetEl = events?.connected || canvas;
+    const targetEl = events.connected;
     let pointerDownPos = null;
     let isPointerDown = false;
     let lastMoveTime = 0;
@@ -161,9 +162,9 @@ export default function GalaxiesView({
   const activeStar = interactive ? hoveredStar : null;
   return (
     <>
-      <primitive object={galaxyObject} />
+      <Primitive object={galaxyObject} />
       {activeStar && (
-        <group
+        <Group
           ref={calloutAnchorRef}
           position={[activeStar.position.x, activeStar.position.y, activeStar.position.z]}
         >
@@ -175,7 +176,7 @@ export default function GalaxiesView({
             action="Click to enter"
             accent={activeStar.colorHex}
           />
-        </group>
+        </Group>
       )}
     </>
   );

@@ -1,7 +1,20 @@
 import React, { useRef, useMemo, useCallback, useEffect, useLayoutEffect } from "react";
 import * as THREE from "three";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useSceneEnvironment } from "../utils/threeHost";
 import { OrbitControls } from "../components/3d/ScenePrimitives";
+import {
+  AmbientLight,
+  DirectionalLight,
+  Group,
+  InstancedMesh,
+  Mesh,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  PointLight,
+  Points,
+  PointsMaterial,
+  RingGeometry,
+} from "../components/3d/ThreeElements";
 import SceneCallout from "../components/3d/SceneCallout";
 import { useParams, useNavigate } from "../utils/router";
 import { buildHierarchyPath, VISIBLE_MOLECULES } from "../utils/keyspaceHierarchy";
@@ -71,9 +84,9 @@ function SedimentBed({ seedVal, theme }) {
   useEffect(() => () => geo.dispose(), [geo]);
 
   return (
-    <mesh geometry={geo} receiveShadow>
-      <meshStandardMaterial vertexColors roughness={0.92} metalness={0.08} />
-    </mesh>
+    <Mesh geometry={geo} receiveShadow>
+      <MeshStandardMaterial vertexColors roughness={0.92} metalness={0.08} />
+    </Mesh>
   );
 }
 
@@ -178,8 +191,8 @@ function MacroGrainField({ seedVal, theme, interactive = true, onChildHover, onG
   const hovered = hoveredIdx !== null ? grains[hoveredIdx] : null;
 
   return (
-    <group>
-      <instancedMesh
+    <Group>
+      <InstancedMesh
         ref={meshRef}
         args={[geometry, material, GRAIN_COUNT]}
         castShadow
@@ -192,10 +205,10 @@ function MacroGrainField({ seedVal, theme, interactive = true, onChildHover, onG
       />
 
       {hovered && (
-        <group position={[hovered.x, hovered.y + 0.25, hovered.z]}>
-          <mesh ref={ringRef} rotation={[-Math.PI / 2, 0, 0]}>
-            <ringGeometry args={[0.38, 0.48, 24]} />
-            <meshBasicMaterial
+        <Group position={[hovered.x, hovered.y + 0.25, hovered.z]}>
+          <Mesh ref={ringRef} rotation={[-Math.PI / 2, 0, 0]}>
+            <RingGeometry args={[0.38, 0.48, 24]} />
+            <MeshBasicMaterial
               color="#4df4ff"
               transparent
               opacity={0.9}
@@ -204,16 +217,16 @@ function MacroGrainField({ seedVal, theme, interactive = true, onChildHover, onG
               depthWrite={false}
               toneMapped={false}
             />
-          </mesh>
+          </Mesh>
           <SceneCallout
             position={[0, 0.95, 0]}
             title={`Molecule #${hovered.idx.toLocaleString("en-US")} · ${hovered.mineral}`}
             subtitle="~10¹⁹ keys"
             action="Click to enter"
           />
-        </group>
+        </Group>
       )}
-    </group>
+    </Group>
   );
 }
 
@@ -243,8 +256,8 @@ function MacroDust({ seedVal, accent }) {
   const spriteTex = useMemo(() => getSoftParticleTexture(), []);
 
   return (
-    <points ref={ref} geometry={geo}>
-      <pointsMaterial
+    <Points ref={ref} geometry={geo}>
+      <PointsMaterial
         map={spriteTex}
         color={accent}
         size={0.28}
@@ -253,7 +266,7 @@ function MacroDust({ seedVal, accent }) {
         blending={THREE.AdditiveBlending}
         depthWrite={false}
       />
-    </points>
+    </Points>
   );
 }
 
@@ -275,6 +288,8 @@ export default function GrainView({ interactive = true, onChildHover }) {
     },
     [navigate, params]
   );
+
+  useSceneEnvironment({ background: theme.sky, fog: [theme.fog, 14, 38] });
 
   return (
     <>
@@ -300,12 +315,9 @@ export default function GrainView({ interactive = true, onChildHover }) {
         resetKey={seedStr}
       />
 
-      <color attach="background" args={[theme.sky]} />
-      <fog attach="fog" args={[theme.fog, 14, 38]} />
-
-      <ambientLight intensity={0.45} color={theme.fillColor} />
-      <directionalLight position={[-10, 9, 8]} intensity={2.1} color={theme.sunColor} castShadow />
-      <pointLight position={[6, 4, -6]} intensity={0.9} color={theme.accent} distance={24} />
+      <AmbientLight intensity={0.45} color={theme.fillColor} />
+      <DirectionalLight position={[-10, 9, 8]} intensity={2.1} color={theme.sunColor} castShadow />
+      <PointLight position={[6, 4, -6]} intensity={0.9} color={theme.accent} distance={24} />
 
       <SedimentBed seedVal={seedVal} theme={theme} />
       <MacroGrainField

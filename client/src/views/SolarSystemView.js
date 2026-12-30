@@ -1,6 +1,18 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, useMemo } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useSceneEnvironment } from "../utils/threeHost";
 import { OrbitControls } from "../components/3d/ScenePrimitives";
+import {
+  AmbientLight,
+  Group,
+  InstancedMesh,
+  Line,
+  LineBasicMaterial,
+  Mesh,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  PointLight,
+  SphereGeometry,
+} from "../components/3d/ThreeElements";
 import SceneCallout from "../components/3d/SceneCallout";
 import * as THREE from "three";
 import { useParams, useNavigate } from "../utils/router";
@@ -41,13 +53,13 @@ function OrbitalPath({ distance, isHovered, accentColor }) {
   useEffect(() => () => geometry.dispose(), [geometry]);
 
   return (
-    <line geometry={geometry}>
-      <lineBasicMaterial
+    <Line geometry={geometry}>
+      <LineBasicMaterial
         color={isHovered ? "#4df4ff" : accentColor || "#6ec6ff"}
         opacity={isHovered ? 0.65 : 0.14}
         transparent
       />
-    </line>
+    </Line>
   );
 }
 
@@ -68,15 +80,15 @@ function PlanetMoons({ moons }) {
   return (
     <>
       {moons.map((m, idx) => (
-        <mesh
+        <Mesh
           key={idx}
           ref={(el) => {
             groupRefs.current[idx] = el;
           }}
         >
-          <sphereGeometry args={[m.radius, 12, 12]} />
-          <meshStandardMaterial color={m.color} roughness={0.85} metalness={0.08} />
-        </mesh>
+          <SphereGeometry args={[m.radius, 12, 12]} />
+          <MeshStandardMaterial color={m.color} roughness={0.85} metalness={0.08} />
+        </Mesh>
       ))}
     </>
   );
@@ -98,7 +110,7 @@ function OrbitingPlanet({ planet, isHovered, onHover, onUnhover, onClick }) {
   const initZ = Math.sin(initAngle) * planet.distance;
 
   return (
-    <group ref={groupRef} position={[initX, 0, initZ]}>
+    <Group ref={groupRef} position={[initX, 0, initZ]}>
       <ProceduralPlanet
         radius={planet.size}
         seed={planet.seed}
@@ -127,7 +139,7 @@ function OrbitingPlanet({ planet, isHovered, onHover, onUnhover, onClick }) {
           accent={planet.accentHex}
         />
       )}
-    </group>
+    </Group>
   );
 }
 
@@ -206,9 +218,9 @@ function AsteroidBelt({ seed, starColor }) {
   });
 
   return (
-    <group ref={groupRef}>
-      <instancedMesh ref={meshRef} args={[geometry, material, count]} />
-    </group>
+    <Group ref={groupRef}>
+      <InstancedMesh ref={meshRef} args={[geometry, material, count]} />
+    </Group>
   );
 }
 
@@ -311,9 +323,9 @@ export function LivingStar({ starColor, seed, isHovered, onHover, onUnhover }) {
   });
 
   return (
-    <group>
+    <Group>
       {/* Boiling convective photosphere (informational only — select an orbiting planet to descend) */}
-      <mesh
+      <Mesh
         ref={starRef}
         material={photosphereMat}
         onPointerOver={(e) => {
@@ -325,8 +337,8 @@ export function LivingStar({ starColor, seed, isHovered, onHover, onUnhover }) {
           onUnhover?.();
         }}
       >
-        <sphereGeometry args={[5.5, 64, 64]} />
-      </mesh>
+        <SphereGeometry args={[5.5, 64, 64]} />
+      </Mesh>
 
       {isHovered && (
         <SceneCallout
@@ -338,30 +350,30 @@ export function LivingStar({ starColor, seed, isHovered, onHover, onUnhover }) {
       )}
 
       {/* Inner turbulent corona */}
-      <mesh material={innerCoronaMat}>
-        <sphereGeometry args={[7.8, 48, 48]} />
-      </mesh>
+      <Mesh material={innerCoronaMat}>
+        <SphereGeometry args={[7.8, 48, 48]} />
+      </Mesh>
 
       {/* Outer volumetric solar halo */}
-      <mesh material={outerCoronaMat}>
-        <sphereGeometry args={[12.5, 48, 48]} />
-      </mesh>
+      <Mesh material={outerCoronaMat}>
+        <SphereGeometry args={[12.5, 48, 48]} />
+      </Mesh>
 
       {/* Solar prominence arches */}
-      <group ref={flareGroupRef}>
+      <Group ref={flareGroupRef}>
         {prominences.map((p, idx) => (
-          <mesh key={idx} geometry={p.geo} rotation={p.rot}>
-            <meshBasicMaterial
+          <Mesh key={idx} geometry={p.geo} rotation={p.rot}>
+            <MeshBasicMaterial
               color={starColor}
               transparent
               opacity={0.38}
               blending={THREE.AdditiveBlending}
               depthWrite={false}
             />
-          </mesh>
+          </Mesh>
         ))}
-      </group>
-    </group>
+      </Group>
+    </Group>
   );
 }
 
@@ -397,7 +409,7 @@ function SolarSystem({
     const now = performance.now();
     if (now - lastPickRef.current < DEFAULT_HOVER_THROTTLE_MS) return;
     lastPickRef.current = now;
-    events.update?.();
+    events.update();
   });
 
   // Keyboard descent follows the hovered or roster-focused planet
@@ -424,6 +436,8 @@ function SolarSystem({
     navigate(buildHierarchyPath("planet", { galaxyId, starId, planetId: planet.id }));
   };
 
+  useSceneEnvironment({ background: "#02030a", fog: ["#02030a", 240, 620] });
+
   return (
     <>
       <OrbitControls
@@ -447,10 +461,8 @@ function SolarSystem({
       />
 
       {/* Deep cosmic starlight */}
-      <color attach="background" args={["#02030a"]} />
-      <fog attach="fog" args={["#02030a", 240, 620]} />
-      <ambientLight intensity={0.22} color="#8ba6d9" />
-      <pointLight position={[0, 0, 0]} intensity={4.5} distance={400} decay={0.5} color={starColor} />
+      <AmbientLight intensity={0.22} color="#8ba6d9" />
+      <PointLight position={[0, 0, 0]} intensity={4.5} distance={400} decay={0.5} color={starColor} />
 
       <LivingStar
         starColor={starColor}
@@ -465,7 +477,7 @@ function SolarSystem({
       <AsteroidBelt seed={starSeed} starColor={starColor} />
 
       {planets.map((planet) => (
-        <group key={planet.id} rotation={[planet.orbitTilt, 0, planet.orbitRoll]}>
+        <Group key={planet.id} rotation={[planet.orbitTilt, 0, planet.orbitRoll]}>
           <OrbitalPath
             distance={planet.distance}
             isHovered={activePlanet?.id === planet.id}
@@ -485,7 +497,7 @@ function SolarSystem({
             }}
             onClick={() => handlePlanetClick(planet)}
           />
-        </group>
+        </Group>
       ))}
     </>
   );

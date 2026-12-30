@@ -131,7 +131,7 @@ npm run build --prefix client
 
 ```text
 bituniverse/
-├── client/                  # React + Three.js / React Three Fiber frontend (Vite)
+├── client/                  # React + Three.js frontend (Vite)
 │   └── src/
 │       ├── views/           # 12 route-level 3D scale views (Galaxy → Bitcoin Key)
 │       ├── shaders/         # Custom GLSL photosphere, planet, liquid & quantum shaders

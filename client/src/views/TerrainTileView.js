@@ -1,7 +1,19 @@
 import React, { useRef, useMemo, useCallback, useEffect, useLayoutEffect } from "react";
 import * as THREE from "three";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useSceneEnvironment } from "../utils/threeHost";
 import { OrbitControls } from "../components/3d/ScenePrimitives";
+import {
+  AmbientLight,
+  ConeGeometry,
+  DirectionalLight,
+  Group,
+  InstancedMesh,
+  Mesh,
+  MeshStandardMaterial,
+  Points,
+  PointsMaterial,
+  SphereGeometry,
+} from "../components/3d/ThreeElements";
 import {
   buildTerrainSlabGeometry,
   createPaletteSampler,
@@ -148,21 +160,21 @@ function SculptedTerrain({ seedVal, cfg, theme, heightAt }) {
   );
 
   return (
-    <group>
-      <mesh geometry={terrainGeo} receiveShadow castShadow>
-        <meshStandardMaterial
+    <Group>
+      <Mesh geometry={terrainGeo} receiveShadow castShadow>
+        <MeshStandardMaterial
           vertexColors
           roughness={cfg.propMode === "pebbles" ? 0.68 : 0.84}
           metalness={cfg.propMode === "pebbles" ? 0.18 : 0.08}
         />
-      </mesh>
-      <mesh geometry={baseGeo}>
-        <meshStandardMaterial color="#090b16" roughness={0.95} metalness={0.25} />
-      </mesh>
+      </Mesh>
+      <Mesh geometry={baseGeo}>
+        <MeshStandardMaterial color="#090b16" roughness={0.95} metalness={0.25} />
+      </Mesh>
       {cfg.propMode === "valley" && theme.featureType === "forest" && (
         <WoodlandGroundCover seedVal={seedVal} cfg={cfg} terrainGeometry={terrainGeo} />
       )}
-    </group>
+    </Group>
   );
 }
 
@@ -196,16 +208,16 @@ function WoodlandGroundCover({ seedVal, cfg, terrainGeometry }) {
   return (
     <>
       {grass.length > 0 && (
-        <instancedMesh ref={grassRef} args={[undefined, undefined, grass.length]}>
-          <coneGeometry args={[0.09, 0.34, 3]} />
-          <meshStandardMaterial color="#4d9e50" roughness={0.9} />
-        </instancedMesh>
+        <InstancedMesh ref={grassRef} args={[undefined, undefined, grass.length]}>
+          <ConeGeometry args={[0.09, 0.34, 3]} />
+          <MeshStandardMaterial color="#4d9e50" roughness={0.9} />
+        </InstancedMesh>
       )}
       {flowers.length > 0 && (
-        <instancedMesh ref={flowerRef} args={[undefined, undefined, flowers.length]}>
-          <sphereGeometry args={[0.07, 5, 5]} />
-          <meshStandardMaterial roughness={0.65} />
-        </instancedMesh>
+        <InstancedMesh ref={flowerRef} args={[undefined, undefined, flowers.length]}>
+          <SphereGeometry args={[0.07, 5, 5]} />
+          <MeshStandardMaterial roughness={0.65} />
+        </InstancedMesh>
       )}
     </>
   );
@@ -456,8 +468,8 @@ function EnvironmentalProps({ seedVal, cfg, theme }) {
 
   return (
     <>
-      {primaries.length > 0 && <instancedMesh ref={primaryRef} args={[primaryGeo, primaryMat, primaries.length]} castShadow receiveShadow />}
-      {accents.length > 0 && <instancedMesh ref={accentRef} args={[accentGeo, accentMat, accents.length]} castShadow />}
+      {primaries.length > 0 && <InstancedMesh ref={primaryRef} args={[primaryGeo, primaryMat, primaries.length]} castShadow receiveShadow />}
+      {accents.length > 0 && <InstancedMesh ref={accentRef} args={[accentGeo, accentMat, accents.length]} castShadow />}
     </>
   );
 }
@@ -489,8 +501,8 @@ function FloatingMotes({ seedVal, cfg, theme }) {
   const spriteTex = useMemo(() => getSoftParticleTexture(), []);
 
   return (
-    <points ref={ref} geometry={geo}>
-      <pointsMaterial
+    <Points ref={ref} geometry={geo}>
+      <PointsMaterial
         map={spriteTex}
         color={theme.accent}
         size={0.42}
@@ -499,7 +511,7 @@ function FloatingMotes({ seedVal, cfg, theme }) {
         blending={THREE.AdditiveBlending}
         depthWrite={false}
       />
-    </points>
+    </Points>
   );
 }
 
@@ -542,6 +554,8 @@ export default function TerrainTileView({
     [navigate, params, level, cfg]
   );
 
+  useSceneEnvironment({ background: theme.sky, fog: [theme.fog, theme.fogNear * 0.85, theme.fogFar * 0.85] });
+
   return (
     <>
       <OrbitControls
@@ -565,12 +579,9 @@ export default function TerrainTileView({
         resetKey={seedStr}
       />
 
-      <color attach="background" args={[theme.sky]} />
-      <fog attach="fog" args={[theme.fog, theme.fogNear * 0.85, theme.fogFar * 0.85]} />
-
-      <ambientLight intensity={0.44} color={theme.fillColor} />
-      <directionalLight position={[-18, 22, 16]} intensity={1.75} color={theme.sunColor} castShadow />
-      <directionalLight position={[14, 10, -12]} intensity={0.42} color={theme.fillColor} />
+      <AmbientLight intensity={0.44} color={theme.fillColor} />
+      <DirectionalLight position={[-18, 22, 16]} intensity={1.75} color={theme.sunColor} castShadow />
+      <DirectionalLight position={[14, 10, -12]} intensity={0.42} color={theme.fillColor} />
 
       <SculptedTerrain seedVal={seedVal} cfg={cfg} theme={theme} heightAt={heightAt} />
       {cfg.hasStream && (

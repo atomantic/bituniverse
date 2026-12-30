@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useFrame, useThree } from "@react-three/fiber";
+import { useFrame, useThree } from "./threeHost";
 import * as THREE from "three";
 
 export const DRAG_CLICK_THRESHOLD_PX = 6;
 export const DEFAULT_HOVER_THROTTLE_MS = 45;
 
 /**
- * Returns true when an R3F pointer click event moved past the drag threshold
+ * Returns true when a scene click event moved past the drag threshold
  * (so orbiting the camera with OrbitControls never triggers level navigation).
  */
 export function isDragEvent(event, threshold = DRAG_CLICK_THRESHOLD_PX) {
@@ -19,7 +19,7 @@ export function isDragEvent(event, threshold = DRAG_CLICK_THRESHOLD_PX) {
 
 /**
  * Normalized device coordinates inside [-1, 1] indicate the pointer is over
- * the canvas. Scene.js parks the pointer at (9, 9) initially and on pointerleave.
+ * the canvas. The Three.js host parks it at (9, 9) initially and on pointerleave.
  */
 export function isPointerInViewport(pointer) {
   return (
@@ -122,7 +122,7 @@ export function useHoverPick(
     enabled = true,
   } = {}
 ) {
-  const { raycaster, pointer, camera, gl, events } = useThree();
+  const { raycaster, pointer, camera, events } = useThree();
   const [hovered, setHovered] = useState(null);
   const hoveredRef = useRef(null);
   const draggingRef = useRef(false);
@@ -148,9 +148,7 @@ export function useHoverPick(
   onHoverRef.current = onHover;
 
   useEffect(() => {
-    const targetEl = events?.connected || gl.domElement;
-    if (!targetEl) return undefined;
-
+    const targetEl = events.connected;
     const handleDown = (event) => {
       if (event.button === 0) draggingRef.current = true;
     };
@@ -168,7 +166,7 @@ export function useHoverPick(
       window.removeEventListener("pointercancel", handleUp);
       draggingRef.current = false;
     };
-  }, [events, gl]);
+  }, [events]);
 
   const commit = useCallback((next) => {
     if (next === hoveredRef.current) return;

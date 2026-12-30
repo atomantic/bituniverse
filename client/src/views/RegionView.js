@@ -1,7 +1,19 @@
 import React, { useRef, useMemo, useCallback, useEffect, useLayoutEffect } from "react";
 import * as THREE from "three";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useSceneEnvironment } from "../utils/threeHost";
 import { OrbitControls } from "../components/3d/ScenePrimitives";
+import {
+  AmbientLight,
+  DirectionalLight,
+  Group,
+  InstancedMesh,
+  LineBasicMaterial,
+  LineSegments,
+  Mesh,
+  MeshStandardMaterial,
+  Points,
+  PointsMaterial,
+} from "../components/3d/ThreeElements";
 import {
   buildTerrainSlabGeometry,
   createPaletteSampler,
@@ -89,18 +101,18 @@ function RegionRelief({ seedVal, theme, heightAt }) {
   );
 
   return (
-    <group>
-      <mesh geometry={terrainGeo} receiveShadow castShadow>
-        <meshStandardMaterial vertexColors roughness={0.82} metalness={0.08} />
-      </mesh>
-      <mesh geometry={crustGeo}>
-        <meshStandardMaterial color="#0b0c18" roughness={0.95} metalness={0.2} />
-      </mesh>
+    <Group>
+      <Mesh geometry={terrainGeo} receiveShadow castShadow>
+        <MeshStandardMaterial vertexColors roughness={0.82} metalness={0.08} />
+      </Mesh>
+      <Mesh geometry={crustGeo}>
+        <MeshStandardMaterial color="#0b0c18" roughness={0.95} metalness={0.2} />
+      </Mesh>
       {/* Glowing holographic surveyor rim frame around the region slab */}
-      <lineSegments position={[0, -1.85, 0]} geometry={rimEdgesGeo}>
-        <lineBasicMaterial color={theme.accent} transparent opacity={0.35} />
-      </lineSegments>
-    </group>
+      <LineSegments position={[0, -1.85, 0]} geometry={rimEdgesGeo}>
+        <LineBasicMaterial color={theme.accent} transparent opacity={0.35} />
+      </LineSegments>
+    </Group>
   );
 }
 
@@ -182,7 +194,7 @@ function BiomeLandmarks({ seedVal, theme }) {
   );
 
   if (instances.length === 0) return null;
-  return <instancedMesh ref={meshRef} args={[geometry, material, instances.length]} castShadow />;
+  return <InstancedMesh ref={meshRef} args={[geometry, material, instances.length]} castShadow />;
 }
 
 // Floating atmospheric cloud/ember wisps drifting over the region
@@ -221,8 +233,8 @@ export function AtmosphericWisps({ seedVal, theme }) {
   const spriteTex = useMemo(() => getSoftParticleTexture(), []);
 
   return (
-    <points ref={ptsRef} geometry={geometry}>
-      <pointsMaterial
+    <Points ref={ptsRef} geometry={geometry}>
+      <PointsMaterial
         map={spriteTex}
         color={theme.isLiquidEmissive ? theme.accent : "#d8f0ff"}
         size={theme.isLiquidEmissive ? 0.55 : 0.78}
@@ -231,7 +243,7 @@ export function AtmosphericWisps({ seedVal, theme }) {
         blending={THREE.AdditiveBlending}
         depthWrite={false}
       />
-    </points>
+    </Points>
   );
 }
 
@@ -254,6 +266,8 @@ export default function RegionView({ interactive = true, onChildHover }) {
     },
     [navigate, params]
   );
+
+  useSceneEnvironment({ background: theme.sky, fog: [theme.fog, theme.fogNear, theme.fogFar] });
 
   return (
     <>
@@ -278,12 +292,9 @@ export default function RegionView({ interactive = true, onChildHover }) {
         resetKey={`${seed}-${regionId}`}
       />
 
-      <color attach="background" args={[theme.sky]} />
-      <fog attach="fog" args={[theme.fog, theme.fogNear, theme.fogFar]} />
-
-      <ambientLight intensity={0.42} color={theme.fillColor} />
-      <directionalLight position={[-22, 26, 18]} intensity={1.75} color={theme.sunColor} castShadow />
-      <directionalLight position={[18, 12, -16]} intensity={0.45} color={theme.fillColor} />
+      <AmbientLight intensity={0.42} color={theme.fillColor} />
+      <DirectionalLight position={[-22, 26, 18]} intensity={1.75} color={theme.sunColor} castShadow />
+      <DirectionalLight position={[18, 12, -16]} intensity={0.45} color={theme.fillColor} />
 
       <RegionRelief seedVal={seedVal} theme={theme} heightAt={heightAt} />
       <LiquidSurface

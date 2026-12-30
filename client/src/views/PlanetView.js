@@ -1,7 +1,20 @@
 import React, { useEffect, useRef, useMemo, useCallback } from "react";
 import * as THREE from "three";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useSceneEnvironment } from "../utils/threeHost";
 import { OrbitControls } from "../components/3d/ScenePrimitives";
+import {
+  AmbientLight,
+  DirectionalLight,
+  Group,
+  Line,
+  LineBasicMaterial,
+  LineSegments,
+  Mesh,
+  MeshBasicMaterial,
+  PointLight,
+  RingGeometry,
+  SphereGeometry,
+} from "../components/3d/ThreeElements";
 import SceneCallout from "../components/3d/SceneCallout";
 import { useParams, useNavigate } from "../utils/router";
 import { buildHierarchyPath } from "../utils/keyspaceHierarchy";
@@ -173,16 +186,16 @@ function RegionScannerGrid({
   }, [hoverMeshes]);
 
   return (
-    <group>
+    <Group>
       {/* Subtle orbital meridian survey wireframe */}
-      <lineSegments geometry={gridLines}>
-        <lineBasicMaterial color="#4df4ff" opacity={0.14} transparent />
-      </lineSegments>
+      <LineSegments geometry={gridLines}>
+        <LineBasicMaterial color="#4df4ff" opacity={0.14} transparent />
+      </LineSegments>
 
       {/* Outer orbital scanner ring */}
-      <mesh ref={scanRingRef} rotation={[Math.PI / 2.25, 0.25, 0]}>
-        <ringGeometry args={[planetRadius * 1.38, planetRadius * 1.395, 96]} />
-        <meshBasicMaterial
+      <Mesh ref={scanRingRef} rotation={[Math.PI / 2.25, 0.25, 0]}>
+        <RingGeometry args={[planetRadius * 1.38, planetRadius * 1.395, 96]} />
+        <MeshBasicMaterial
           color="#4df4ff"
           transparent
           opacity={0.18}
@@ -190,10 +203,10 @@ function RegionScannerGrid({
           blending={THREE.AdditiveBlending}
           depthWrite={false}
         />
-      </mesh>
+      </Mesh>
 
       {/* Invisible hit sphere for crisp region picking */}
-      <mesh
+      <Mesh
         ref={hitSphereRef}
         onClick={(e) => {
           if (!interactive || isDragEvent(e)) return;
@@ -201,15 +214,15 @@ function RegionScannerGrid({
           onZoneClick?.(pointToZoneIdx(e.point));
         }}
       >
-        <sphereGeometry args={[planetRadius * 1.035, 36, 36]} />
-        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-      </mesh>
+        <SphereGeometry args={[planetRadius * 1.035, 36, 36]} />
+        <MeshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </Mesh>
 
       {/* Curved holographic highlight patch on the hovered region */}
       {hoverMeshes && (
         <>
-          <mesh geometry={hoverMeshes.patchGeo}>
-            <meshBasicMaterial
+          <Mesh geometry={hoverMeshes.patchGeo}>
+            <MeshBasicMaterial
               color="#4df4ff"
               transparent
               opacity={0.28}
@@ -217,10 +230,10 @@ function RegionScannerGrid({
               blending={THREE.AdditiveBlending}
               depthWrite={false}
             />
-          </mesh>
-          <line geometry={hoverMeshes.borderGeo}>
-            <lineBasicMaterial color="#7df7ff" transparent opacity={0.95} />
-          </line>
+          </Mesh>
+          <Line geometry={hoverMeshes.borderGeo}>
+            <LineBasicMaterial color="#7df7ff" transparent opacity={0.95} />
+          </Line>
           <SceneCallout
             position={hoverMeshes.labelPos}
             title={`Region #${hoveredIdx}`}
@@ -229,7 +242,7 @@ function RegionScannerGrid({
           />
         </>
       )}
-    </group>
+    </Group>
   );
 }
 
@@ -257,7 +270,7 @@ function OrbitingMoons({ planet, planetRadius }) {
   return (
     <>
       {moons.map((moon, idx) => (
-        <group
+        <Group
           key={idx}
           ref={(el) => {
             moonRefs.current[idx] = el;
@@ -274,7 +287,7 @@ function OrbitingMoons({ planet, planetRadius }) {
             rotationSpeed={0.08}
             detail={24}
           />
-        </group>
+        </Group>
       ))}
     </>
   );
@@ -301,6 +314,8 @@ export default function PlanetView({ interactive = true, onChildHover }) {
     [navigate, params]
   );
 
+  useSceneEnvironment({ background: "#02030b", fog: ["#02030b", 120, 420] });
+
   return (
     <>
       <OrbitControls
@@ -325,17 +340,15 @@ export default function PlanetView({ interactive = true, onChildHover }) {
         resetKey={`${galaxyId}-${starId}-${planetId}`}
       />
 
-      <color attach="background" args={["#02030b"]} />
-      <fog attach="fog" args={["#02030b", 120, 420]} />
-      <ambientLight intensity={0.2} color="#8ba6d9" />
-      <directionalLight position={HERO_LIGHT_POS} intensity={2.2} color="#fff6e6" />
-      <pointLight position={[28, -14, -22]} intensity={0.45} color="#4df4ff" />
+      <AmbientLight intensity={0.2} color="#8ba6d9" />
+      <DirectionalLight position={HERO_LIGHT_POS} intensity={2.2} color="#fff6e6" />
+      <PointLight position={[28, -14, -22]} intensity={0.45} color="#4df4ff" />
 
       {/* Distant parent star sunflare in background */}
-      <mesh position={[-95, 42, 72]}>
-        <sphereGeometry args={[2.2, 16, 16]} />
-        <meshBasicMaterial color="#fff8e0" toneMapped={false} />
-      </mesh>
+      <Mesh position={[-95, 42, 72]}>
+        <SphereGeometry args={[2.2, 16, 16]} />
+        <MeshBasicMaterial color="#fff8e0" toneMapped={false} />
+      </Mesh>
 
       <ProceduralPlanet
         radius={planetRadius}
