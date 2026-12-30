@@ -26,6 +26,14 @@ const text = (shown) => shown.replaceAll("\u00a0", " ");
 const rateOf = (preset) => preset.value * preset.rate;
 
 describe("Brute-force arithmetic", () => {
+  it("keeps computing-power presets strictly increasing", () => {
+    const rates = COMPUTER_PRESETS.map(rateOf);
+    expect(rates).toEqual([...rates].sort((a, b) => a - b));
+    expect(new Set(rates).size).toBe(rates.length);
+    expect(rateOf(COMPUTER_PRESETS[2])).toBe(1e21);
+    expect(rateOf(COMPUTER_PRESETS[3])).toBe(1e22);
+  });
+
   it("measures the same keyspace as the rest of the app", () => {
     expect(Math.floor(KEYSPACE_LOG10)).toBe(TOTAL_KEYS.toString().length - 1);
     expect(text(formatPow10(KEYSPACE_LOG10))).toBe("1.16 × 10⁷⁷");
@@ -64,10 +72,10 @@ describe("Brute-force arithmetic", () => {
   });
 
   it("counts the doublings still needed, checked against exact integers", () => {
-    const checked = 10n ** 21n * AGE; // all computers on Earth for the age of the universe
-    const { doublings, exhausted, logShort } = searchStats(1e21, AGE_OF_UNIVERSE_SECONDS);
+    const checked = 10n ** 22n * AGE; // all computers on Earth for the age of the universe
+    const { doublings, exhausted, logShort } = searchStats(1e22, AGE_OF_UNIVERSE_SECONDS);
     expect(exhausted).toBe(false);
-    expect(doublings).toBe(128);
+    expect(doublings).toBe(125);
     expect(checked * 2n ** BigInt(doublings) >= TOTAL_KEYS).toBe(true);
     expect(checked * 2n ** BigInt(doublings - 1) < TOTAL_KEYS).toBe(true);
     expect((TOTAL_KEYS / checked).toString()).toHaveLength(Math.floor(logShort) + 1);
@@ -103,8 +111,8 @@ describe("Brute-force arithmetic", () => {
   it("only promises what the numbers support", () => {
     const [laptop, , , everyComputer, everyAtom] = COMPUTER_PRESETS;
     expect(text(insight(everyComputer, AGE_OF_UNIVERSE_SECONDS))).toBe(
-      "After 13.8 billion years this setup would have tried 1 key in every 2.66 × 10³⁸. " +
-        "To finish in that time, computing power would have to double 128 more times.",
+      "After 13.8 billion years this setup would have tried 1 key in every 2.66 × 10³⁷. " +
+        "To finish in that time, computing power would have to double 125 more times.",
     );
     expect(text(insight(laptop, 1))).toContain("After 1 second this setup would have tried 1 key in every 1.16 × 10⁷¹");
     // Every atom in the universe finishes at once, and says what that assumes.
@@ -126,7 +134,7 @@ describe("Brute-force panels", () => {
     expect(html).toContain(`min="0" max="${LAST_STEP}" step="1"`);
     expect(html).toContain(`value="${AGE_STEP}"`);
     expect(html).toContain('aria-valuetext="13.8 billion years"');
-    expect(html).toContain("double 128 more times");
+    expect(html).toContain("double 125 more times");
     expect(html).not.toContain("^");
   });
 
