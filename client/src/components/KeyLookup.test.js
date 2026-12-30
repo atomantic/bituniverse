@@ -181,6 +181,24 @@ describe("KeyLookup interactions", () => {
     expect(pill()).toBeNull();
   });
 
+  it("shows an empty-state hint for the selected lookup mode", async () => {
+    expect(card().textContent).toContain("type any public phrase");
+    await click("Hex lookup");
+    expect(card().textContent).toBe("Pick an example above or enter up to 64 hexadecimal digits to map its 256-bit coordinates.");
+    expectActions(false);
+    await click("Hash a phrase");
+    expect(card().textContent).toContain("type any public phrase");
+  });
+
+  it("uses singular fingerprint counts at each extreme", async () => {
+    await click("Hex lookup");
+    await type("1");
+    const label = () => card().querySelector(".lookup-fingerprint").getAttribute("aria-label");
+    expect(label()).toContain("1 one, 255 zeros");
+    await type("F".repeat(63) + "E");
+    expect(label()).toMatch(/255 ones, 1 zero(?:,|$)/);
+  });
+
   it("rejects invalid hex and compares a +1 step from a valid key", async () => {
     await click("Hex lookup");
     await type("not hex");

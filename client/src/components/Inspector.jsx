@@ -171,7 +171,7 @@ export function BitEditor({ value, move, close, onBitInspect }) {
         )}
       </div>
       <p className="bit-metrics" aria-live="polite">
-        {metrics.ones} ones · {metrics.zeros} zeros ·{" "}
+        {metrics.ones} {metrics.ones === 1 ? "one" : "ones"} · {metrics.zeros} {metrics.zeros === 1 ? "zero" : "zeros"} ·{" "}
         {metrics.validSecp256k1 ? "In Bitcoin private key range" : "Outside Bitcoin private key range"}
         {changedCount > 0 ? ` · ${changedCount} flipped` : ""}
       </p>

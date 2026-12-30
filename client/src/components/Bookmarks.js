@@ -290,9 +290,10 @@ export default function Bookmarks({ label, onClose, currentPath, currentLabel })
       </div>
       <h2 id="bookmarks-title">Bookmarks</h2>
       <p className="panel-lead">
-        Bookmarks are saved in this browser only. Safari can delete them after seven days of browser use
-        without interacting with this site. To keep a location, bookmark its page in your browser or copy
-        its link from Share location.
+        {saved
+          ? "Bookmarks are saved in this browser only. Safari can delete them after seven days of browser use without interacting with this site."
+          : "Browser storage is unavailable right now. Bookmarks added here will not be saved after you close this panel."}{" "}
+        To keep a location, bookmark its page in your browser or copy its link from Share location.
       </p>
 
       <button

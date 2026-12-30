@@ -20,6 +20,10 @@ beforeEach(setup);
 afterEach(cleanup);
 
 describe("Bit inspector", () => {
+  it.each([["1", "1 one · 255 zeros"], ["F".repeat(63) + "E", "255 ones · 1 zero ·"]])("uses singular counts for a synthetic value", async (hex, expected) => {
+    await inspect(keyToLocation(hex).path);
+    expect(document.querySelector(".bit-metrics").textContent).toContain(expected);
+  });
   it("moves around the 16×16 grid from the keyboard", async () => {
     const { path } = keyToLocation("2a");
     await inspect(path);

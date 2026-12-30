@@ -79,6 +79,7 @@ describe("Bookmarks persistence and multi-tab safety", () => {
 
     await renderPanel();
 
+    expect(host.querySelector(".panel-lead").textContent).toContain("Bookmarks are saved in this browser only.");
     expect(storage.setItem).not.toHaveBeenCalled();
     expect(localStorage.getItem(STORAGE_KEY)).toBe("corrupt-json");
   });
@@ -183,6 +184,7 @@ describe("Bookmarks when storage is unavailable", () => {
 
       expect(rowNames()).toEqual(["Home Galaxy"]);
       expect(kickerText()).toContain("Storage unavailable");
+      expect(host.querySelector(".panel-lead").textContent).toContain("will not be saved after you close this panel");
     });
 
     it("keeps both bookmarks when a second one is added at a different path", async () => {
@@ -239,6 +241,7 @@ describe("Bookmarks when storage is unavailable", () => {
 
       await renderPanel(7);
       expect(kickerText()).toContain("Storage unavailable");
+      expect(host.querySelector(".panel-lead").textContent).toContain("will not be saved after you close this panel");
 
       await add();
 
