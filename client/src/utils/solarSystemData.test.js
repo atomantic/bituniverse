@@ -152,7 +152,10 @@ describe("solarSystemData", () => {
     expect(moleculeCtx.inspectorRows["Physical scale"]).toBe("~1 nm");
 
     const atomCtx = describeLocationContext(9, params);
-    expect(atomCtx.detail).toContain("~100 pm");
+    expect(atomCtx.detail).toBe("Atomic structure · ~100 pm");
+    expect(atomCtx.detail).not.toContain("Macromolecular");
+    expect(atomCtx.inspectorRows.Structure).toBe("Atomic orbital assembly");
+    expect(atomCtx.inspectorRows.Structure).not.toContain("macromolecule");
     expect(atomCtx.inspectorRows["Physical scale"]).toBe("~100 pm");
 
     const quarkCtx = describeLocationContext(10, params);
