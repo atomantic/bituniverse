@@ -7,6 +7,7 @@ import { CAMERA_EVENT, formatDocumentTitle } from "./Scene";
 import { CAMERA } from "./config/renderConfig";
 import { resolveLocation } from "./utils/keyspaceHierarchy";
 import { generateGalaxyName } from "./utils/galaxyNames";
+import { fakeRenderer, stubLayout } from "./utils/threeTestUtils";
 
 // Lets a test hold back the invalid-URL redirect so the first render's output can be inspected.
 const redirect = vi.hoisted(() => ({ hold: false, held: [] }));
@@ -33,23 +34,11 @@ const controlsInstance = {
   removeEventListener: vi.fn(),
 };
 
-const fakeRenderer = (canvas) => ({
-  domElement: canvas,
-  xr: { addEventListener() {}, removeEventListener() {}, setAnimationLoop() {} },
-  shadowMap: {},
-  capabilities: { maxSamples: 4, getMaxAnisotropy: () => 1 },
-  getPixelRatio: () => 1,
-  setPixelRatio() {},
-  setSize() {},
-  render() {},
-  dispose() {},
-  forceContextLoss() {},
-});
 
-vi.mock("@react-three/fiber", async (original) => {
-  const fiber = await original();
+vi.mock("./utils/threeHost", async (original) => {
+  const host = await original();
   // frameloop "never": tests step frames with explicit timestamps instead of a background loop.
-  return { ...fiber, Canvas: (props) => <fiber.Canvas frameloop="never" {...props} gl={fakeRenderer} /> };
+  return { ...host, Canvas: (props) => <host.Canvas frameloop="never" {...props} gl={fakeRenderer} /> };
 });
 
 const orbitSubscription = vi.fn();
@@ -72,7 +61,7 @@ vi.mock("./components/3d/BloomComposer", () => ({ default: () => null }));
 let hoverChild;
 let scene;
 vi.mock("./views/GalaxiesView", async () => {
-  const { useThree } = await import("@react-three/fiber");
+  const { useThree } = await import("./utils/threeHost");
   return {
     default: ({ onChildHover }) => {
       hoverChild = onChildHover;
@@ -97,7 +86,6 @@ vi.mock("./components/Explorer", async (original) => {
 
 import App from "./App";
 
-const SIZE = { left: 0, top: 0, x: 0, y: 0, width: 1280, height: 800, right: 1280, bottom: 800 };
 let root;
 const at = () => window.location.pathname;
 const press = (key) =>
@@ -108,21 +96,7 @@ const press = (key) =>
 beforeAll(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   Element.prototype.scrollTo = () => {};
-  HTMLElement.prototype.getBoundingClientRect = () => SIZE;
-  Object.defineProperties(HTMLElement.prototype, {
-    clientWidth: { configurable: true, get: () => SIZE.width },
-    clientHeight: { configurable: true, get: () => SIZE.height },
-  });
-  globalThis.ResizeObserver = class {
-    constructor(notify) {
-      this.notify = notify;
-    }
-    observe() {
-      this.notify([{ contentRect: SIZE }]);
-    }
-    unobserve() {}
-    disconnect() {}
-  };
+  stubLayout();
 });
 
 beforeEach(() => {

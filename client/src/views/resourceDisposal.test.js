@@ -1,176 +1,120 @@
 // @vitest-environment happy-dom
-import { act, createElement } from "react";
-import { createRoot } from "react-dom/client";
+import { createElement } from "react";
 import * as THREE from "three";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createStage, stubLayout } from "../utils/threeTestUtils";
 import { CrystalLattice } from "./MoleculeView";
 import { QuantumNucleus } from "./QuarkView";
 import { SiblingKeyField } from "./KeyView";
 import { LivingStar } from "./SolarSystemView";
 
-const state = vi.hoisted(() => ({ hoverIdx: null }));
-
-vi.mock("@react-three/fiber", async (importOriginal) => ({
-  ...(await importOriginal()),
-  useFrame: () => {},
-}));
-
-vi.mock("../components/3d/ScenePrimitives", async (importOriginal) => ({
-  ...(await importOriginal()),
-  Html: () => null,
-}));
-
-vi.mock("../utils/sceneInteraction", async (importOriginal) => ({
-  ...(await importOriginal()),
-  useHoverPick: () => state.hoverIdx,
-}));
-
-// Three objects live on DOM elements in happy-dom. Give the instanced mesh the
-// minimal Three.js surface the layout effects touch, so the real code runs.
-const shims = new WeakMap();
-function shimOf(el) {
-  let shim = shims.get(el);
-  if (!shim) {
-    shim = {
-      position: new THREE.Vector3(),
-      rotation: new THREE.Euler(),
-      scale: new THREE.Vector3(1, 1, 1),
-      geometry: null,
-      instanceMatrix: new THREE.InstancedBufferAttribute(new Float32Array(16), 16),
-      instanceColor: null,
-      setMatrixAt() {},
-      setColorAt() {},
-    };
-    shims.set(el, shim);
-  }
-  return shim;
-}
-const SHIM_KEYS = Object.keys(shimOf(document.createElement("div")));
-
-beforeAll(() => {
-  const proto = Object.getPrototypeOf(document.createElement("instancedmesh"));
-  for (const key of SHIM_KEYS) {
-    Object.defineProperty(proto, key, {
-      configurable: true,
-      get() {
-        return shimOf(this)[key];
-      },
-      set(value) {
-        shimOf(this)[key] = value;
-      },
-    });
-  }
-});
-
-afterAll(() => {
-  const proto = Object.getPrototypeOf(document.createElement("instancedmesh"));
-  for (const key of SHIM_KEYS) delete proto[key];
-});
-
-// Every resource the views dispose, in order. Stubbing dispose keeps the
-// objects usable and lets each test see exactly what a render or unmount freed.
+// Every geometry and material freed since the last freed() call.
 let disposed = [];
-let container;
-let root;
+let stage;
 
+// Renders and draws a frame: the host frees what elements own once the next frame is drawn.
 function render(element) {
-  act(() => root.render(element));
+  stage.render(element);
+  stage.frame();
 }
 
-// Unmounts and leaves an empty root so afterEach can unmount again harmlessly.
-function unmount() {
-  act(() => root.unmount());
-  root = createRoot(container);
+function freed() {
+  const objects = disposed;
+  disposed = [];
+  expect(new Set(objects).size).toBe(objects.length);
+  return objects;
 }
 
 const typesOf = (objects) => objects.map((o) => o.type).sort();
 
 beforeEach(() => {
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  state.hoverIdx = null;
   disposed = [];
-  vi.spyOn(THREE.BufferGeometry.prototype, "dispose").mockImplementation(function () {
-    disposed.push(this);
-  });
-  vi.spyOn(THREE.Material.prototype, "dispose").mockImplementation(function () {
-    disposed.push(this);
-  });
-  container = document.createElement("div");
-  document.body.appendChild(container);
-  root = createRoot(container);
+  for (const { prototype } of [THREE.BufferGeometry, THREE.Material]) {
+    const { dispose } = prototype;
+    vi.spyOn(prototype, "dispose").mockImplementation(function () {
+      disposed.push(this);
+      dispose.call(this);
+    });
+  }
+  stubLayout();
+  stage = createStage();
 });
 
 afterEach(() => {
-  act(() => root.unmount());
-  container.remove();
+  stage.unmount();
   vi.restoreAllMocks();
-  vi.unstubAllGlobals();
 });
 
 // Stepping to a sibling must free only the per-seed resources. Retained ones
 // (useMemo with [] or a colour-only dependency) stay alive until unmount.
 describe("sibling stepping disposes only replaced resources", () => {
-  it("MoleculeView CrystalLattice keeps the node geometry and material", () => {
+  it("MoleculeView CrystalLattice keeps the node geometry and materials", () => {
     render(createElement(CrystalLattice, { seedVal: "seed-a", interactive: false }));
-    expect(disposed).toEqual([]);
+    expect(freed()).toEqual([]);
 
     render(createElement(CrystalLattice, { seedVal: "seed-b", interactive: false }));
-    expect(typesOf(disposed)).toEqual(["BufferGeometry"]);
+    expect(typesOf(freed())).toEqual(["BufferGeometry"]);
 
-    const stepped = disposed.length;
-    unmount();
-    expect(typesOf(disposed.slice(stepped))).toEqual(
-      ["BufferGeometry", "MeshPhysicalMaterial", "OctahedronGeometry"]
+    render(null);
+    expect(typesOf(freed())).toEqual(
+      ["BufferGeometry", "LineBasicMaterial", "MeshPhysicalMaterial", "OctahedronGeometry"]
     );
   });
 
-  it("QuarkView QuantumNucleus keeps the quark geometry and material", () => {
+  it("QuarkView QuantumNucleus keeps the quark geometry and materials", () => {
     render(createElement(QuantumNucleus, { seedVal: "seed-a", interactive: false }));
-    expect(disposed).toEqual([]);
+    expect(freed()).toEqual([]);
 
     render(createElement(QuantumNucleus, { seedVal: "seed-b", interactive: false }));
-    expect(typesOf(disposed)).toEqual(["BufferGeometry"]);
+    expect(typesOf(freed())).toEqual(["BufferGeometry"]);
 
-    const stepped = disposed.length;
-    unmount();
-    // The ShaderMaterial is the QuantumFieldShell child's own cleanup, not nucleus state.
-    expect(typesOf(disposed.slice(stepped))).toEqual(
-      ["BufferGeometry", "IcosahedronGeometry", "MeshStandardMaterial", "ShaderMaterial"]
-    );
+    render(null);
+    // The sphere and ShaderMaterial belong to the QuantumFieldShell child.
+    expect(typesOf(freed())).toEqual([
+      "BufferGeometry",
+      "IcosahedronGeometry",
+      "LineBasicMaterial",
+      "MeshStandardMaterial",
+      "ShaderMaterial",
+      "SphereGeometry",
+    ]);
   });
 
-  it("KeyView SiblingKeyField keeps the key geometry and material when seeded anew", () => {
+  it("KeyView SiblingKeyField keeps the key geometry and materials when seeded anew", () => {
     const meshRef = { current: null };
     const props = { activeStringId: null, meshRef, interactive: false };
     render(createElement(SiblingKeyField, { ...props, seedVal: "seed-a" }));
-    expect(disposed).toEqual([]);
+    expect(freed()).toEqual([]);
 
     render(createElement(SiblingKeyField, { ...props, seedVal: "seed-b" }));
-    expect(typesOf(disposed)).toEqual(["BufferGeometry"]);
+    expect(typesOf(freed())).toEqual(["BufferGeometry"]);
 
-    const stepped = disposed.length;
-    unmount();
-    expect(typesOf(disposed.slice(stepped))).toEqual(
-      ["BufferGeometry", "MeshStandardMaterial", "OctahedronGeometry"]
+    render(null);
+    expect(typesOf(freed())).toEqual(
+      ["BufferGeometry", "LineBasicMaterial", "MeshStandardMaterial", "OctahedronGeometry"]
     );
   });
 
   it("SolarSystemView LivingStar keeps the coronas when stepping to a same-class star", () => {
     const star = { starColor: "#ffd166", isHovered: false, onHover() {}, onUnhover() {} };
+    const isCorona = (o) => o.uniforms && "intensity" in o.uniforms;
     render(createElement(LivingStar, { ...star, seed: "star-a" }));
-    expect(disposed).toEqual([]);
+    expect(freed()).toEqual([]);
 
     render(createElement(LivingStar, { ...star, seed: "star-b" }));
-    const replacedCoronas = disposed.filter((o) => o.uniforms && "intensity" in o.uniforms);
-    expect(replacedCoronas).toEqual([]);
+    const replaced = freed();
+    expect(replaced.filter(isCorona)).toEqual([]);
     // Only the photosphere material and the five prominence tubes are per-seed.
-    expect(typesOf(disposed)).toEqual(["ShaderMaterial", ...Array(5).fill("TubeGeometry")]);
+    expect(typesOf(replaced)).toEqual(["ShaderMaterial", ...Array(5).fill("TubeGeometry")]);
 
-    const stepped = disposed.length;
-    unmount();
-    const onUnmount = disposed.slice(stepped);
-    expect(onUnmount.filter((o) => o.uniforms && "intensity" in o.uniforms)).toHaveLength(2);
-    expect(onUnmount.filter((o) => o.type === "ShaderMaterial")).toHaveLength(3);
-    expect(onUnmount.filter((o) => o.type === "TubeGeometry")).toHaveLength(5);
+    render(null);
+    const onUnmount = freed();
+    expect(onUnmount.filter(isCorona)).toHaveLength(2);
+    expect(typesOf(onUnmount)).toEqual([
+      ...Array(5).fill("MeshBasicMaterial"),
+      ...Array(3).fill("ShaderMaterial"),
+      ...Array(3).fill("SphereGeometry"),
+      ...Array(5).fill("TubeGeometry"),
+    ]);
   });
 });

@@ -5,7 +5,7 @@ import { at, cleanup, click, focus, open, panel, press, setup, stubClipboard } f
 import { keyToLocation } from "../utils/keyspaceHierarchy";
 
 // The 3D scene needs WebGL. Everything around it is ordinary DOM.
-vi.mock("@react-three/fiber", async (original) => ({ ...(await original()), Canvas: () => null }));
+vi.mock("../utils/threeHost", async (original) => ({ ...(await original()), Canvas: () => null }));
 import App from "../App";
 
 const cells = () => [...document.querySelectorAll('[aria-label="256-bit binary matrix"] button')];

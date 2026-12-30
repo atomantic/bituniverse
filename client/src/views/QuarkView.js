@@ -1,7 +1,20 @@
 import React, { useRef, useMemo, useCallback, useEffect, useLayoutEffect } from "react";
 import * as THREE from "three";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useSceneEnvironment } from "../utils/threeHost";
 import { OrbitControls, QuantumFieldShell } from "../components/3d/ScenePrimitives";
+import {
+  AmbientLight,
+  Group,
+  InstancedMesh,
+  Line,
+  LineBasicMaterial,
+  LineSegments,
+  Mesh,
+  MeshBasicMaterial,
+  PointLight,
+  SphereGeometry,
+  TorusGeometry,
+} from "../components/3d/ThreeElements";
 import SceneCallout from "../components/3d/SceneCallout";
 import { useParams, useNavigate } from "../utils/router";
 import { buildHierarchyPath, VISIBLE_STRINGS } from "../utils/keyspaceHierarchy";
@@ -161,8 +174,8 @@ export function QuantumNucleus({ seedVal, interactive = true, onChildHover, onQu
   const hovered = hoveredIdx !== null ? quarks[hoveredIdx] : null;
 
   return (
-    <group ref={groupRef}>
-      <instancedMesh
+    <Group ref={groupRef}>
+      <InstancedMesh
         ref={meshRef}
         args={[quarkGeo, quarkMat, QUARK_COUNT]}
         onClick={(e) => {
@@ -171,15 +184,15 @@ export function QuantumNucleus({ seedVal, interactive = true, onChildHover, onQu
           if (e.instanceId != null) onQuarkClick?.(e.instanceId);
         }}
       />
-      <lineSegments geometry={gluonGeo}>
-        <lineBasicMaterial
+      <LineSegments geometry={gluonGeo}>
+        <LineBasicMaterial
           color="#ff9b54"
           transparent
           opacity={0.28}
           blending={THREE.AdditiveBlending}
           depthWrite={false}
         />
-      </lineSegments>
+      </LineSegments>
       {/* Pulsing strong-force gluon containment shell around the hadron nucleus */}
       <QuantumFieldShell
         radius={NUCLEUS_RADIUS + 1.15}
@@ -191,11 +204,11 @@ export function QuantumNucleus({ seedVal, interactive = true, onChildHover, onQu
       />
 
       {hovered && (
-        <group position={hovered.pos}>
-          <mesh ref={reticleRef}>
-            <torusGeometry args={[0.58, 0.035, 10, 32]} />
-            <meshBasicMaterial color="#4df4ff" toneMapped={false} />
-          </mesh>
+        <Group position={hovered.pos}>
+          <Mesh ref={reticleRef}>
+            <TorusGeometry args={[0.58, 0.035, 10, 32]} />
+            <MeshBasicMaterial color="#4df4ff" toneMapped={false} />
+          </Mesh>
           <SceneCallout
             position={[0, 1.0, 0]}
             title={`Bitcoin Key #${hovered.idx} · ${hovered.flavor.name} (${hovered.flavor.qcd})`}
@@ -203,9 +216,9 @@ export function QuantumNucleus({ seedVal, interactive = true, onChildHover, onQu
             action="Click to enter"
             accent={hovered.flavor.color}
           />
-        </group>
+        </Group>
       )}
-    </group>
+    </Group>
   );
 }
 
@@ -246,32 +259,32 @@ function QuantumElectronShells() {
   return (
     <>
       {orbitals.map((o, idx) => (
-        <group key={idx} rotation={o.rot}>
-          <line geometry={o.geo}>
-            <lineBasicMaterial
+        <Group key={idx} rotation={o.rot}>
+          <Line geometry={o.geo}>
+            <LineBasicMaterial
               color={o.color}
               transparent
               opacity={0.28}
               blending={THREE.AdditiveBlending}
               depthWrite={false}
             />
-          </line>
+          </Line>
           {Array.from({ length: o.count }).map((_, k) => {
             const myRef = refCounter++;
             return (
-              <group
+              <Group
                 key={k}
                 ref={(el) => {
                   electronRefs.current[myRef] = el;
                 }}
               >
-                <mesh>
-                  <sphereGeometry args={[0.24, 16, 16]} />
-                  <meshBasicMaterial color={o.color} toneMapped={false} />
-                </mesh>
-                <mesh>
-                  <sphereGeometry args={[0.58, 12, 12]} />
-                  <meshBasicMaterial
+                <Mesh>
+                  <SphereGeometry args={[0.24, 16, 16]} />
+                  <MeshBasicMaterial color={o.color} toneMapped={false} />
+                </Mesh>
+                <Mesh>
+                  <SphereGeometry args={[0.58, 12, 12]} />
+                  <MeshBasicMaterial
                     color={o.color}
                     transparent
                     opacity={0.28}
@@ -279,11 +292,11 @@ function QuantumElectronShells() {
                     depthWrite={false}
                     toneMapped={false}
                   />
-                </mesh>
-              </group>
+                </Mesh>
+              </Group>
             );
           })}
-        </group>
+        </Group>
       ))}
     </>
   );
@@ -304,6 +317,8 @@ export default function QuarkView({ interactive = true, onChildHover }) {
     },
     [navigate, params]
   );
+
+  useSceneEnvironment({ background: "#04020d", fog: ["#04020d", 32, 85] });
 
   return (
     <>
@@ -326,13 +341,10 @@ export default function QuarkView({ interactive = true, onChildHover }) {
         resetKey={seedStr}
       />
 
-      <color attach="background" args={["#04020d"]} />
-      <fog attach="fog" args={["#04020d", 32, 85]} />
-
-      <ambientLight intensity={0.28} color="#9e7bff" />
-      <pointLight position={[0, 0, 0]} intensity={2.8} color="#ff6a33" distance={34} />
-      <pointLight position={[14, 10, 14]} intensity={1.3} color="#4df4ff" distance={45} />
-      <pointLight position={[-12, -8, -10]} intensity={1.0} color="#ff61d8" distance={40} />
+      <AmbientLight intensity={0.28} color="#9e7bff" />
+      <PointLight position={[0, 0, 0]} intensity={2.8} color="#ff6a33" distance={34} />
+      <PointLight position={[14, 10, 14]} intensity={1.3} color="#4df4ff" distance={45} />
+      <PointLight position={[-12, -8, -10]} intensity={1.0} color="#ff61d8" distance={40} />
 
       <QuantumNucleus
         seedVal={seedVal}

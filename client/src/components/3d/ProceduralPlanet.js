@@ -1,7 +1,8 @@
 import React, { useRef, useEffect, useMemo } from "react";
 import * as THREE from "three";
-import { useFrame } from "@react-three/fiber";
+import { useFrame } from "../../utils/threeHost";
 import { hashString } from "../../config/planetTypes";
+import { Group, Mesh, MeshBasicMaterial, RingGeometry, SphereGeometry } from "./ThreeElements";
 import { isDragEvent } from "../../utils/sceneInteraction";
 import {
   planetSurfaceVertexShader,
@@ -185,8 +186,8 @@ export default function ProceduralPlanet({
     });
 
     return (
-      <group ref={groupRef} position={position} rotation={[0, 0, axialTilt]}>
-        <mesh
+      <Group ref={groupRef} position={position} rotation={[0, 0, axialTilt]}>
+        <Mesh
           ref={meshRef}
           material={planetMaterial}
           onPointerOver={(e) => {
@@ -203,32 +204,32 @@ export default function ProceduralPlanet({
             onClick?.();
           }}
         >
-          <sphereGeometry args={[radius, detail, detail]} />
-        </mesh>
+          <SphereGeometry args={[radius, detail, detail]} />
+        </Mesh>
 
         {hasCloudLayer && cloudMaterial && (
-          <mesh ref={cloudRef} material={cloudMaterial}>
-            <sphereGeometry args={[radius * 1.022, Math.max(24, Math.floor(detail * 0.75)), Math.max(24, Math.floor(detail * 0.75))]} />
-          </mesh>
+          <Mesh ref={cloudRef} material={cloudMaterial}>
+            <SphereGeometry args={[radius * 1.022, Math.max(24, Math.floor(detail * 0.75)), Math.max(24, Math.floor(detail * 0.75))]} />
+          </Mesh>
         )}
 
         {hasAtmosphere && atmosphereMaterial && (
-          <mesh material={atmosphereMaterial}>
-            <sphereGeometry args={[radius * 1.12, Math.max(24, Math.floor(detail * 0.75)), Math.max(24, Math.floor(detail * 0.75))]} />
-          </mesh>
+          <Mesh material={atmosphereMaterial}>
+            <SphereGeometry args={[radius * 1.12, Math.max(24, Math.floor(detail * 0.75)), Math.max(24, Math.floor(detail * 0.75))]} />
+          </Mesh>
         )}
 
         {hasRings && ringMaterial && (
-          <mesh material={ringMaterial} rotation={[Math.PI / 2, 0, 0]}>
-            <ringGeometry args={[innerRingR, outerRingR, 96]} />
-          </mesh>
+          <Mesh material={ringMaterial} rotation={[Math.PI / 2, 0, 0]}>
+            <RingGeometry args={[innerRingR, outerRingR, 96]} />
+          </Mesh>
         )}
 
         {/* Subtle orbital selection halo when hovered in Solar System view */}
         {isHovered && (
-          <mesh rotation={[Math.PI / 2, 0, 0]}>
-            <ringGeometry args={[radius * 1.24, radius * 1.32, 48]} />
-            <meshBasicMaterial
+          <Mesh rotation={[Math.PI / 2, 0, 0]}>
+            <RingGeometry args={[radius * 1.24, radius * 1.32, 48]} />
+            <MeshBasicMaterial
               color="#4df4ff"
               transparent
               opacity={0.75}
@@ -236,8 +237,8 @@ export default function ProceduralPlanet({
               blending={THREE.AdditiveBlending}
               depthWrite={false}
             />
-          </mesh>
+          </Mesh>
         )}
-      </group>
+      </Group>
     );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { useFrame, useThree } from "@react-three/fiber";
+import { useFrame, useThree } from "../../utils/threeHost";
 import * as THREE from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
@@ -12,7 +12,7 @@ const DEFAULT_MULTISAMPLING = 4;
  * Post-processing bloom pipeline built directly on Three.js's built-in
  * EffectComposer, RenderPass, UnrealBloomPass, and OutputPass.
  *
- * Renders with R3F priority `1`, taking over the default render pass.
+ * Renders with useFrame priority `1`, taking over the host's default render.
  */
 export default function BloomComposer({
   strength = 1.0,

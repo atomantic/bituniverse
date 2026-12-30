@@ -1,6 +1,7 @@
 import React, {
   forwardRef,
   useEffect,
+  useImperativeHandle,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -13,7 +14,8 @@ import {
 import { createRoot } from "react-dom/client";
 import * as THREE from "three";
 import { OrbitControls as ThreeOrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { useFrame, useThree } from "@react-three/fiber";
+import { useFrame, useThree } from "../../utils/threeHost";
+import { Group, Mesh, Points, SphereGeometry, useObjectProps } from "./ThreeElements";
 
 const useIsomorphicLayoutEffect =
   typeof window !== "undefined" ? useLayoutEffect : useEffect;
@@ -150,7 +152,7 @@ export const Stars = forwardRef(function Stars(
     material.uniforms.time.value = prefersReducedMotion() ? 0 : state.clock.elapsedTime * speed;
   });
 
-  return <points ref={ref} geometry={geometry} material={material} />;
+  return <Points ref={ref} geometry={geometry} material={material} />;
 });
 
 /**
@@ -194,14 +196,15 @@ export function QuantumFieldShell({
   });
 
   return (
-    <mesh material={mat} scale={scale}>
-      <sphereGeometry args={[radius, segments, segments]} />
-    </mesh>
+    <Mesh material={mat} scale={scale}>
+      <SphereGeometry args={[radius, segments, segments]} />
+    </Mesh>
   );
 }
 
 /**
- * Thin React Three Fiber wrapper around three/examples/jsm/controls/OrbitControls.
+ * Orbit controls for the host camera. Other props are assigned to three's OrbitControls, which `ref`
+ * exposes.
  */
 export const OrbitControls = forwardRef(function OrbitControls(
   {
@@ -211,56 +214,32 @@ export const OrbitControls = forwardRef(function OrbitControls(
   },
   ref
 ) {
-  const invalidate = useThree((state) => state.invalidate);
   const camera = useThree((state) => state.camera);
-  const gl = useThree((state) => state.gl);
   const events = useThree((state) => state.events);
-
-  const domElement = events.connected || gl.domElement;
 
   const controls = useMemo(
     () => new ThreeOrbitControls(camera),
     [camera]
   );
+  useObjectProps(controls, { enableDamping, ...restProps });
+  useImperativeHandle(ref, () => controls, [controls]);
 
   useFrame(() => {
     if (controls.enabled) controls.update();
   }, -1);
 
   useEffect(() => {
-    if (!domElement) return undefined;
-    controls.connect(domElement);
-    return () => {
-      controls.disconnect();
-    };
-  }, [controls, domElement]);
+    controls.connect(events.connected);
+    return () => controls.dispose();
+  }, [controls, events]);
 
   useEffect(() => {
-    return () => {
-      if (controls.domElement) {
-        controls.dispose();
-      }
-    };
-  }, [controls]);
+    if (!onStart) return undefined;
+    controls.addEventListener("start", onStart);
+    return () => controls.removeEventListener("start", onStart);
+  }, [controls, onStart]);
 
-  useEffect(() => {
-    const handleChange = () => invalidate();
-    controls.addEventListener("change", handleChange);
-    if (onStart) controls.addEventListener("start", onStart);
-    return () => {
-      controls.removeEventListener("change", handleChange);
-      if (onStart) controls.removeEventListener("start", onStart);
-    };
-  }, [controls, invalidate, onStart]);
-
-  return (
-    <primitive
-      ref={ref}
-      object={controls}
-      enableDamping={enableDamping}
-      {...restProps}
-    />
-  );
+  return null;
 });
 
 /**
@@ -370,10 +349,10 @@ function HtmlContent({ style, children, tracking }) {
 }
 
 /**
- * Projects a DOM tooltip/label anchored to a 3D position in the R3F scene graph.
+ * Projects a DOM tooltip/label anchored to a 3D position in the scene graph.
  */
 export function Html({ position, center = false, style, children }) {
-  const { gl, camera, scene, size, events } = useThree();
+  const { camera, scene, size, events } = useThree();
   const elRef = useRef(null);
   const rootRef = useRef(null);
   const groupRef = useRef(null);
@@ -384,7 +363,7 @@ export function Html({ position, center = false, style, children }) {
     position: [0, 0],
   });
 
-  const target = events.connected || gl.domElement?.parentNode;
+  const target = events.connected;
 
   const hasDocument = typeof document !== "undefined";
 
@@ -410,9 +389,7 @@ export function Html({ position, center = false, style, children }) {
       updateHtmlOverlay(el, groupRef.current, camera, size, trackingRef.current);
     }
 
-    if (target) {
-      target.appendChild(el);
-    }
+    target.appendChild(el);
 
     return () => {
       if (el.parentNode) {
@@ -451,5 +428,5 @@ export function Html({ position, center = false, style, children }) {
     );
   });
 
-  return <group ref={groupRef} position={position} />;
+  return <Group ref={groupRef} position={position} />;
 }

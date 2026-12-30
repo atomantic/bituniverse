@@ -1,7 +1,21 @@
 import React, { useRef, useMemo, useCallback, useEffect, useLayoutEffect } from "react";
 import * as THREE from "three";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useSceneEnvironment } from "../utils/threeHost";
 import { OrbitControls } from "../components/3d/ScenePrimitives";
+import {
+  AmbientLight,
+  DirectionalLight,
+  EdgesGeometry,
+  Group,
+  InstancedMesh,
+  LineBasicMaterial,
+  LineSegments,
+  Mesh,
+  MeshBasicMaterial,
+  MeshPhysicalMaterial,
+  OctahedronGeometry,
+  PointLight,
+} from "../components/3d/ThreeElements";
 import SceneCallout from "../components/3d/SceneCallout";
 import { useParams, useNavigate } from "../utils/router";
 import { buildHierarchyPath } from "../utils/keyspaceHierarchy";
@@ -38,9 +52,9 @@ function QuartzGrainShell() {
   });
 
   return (
-    <group ref={shellRef}>
-      <mesh geometry={geo}>
-        <meshPhysicalMaterial
+    <Group ref={shellRef}>
+      <Mesh geometry={geo}>
+        <MeshPhysicalMaterial
           color="#4df4ff"
           transparent
           opacity={0.04}
@@ -49,12 +63,12 @@ function QuartzGrainShell() {
           side={THREE.DoubleSide}
           depthWrite={false}
         />
-      </mesh>
-      <lineSegments>
-        <edgesGeometry args={[geo]} />
-        <lineBasicMaterial color="#4df4ff" transparent opacity={0.14} />
-      </lineSegments>
-    </group>
+      </Mesh>
+      <LineSegments>
+        <EdgesGeometry args={[geo]} />
+        <LineBasicMaterial color="#4df4ff" transparent opacity={0.14} />
+      </LineSegments>
+    </Group>
   );
 }
 
@@ -203,8 +217,8 @@ export function CrystalLattice({ seedVal, interactive = true, onChildHover, onMo
   const hovered = hoveredIdx !== null ? nodes[hoveredIdx] : null;
 
   return (
-    <group>
-      <instancedMesh
+    <Group>
+      <InstancedMesh
         ref={meshRef}
         args={[nodeGeo, nodeMat, NODE_COUNT]}
         onClick={(e) => {
@@ -213,31 +227,31 @@ export function CrystalLattice({ seedVal, interactive = true, onChildHover, onMo
           if (e.instanceId != null) onMoleculeClick?.(e.instanceId);
         }}
       />
-      <lineSegments geometry={bondGeo}>
-        <lineBasicMaterial
+      <LineSegments geometry={bondGeo}>
+        <LineBasicMaterial
           color="#4df4ff"
           transparent
           opacity={0.22}
           blending={THREE.AdditiveBlending}
           depthWrite={false}
         />
-      </lineSegments>
+      </LineSegments>
 
       {hovered && (
-        <group position={hovered.p}>
-          <mesh ref={hoverCageRef}>
-            <octahedronGeometry args={[0.72, 0]} />
-            <meshBasicMaterial color="#4df4ff" wireframe transparent opacity={0.9} toneMapped={false} />
-          </mesh>
+        <Group position={hovered.p}>
+          <Mesh ref={hoverCageRef}>
+            <OctahedronGeometry args={[0.72, 0]} />
+            <MeshBasicMaterial color="#4df4ff" wireframe transparent opacity={0.9} toneMapped={false} />
+          </Mesh>
           <SceneCallout
             position={[0, 1.15, 0]}
             title={`Atom #${hovered.idx} · ${hovered.species}`}
             subtitle={`Lattice (${hovered.x}, ${hovered.y}, ${hovered.z}) · ~10¹² keys`}
             action="Click to enter"
           />
-        </group>
+        </Group>
       )}
-    </group>
+    </Group>
   );
 }
 
@@ -256,6 +270,8 @@ export default function MoleculeView({ interactive = true, onChildHover }) {
     },
     [navigate, params]
   );
+
+  useSceneEnvironment({ background: "#040614", fog: ["#040614", 35, 90] });
 
   return (
     <>
@@ -278,13 +294,10 @@ export default function MoleculeView({ interactive = true, onChildHover }) {
         resetKey={seedStr}
       />
 
-      <color attach="background" args={["#040614"]} />
-      <fog attach="fog" args={["#040614", 35, 90]} />
-
-      <ambientLight intensity={0.35} color="#7aa8ff" />
-      <pointLight position={[0, 0, 0]} intensity={2.2} color="#4df4ff" distance={34} />
-      <pointLight position={[14, 14, 14]} intensity={1.4} color="#ff61d8" distance={45} />
-      <directionalLight position={[-10, 12, 10]} intensity={1.1} color="#e6f7ff" />
+      <AmbientLight intensity={0.35} color="#7aa8ff" />
+      <PointLight position={[0, 0, 0]} intensity={2.2} color="#4df4ff" distance={34} />
+      <PointLight position={[14, 14, 14]} intensity={1.4} color="#ff61d8" distance={45} />
+      <DirectionalLight position={[-10, 12, 10]} intensity={1.1} color="#e6f7ff" />
 
       <QuartzGrainShell />
       <CrystalLattice

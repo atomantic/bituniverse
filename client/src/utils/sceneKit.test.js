@@ -20,7 +20,7 @@ const clock = { getElapsedTime: () => 12.5 };
 let camera;
 let stepFrame;
 
-vi.mock("@react-three/fiber", () => ({
+vi.mock("./threeHost", () => ({
   useThree: () => ({ camera, clock }),
   useFrame: (callback) => {
     stepFrame = () => callback({ clock }, 0.05);

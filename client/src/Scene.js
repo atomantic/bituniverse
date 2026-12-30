@@ -1,8 +1,9 @@
 import React, { useEffect, useState, useRef, useMemo, useCallback, useLayoutEffect } from "react";
-import { Canvas, useThree, useFrame } from "@react-three/fiber";
+import { Canvas, parkPointer, useFrame, useSceneEnvironment, useThree } from "./utils/threeHost";
 import * as THREE from "three";
 import BloomComposer from "./components/3d/BloomComposer";
 import { OrbitControls, Stars } from "./components/3d/ScenePrimitives";
+import { AmbientLight, PointLight } from "./components/3d/ThreeElements";
 import GalaxiesView from "./views/GalaxiesView";
 import SolarSystemView from "./views/SolarSystemView";
 import PlanetView from "./views/PlanetView";
@@ -70,6 +71,12 @@ function onCamera(command) {
   window.dispatchEvent(new CustomEvent(CAMERA_EVENT, { detail: command }));
 }
 
+// Mounted before SceneContent, so that a view's own useSceneEnvironment overrides it.
+function BaseEnvironment() {
+  useSceneEnvironment({ background: FOG.color, fog: [FOG.color, FOG.near, FOG.far] });
+  return null;
+}
+
 function SceneContent({
   view,
   playing,
@@ -107,14 +114,9 @@ function SceneContent({
   }, [gl, onContextLostChange]);
 
   useLayoutEffect(() => {
-    // R3F starts the pointer at (0,0), which otherwise picks a region in
-    // the middle of the frame before the visitor has touched the map.
-    const leave = () => pointer.set(9, 9);
-    leave();
-    const canvas = gl.domElement;
-    canvas.addEventListener("pointerleave", leave);
-    return () => canvas.removeEventListener("pointerleave", leave);
-  }, [gl, pointer, view, playing]);
+    // A resting pointer must not pick something in a scene that just appeared beneath it.
+    parkPointer(pointer);
+  }, [pointer, view, playing]);
 
   useLayoutEffect(() => {
     const { width, height } = size;
@@ -218,9 +220,9 @@ function SceneContent({
   });
   return (
     <>
-      <ambientLight intensity={0.5} />
-      <pointLight position={[10, 10, 10]} intensity={1} />
-      <pointLight position={[0, 0, 0]} intensity={2} color="#ffffff" />
+      <AmbientLight intensity={0.5} />
+      <PointLight position={[10, 10, 10]} intensity={1} />
+      <PointLight position={[0, 0, 0]} intensity={2} color="#ffffff" />
 
       {/* Background starfield — clean distant cosmos on galaxy view so the hero galaxy pops */}
       {(view === "galaxy" ||
@@ -575,8 +577,7 @@ export default function Scene({ view = "galaxy" }) {
             pointerEvents: canvasInteractive ? "auto" : "none",
           }}
         >
-          <color attach="background" args={[FOG.color]} />
-          <fog attach="fog" args={[FOG.color, FOG.near, FOG.far]} />
+          <BaseEnvironment />
           <SceneContent
             view={view}
             playing={tourPlaying || auto}

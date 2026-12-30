@@ -4,28 +4,16 @@ import { createRoot } from "react-dom/client";
 import { vi } from "vitest";
 import { HIERARCHY_LEVELS, resolveLocation } from "./utils/keyspaceHierarchy";
 import { TOUR_TARGET } from "./components/GuidedTour";
+import { fakeRenderer, firePointer, stubLayout } from "./utils/threeTestUtils";
 
-// Real scenes, real React Three Fiber events and raycasts. Only drawing is replaced.
-const fakeRenderer = (canvas) => ({
-  domElement: canvas,
-  xr: { addEventListener() {}, removeEventListener() {}, setAnimationLoop() {} },
-  shadowMap: {},
-  capabilities: { maxSamples: 4, getMaxAnisotropy: () => 1 },
-  getPixelRatio: () => 1,
-  setPixelRatio() {},
-  setSize() {},
-  render() {},
-  dispose() {},
-  forceContextLoss() {},
-});
-vi.mock("@react-three/fiber", async (original) => {
-  const fiber = await original();
-  return { ...fiber, Canvas: (props) => <fiber.Canvas {...props} gl={fakeRenderer} /> };
+// Real scenes, events and raycasts. Only drawing is replaced.
+vi.mock("./utils/threeHost", async (original) => {
+  const host = await original();
+  return { ...host, Canvas: (props) => <host.Canvas {...props} gl={fakeRenderer} /> };
 });
 vi.mock("./components/3d/BloomComposer", () => ({ default: () => null }));
 import App from "./App";
 
-const SIZE = { left: 0, top: 0, x: 0, y: 0, width: 1280, height: 800, right: 1280, bottom: 800 };
 let root;
 
 beforeAll(() => {
@@ -40,22 +28,7 @@ beforeAll(() => {
     return result;
   });
   Element.prototype.scrollTo = () => {};
-  // happy-dom does no layout, so give the canvas a size.
-  HTMLElement.prototype.getBoundingClientRect = () => SIZE;
-  Object.defineProperties(HTMLElement.prototype, {
-    clientWidth: { configurable: true, get: () => SIZE.width },
-    clientHeight: { configurable: true, get: () => SIZE.height },
-  });
-  globalThis.ResizeObserver = class {
-    constructor(notify) {
-      this.notify = notify;
-    }
-    observe() {
-      this.notify([{ contentRect: SIZE }]);
-    }
-    unobserve() {}
-    disconnect() {}
-  };
+  stubLayout();
   // happy-dom has no 2D canvas; scenes only use it to paint textures.
   const context = new Proxy(
     {},
@@ -81,11 +54,7 @@ async function close() {
 }
 afterEach(close);
 
-function fire(type, x, y) {
-  const event = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y, button: 0 });
-  Object.defineProperties(event, { offsetX: { value: x }, offsetY: { value: y }, pointerId: { value: 1 } });
-  document.querySelector("canvas").dispatchEvent(event);
-}
+const fire = (type, x, y) => firePointer(document.querySelector("canvas"), type, x, y);
 const press = (x, y, releaseX = x) =>
   act(async () => {
     fire("pointermove", x, y);

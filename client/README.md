@@ -1,6 +1,6 @@
 # bituniverse client
 
-React frontend for bituniverse, built with Three.js and React Three Fiber.
+React frontend for bituniverse, built with React and Three.js.
 
 ## Development
 
@@ -14,7 +14,6 @@ npm run build # production build to build/
 
 - **react** / **react-dom** — UI framework
 - **three** — 3D WebGL engine
-- **@react-three/fiber** — React renderer for Three.js
 
 ## Directory Structure
 
@@ -23,7 +22,7 @@ src/
 ├── assets/
 │   └── fonts/             # Self-hosted Inter and Space Grotesk variable fonts and OFL notices
 ├── components/
-│   ├── 3d/                # Three.js mesh & post-processing components (Galaxy, ProceduralPlanet, BloomComposer, ScenePrimitives, SceneCallout, TerrainPrimitives)
+│   ├── 3d/                # Three.js mesh & post-processing components (ThreeElements, Galaxy, ProceduralPlanet, BloomComposer, ScenePrimitives, SceneCallout, TerrainPrimitives)
 │   ├── Explorer.jsx       # Main HUD & navigation shell
 │   ├── Inspector.jsx      # Location details & 256-bit key inspector
 │   └── *Overlay / Tools   # GuidedTour, KeyLookup, BruteForceCalculator, ScaleComparison, Bookmarks, NavigationHistory, ShareOverlay, ControlsOverlay, AutoExplore, CanvasErrorBoundary
@@ -33,11 +32,22 @@ src/
 │   ├── planetTypes.js     # Planet generation parameters
 │   ├── renderConfig.js    # Camera, bloom, fog settings
 │   └── starDistributions.js
-├── utils/                 # Keyspace hierarchy, Bitcoin key utils, router, camera/scene helpers, soundscape
+├── utils/                 # Three.js canvas host (threeHost), keyspace hierarchy, Bitcoin key utils, router, camera/scene helpers, soundscape
 ├── App.js                 # Root component with routing
 ├── Scene.js               # Main Three.js canvas wrapper
 └── index.js               # Entry point that imports index.css
 ```
+
+## Three.js Host
+
+Scenes are React components that render no DOM. There is no separate React renderer for Three.js:
+
+- `utils/threeHost.js` owns the renderer, scene, camera, frame loop and pointer events. It exports `Canvas`, `useThree` (read host state), `useFrame` (run a callback every frame), `useThreeObject` (attach an object you create and dispose) and `useSceneEnvironment` (background and fog).
+- `components/3d/ThreeElements.js` declares scene components on top of it, such as `<Mesh>`, `<Group>`, `<SphereGeometry>` and `<MeshBasicMaterial>`. `args` are constructor arguments; other props are assigned to the object. To use another Three.js class, add a line there.
+
+An element disposes the object it created. Geometries, materials and objects passed in as props belong to the component that created them.
+
+`utils/threeTestUtils.jsx` mounts real scenes in tests, with only drawing and layout replaced.
 
 ## Rendering Pipeline
 

@@ -38,7 +38,7 @@ describe("CosmicShaders planetary pipeline", () => {
   it("RegionView memoizes and disposes the surveyor rim EdgesGeometry instead of allocating BoxGeometry in JSX", () => {
     const regionPath = path.resolve(import.meta.dirname, "../views/RegionView.js");
     const source = fs.readFileSync(regionPath, "utf8");
-    expect(source).not.toMatch(/<edgesGeometry\s+args=\{\[new THREE\.BoxGeometry/);
+    expect(source).not.toMatch(/<EdgesGeometry\s+args=\{\[new THREE\.BoxGeometry/);
     expect(source).toContain("rimEdgesGeo.dispose()");
   });
 });

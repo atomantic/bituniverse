@@ -95,7 +95,7 @@ const threeState = {
 
 const useFrameMock = vi.fn();
 
-vi.mock("@react-three/fiber", () => ({
+vi.mock("../../utils/threeHost", () => ({
   useThree: () => threeState,
   useFrame: (...args) => useFrameMock(...args),
 }));

@@ -1,7 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { useFrame } from "@react-three/fiber";
+import { useFrame } from "../../utils/threeHost";
 import SceneCallout from "./SceneCallout";
+import {
+  CylinderGeometry,
+  Group,
+  LineBasicMaterial,
+  LineSegments,
+  Mesh,
+  MeshBasicMaterial,
+  PlaneGeometry,
+  RingGeometry,
+} from "./ThreeElements";
 import { liquidSurfaceVertexShader, liquidSurfaceFragmentShader } from "../../shaders/CosmicShaders";
 import { isDragEvent, useHoverPick } from "../../utils/sceneInteraction";
 import { motionTime } from "../../utils/sceneKit";
@@ -84,9 +94,9 @@ export function LiquidSurface({ width, depth, segX, segZ, y, theme, waveAmp, sha
   });
 
   return (
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, y, 0]} material={material}>
-      <planeGeometry args={[width, depth, segX, segZ]} />
-    </mesh>
+    <Mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, y, 0]} material={material}>
+      <PlaneGeometry args={[width, depth, segX, segZ]} />
+    </Mesh>
   );
 }
 
@@ -100,9 +110,9 @@ function SurveyBeacon() {
   });
 
   return (
-    <mesh ref={ref} rotation={[Math.PI / 2, 0, 0]} position={[0, 1.15, 0]}>
-      <ringGeometry args={[0.35, 0.48, 24]} />
-      <meshBasicMaterial
+    <Mesh ref={ref} rotation={[Math.PI / 2, 0, 0]} position={[0, 1.15, 0]}>
+      <RingGeometry args={[0.35, 0.48, 24]} />
+      <MeshBasicMaterial
         color="#7df7ff"
         transparent
         opacity={0.85}
@@ -110,7 +120,7 @@ function SurveyBeacon() {
         blending={THREE.AdditiveBlending}
         depthWrite={false}
       />
-    </mesh>
+    </Mesh>
   );
 }
 
@@ -217,12 +227,12 @@ export function TerrainSurveyGrid({
   }
 
   return (
-    <group>
-      <lineSegments geometry={gridGeo}>
-        <lineBasicMaterial color={theme.accent} transparent opacity={0.14} />
-      </lineSegments>
+    <Group>
+      <LineSegments geometry={gridGeo}>
+        <LineBasicMaterial color={theme.accent} transparent opacity={0.14} />
+      </LineSegments>
 
-      <mesh
+      <Mesh
         ref={hitMeshRef}
         geometry={hitGeo}
         onClick={(event) => {
@@ -232,14 +242,14 @@ export function TerrainSurveyGrid({
           if (idx !== null) onCellClick?.(idx);
         }}
       >
-        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-      </mesh>
+        <MeshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </Mesh>
 
       {hoverPosition && (
-        <group position={hoverPosition}>
-          <mesh rotation={[-Math.PI / 2, 0, 0]}>
-            <planeGeometry args={[cellW * padScale, cellD * padScale]} />
-            <meshBasicMaterial
+        <Group position={hoverPosition}>
+          <Mesh rotation={[-Math.PI / 2, 0, 0]}>
+            <PlaneGeometry args={[cellW * padScale, cellD * padScale]} />
+            <MeshBasicMaterial
               color="#4df4ff"
               transparent
               opacity={padOpacity}
@@ -247,12 +257,12 @@ export function TerrainSurveyGrid({
               depthWrite={false}
               side={THREE.DoubleSide}
             />
-          </mesh>
-          <mesh position={[0, pillar.height / 2, 0]}>
-            <cylinderGeometry
+          </Mesh>
+          <Mesh position={[0, pillar.height / 2, 0]}>
+            <CylinderGeometry
               args={[pillar.topRadius, pillar.bottomRadius, pillar.height, pillar.segments, 1, true]}
             />
-            <meshBasicMaterial
+            <MeshBasicMaterial
               color="#4df4ff"
               transparent
               opacity={pillar.opacity}
@@ -260,7 +270,7 @@ export function TerrainSurveyGrid({
               depthWrite={false}
               side={THREE.DoubleSide}
             />
-          </mesh>
+          </Mesh>
           {showBeacon && <SurveyBeacon />}
           <SceneCallout
             position={[0, calloutY, 0]}
@@ -268,8 +278,8 @@ export function TerrainSurveyGrid({
             subtitle={callout.subtitle}
             action="Click to enter"
           />
-        </group>
+        </Group>
       )}
-    </group>
+    </Group>
   );
 }
