@@ -131,36 +131,40 @@ function BookmarkEntry({ bookmark, isCurrent, onNavigate, onDelete, onRename, re
           </button>
         )}
       </div>
-      <div className="list-actions">
-        <button
-          type="button"
-          ref={renameRef}
-          className="list-icon-btn"
-          aria-label={`Rename ${displayName}`}
-          title="Rename"
-          onClick={(e) => {
-            e.stopPropagation();
-            setEditValue(displayName);
-            setEditing(true);
-          }}
-        >
-          <Icon name="edit" size={14} />
-        </button>
-        <button
-          type="button"
-          ref={removeButtonRef}
-          className="list-icon-btn danger"
-          aria-label={`Remove ${displayName}`}
-          title="Remove"
-          onClick={(e) => {
-            e.stopPropagation();
-            onDelete(bookmark.id);
-          }}
-        >
-          <Icon name="close" size={14} />
-        </button>
-      </div>
-      <span className="list-meta">{formatDate(bookmark.timestamp)}</span>
+      {!editing && (
+        <>
+          <div className="list-actions">
+            <button
+              type="button"
+              ref={renameRef}
+              className="list-icon-btn"
+              aria-label={`Rename ${displayName}`}
+              title="Rename"
+              onClick={(e) => {
+                e.stopPropagation();
+                setEditValue(displayName);
+                setEditing(true);
+              }}
+            >
+              <Icon name="edit" size={14} />
+            </button>
+            <button
+              type="button"
+              ref={removeButtonRef}
+              className="list-icon-btn danger"
+              aria-label={`Remove ${displayName}`}
+              title="Remove"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete(bookmark.id);
+              }}
+            >
+              <Icon name="close" size={14} />
+            </button>
+          </div>
+          <span className="list-meta">{formatDate(bookmark.timestamp)}</span>
+        </>
+      )}
     </li>
   );
 }

@@ -2315,3 +2315,30 @@ ul.list-scroll {
     outline-offset: -2px;
   }
 }
+
+/* Keep bookmark dates below their labels on narrow screens. */
+@media (max-width: 740px) {
+  .panel .list-row {
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    column-gap: 10px;
+    row-gap: 2px;
+  }
+  .panel .list-row > .list-icon {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+  .panel .list-row > .list-main {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .panel .list-row > .list-actions {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .panel .list-row > .list-meta {
+    grid-column: 2;
+    grid-row: 2;
+  }
+}
