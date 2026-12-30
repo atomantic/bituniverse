@@ -2140,6 +2140,9 @@ ul.list-scroll {
   .angles {
     top: 106px;
   }
+  .angles.worlds .worlds-menu {
+    max-height: calc(100dvh - 160px); /* 148px menu top + 12px clearance */
+  }
 }
 /* 320x256 (400% zoom): tighten the chrome so the title clears the top controls. */
 @media (max-height: 300px) {
@@ -2311,14 +2314,31 @@ ul.list-scroll {
   }
 }
 @media (forced-colors: active) {
+  /* The class-qualified selectors match the specificity of the author rules
+     they override. */
   .stage button[aria-pressed="true"],
+  .stage .circle[aria-pressed="true"],
   .panel button[aria-pressed="true"],
+  .panel .chip[aria-pressed="true"],
+  .panel .compare-level-btn[aria-pressed="true"],
   .angles > div button.active,
   .angles.worlds .world-item.active {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;
     border-color: Highlight;
+  }
+  /* forced-color-adjust: none is inherited, so descendants keep their author
+     colours unless overridden. */
+  .angles.worlds .world-item.active :is(.world-name, .world-type, .world-meta, kbd),
+  .angles > div button:is(.active, [aria-pressed="true"]) kbd {
+    background: transparent;
+    color: HighlightText;
+    border-color: HighlightText;
+  }
+  .panel .compare-level-btn[aria-pressed="true"] .compare-here-dot {
+    background: HighlightText;
+    box-shadow: none;
   }
   .matrix button {
     border: 1px solid ButtonBorder;
