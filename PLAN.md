@@ -15,7 +15,7 @@ The v1.0 (Explorable Universe) and v2.0 (Educational Depth) milestones from GOAL
 ## Backlog
 
 - [ ] Audit mobile/touch UX — the visualization is keyboard-first, but kiosk/conference use cases benefit from touch gestures (pinch zoom, tap-to-drill-down).
-- [ ] Lighthouse / performance pass — measure FPS and main-thread time at each zoom level on a mid-tier laptop; identify the most expensive view (likely `GlobeView` or instanced `GroundView`).
+- [ ] Lighthouse / performance pass — measure FPS and main-thread time at each zoom level on a mid-tier laptop; identify the most expensive view (likely `RegionView` or instanced `GrainView`).
 - [ ] Mempool "real used keys" overlay — a dot on the map at the location of every key that has ever been used on-chain, to make the sparseness viscerally tangible. Aligns with GOALS.md v2.0 "probability context" milestone.
 
 ## Future / Ideas

@@ -61,7 +61,7 @@ There are one trillion full galaxy intervals and one small remainder. Whole-numb
 - **Procedural Determinism** — Zero stored universe data: every coordinate deterministically generates the exact same cosmic, geological, and quantum structure.
 - **Custom GLSL Shaders & Adaptive Bloom** — GPU simplex/fBm photospheres, multi-biome planets with Rayleigh atmospheric scattering, Cassini ring shadows, animated liquid/magma shaders, and quantum probability clouds.
 - **Live 256-Bit Bitcoin Key Inspector** — At the deepest layer, inspect all 256 bits materialized in 3D and as a 16×16 binary matrix, check whether it is in the Bitcoin private key range and the count of ones and zeros, and copy the 64-character hex key. With the inspector closed, `←` / `→` step through sequential keys and the 3D bits update live.
-- **Deep-Linkable URLs & Built-in Tools** — Every location down to a single key is shareable by URL, alongside Guided Tour (`t`), Key Lookup (`f`), Brute-Force Calculator (`b`), Scale Comparison (`x`), Bookmarks (`k`), History (`h`), and Auto-Explore (`a`).
+- **Deep-Linkable URLs & Built-in Tools** — Every location down to a single key is shareable by URL, alongside Guided Tour (`t`), Find a location (`f`), Time calculator (`b`), Compare scales (`x`), Share location (`s`), Bookmarks (`k`), History (`h`), and Auto-Explore (`a`).
 
 ---
 
@@ -111,11 +111,11 @@ npm run build --prefix client
 | `j` | Jump to a random galaxy across the full 256-bit keyspace |
 | `m` / `o` | Focus galaxy core / reset camera |
 | `t` | Start or end a guided tour. Space pauses playback, and the arrows step between stops |
-| `f` | Hash a public phrase or look up a hexadecimal value |
-| `b` | Brute-force calculator |
-| `x` | Scale comparison |
+| `f` | Find a location by hashing a public phrase or looking up a hexadecimal value |
+| `b` | Time calculator |
+| `x` | Compare scales |
 | `a` | Auto-explore |
-| `s` / `k` / `h` | Share link / Bookmarks / Navigation history |
+| `s` / `k` / `h` | Share location / Bookmarks / Navigation history |
 | `i` / `c` | Location details or bit inspector / Controls |
 
 ### Deep-Linkable URL Routes
