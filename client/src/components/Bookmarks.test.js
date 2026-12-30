@@ -106,6 +106,20 @@ describe("Bookmarks persistence and multi-tab safety", () => {
     expect(rowNames()).toEqual([]);
   });
 
+  it.each([
+    [null, "Key 5"],
+    ["Saved key", "Saved key"],
+  ])("shows the removed deep bookmark's visible title with name %s", async (name, title) => {
+    const label = "Galaxy 1 › Star 42 › Key 5";
+    const entry = { ...bookmark(1, 100, name), label };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([entry]));
+    await renderPanel();
+
+    await click(`Remove ${name || label}`);
+
+    expect(status().querySelector(".bookmark-undo-name").textContent).toBe(title);
+  });
+
   it("focuses Undo after each removal and returns focus to the restored bookmark", async () => {
     const initial = [
       bookmark(1, 100, "First", 1000),

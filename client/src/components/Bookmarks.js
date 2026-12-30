@@ -309,7 +309,9 @@ export default function Bookmarks({ label, onClose, currentPath, currentLabel })
       {removed && (
         <div className="bookmark-undo" role="status">
           <span className="bookmark-undo-label">
-            Removed <span className="bookmark-undo-name">{removed.name || removed.label}</span>
+            Removed <span className="bookmark-undo-name">
+              {removed.name || splitLocationLabel(removed.label).title}
+            </span>
           </span>
           <button type="button" ref={undoRef} className="chip" onClick={handleUndo}>
             Undo

@@ -1948,12 +1948,25 @@ ul.list-scroll {
     padding: 18px 14px;
   }
   .compare-levels {
+    position: relative;
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
-    padding-bottom: 2px;
+    padding: 0 4px 2px;
+    mask-image: linear-gradient(to right, var(--fade-left, black), black 12px,
+      black calc(100% - 12px), var(--fade-right, black));
     margin-bottom: 9px;
     overscroll-behavior-x: contain;
+  }
+  .compare-levels[data-overflow-left] {
+    --fade-left: transparent;
+  }
+  .compare-levels[data-overflow-right] {
+    --fade-right: transparent;
+  }
+  .panel .compare-level-btn {
+    min-height: 36px;
+    flex-shrink: 0;
   }
   .compare-levels::-webkit-scrollbar {
     display: none;
