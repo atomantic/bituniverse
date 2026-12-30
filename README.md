@@ -87,15 +87,14 @@ npm run setup
 npm run dev
 ```
 
-`npm start` serves a production build on port 3233. Use `npm run dev:server` to
-run the static server while working on the server.
-
-Run tests or build for production:
+Build for production and serve `client/build` on port 3233:
 
 ```bash
-npm test
 npm run build --prefix client
+npm start
 ```
+
+Use `npm run dev:server` to watch `server/` while working on the static server, and `npm test` to run the server and client test suites.
 
 ---
 
@@ -106,11 +105,11 @@ npm run build --prefix client
 | `Tab` to the zoom rail | Focus the current level. Browse with `←` `→`, jump to either end with `Home` / `End`, then press `Enter` or `Space` to visit the focused level. |
 | `←` `→` | Step between siblings at the current zoom level (including consecutive Bitcoin keys at depth 12) |
 | `Shift` + `←` `↑` `↓` `→` | Rotate the 3D camera around the current view |
-| `Enter` / `Space` / `Click` | Zoom into hovered selection (or step down one level) |
+| `Enter` / `Space` / `Click` | Zoom into hovered selection or step down one level (at Bitcoin Key, `Enter` / `Space` opens the bit inspector and clicking a 3D crystal flips that bit) |
 | `Esc` / `Backspace` | Ascend one level |
 | `j` | Jump to a random galaxy across the full 256-bit keyspace |
 | `m` / `o` | Focus galaxy core / reset camera |
-| `t` | Start or end a guided tour. Space pauses playback, and the arrows step between stops |
+| `t` | Start or end a guided tour. `Space` pauses playback, and `←` `→` (`p` / `n`) step between stops |
 | `f` | Find a location by hashing a public phrase or looking up a hexadecimal value |
 | `b` | Time calculator |
 | `x` | Compare scales |
@@ -133,7 +132,7 @@ npm run build --prefix client
 bituniverse/
 ├── client/                  # React + Three.js frontend (Vite)
 │   └── src/
-│       ├── views/           # 12 route-level 3D scale views (Galaxy → Bitcoin Key)
+│       ├── views/           # 3D scale views for all 12 route levels (Galaxy → Bitcoin Key)
 │       ├── shaders/         # Custom GLSL photosphere, planet, liquid & quantum shaders
 │       ├── components/      # 3D procedural objects, HUD widgets & interactive overlays
 │       ├── utils/           # BigInt keyspace hierarchy, Bitcoin key metrics & camera rig

@@ -76,7 +76,7 @@ export default function NavigationHistory({ label, onClose, history, currentPath
       onClose={onClose}
       titleId="navigation-history-title"
       panelClassName="list-panel"
-      closeLabel="Close Navigation History"
+      closeLabel="Close Navigation history"
     >
       <div className="kicker">
         This session <span>/</span> {history.length} {history.length === 1 ? "location" : "locations"}

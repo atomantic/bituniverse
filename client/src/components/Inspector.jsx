@@ -4,7 +4,7 @@ import { computeKeyMetrics, computeBitcoinWif } from "../utils/bitcoinKeyUtils";
 import { generateGalaxyName } from "../utils/galaxyNames";
 import { HIERARCHY_LEVELS, describeBitScale, keyToLocation } from "../utils/keyspaceHierarchy";
 import { Icon } from "./Icons";
-import { CAPTIONS } from "./GuidedTour";
+import { getTourCaption } from "./GuidedTour";
 import { useNavigate } from "../utils/router";
 import { Power } from "./Explorer";
 
@@ -266,11 +266,7 @@ export default function Inspector({
           <div className="kicker">Inside this {HIERARCHY_LEVELS[index].name}</div>
           <h2 id="inspector-title">{title}</h2>
           <Telemetry {...{ index, locationRows, count }} />
-          <p>
-            {count < HIERARCHY_LEVELS[index].keysPerUnit
-              ? "This is the partial range left over at the end of its parent."
-              : CAPTIONS[index]}
-          </p>
+          <p>{getTourCaption(index, range)}</p>
           <h3>Possible values</h3>
           <code>{count.toLocaleString("en-US")}</code>
           <h3>First and last in hex</h3>

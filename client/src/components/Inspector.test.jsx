@@ -20,6 +20,10 @@ beforeEach(setup);
 afterEach(cleanup);
 
 describe("Bit inspector", () => {
+  it("labels the depth-12 dialog as Bit inspector instead of Location details", async () => {
+    await inspect(keyToLocation("2a").path);
+    expect(document.querySelector("dialog").getAttribute("aria-label")).toBe("Bit inspector");
+  });
   it.each([["1", "1 one · 255 zeros"], ["F".repeat(63) + "E", "255 ones · 1 zero ·"]])("uses singular counts for a synthetic value", async (hex, expected) => {
     await inspect(keyToLocation(hex).path);
     expect(document.querySelector(".bit-metrics").textContent).toContain(expected);

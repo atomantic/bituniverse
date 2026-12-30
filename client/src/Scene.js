@@ -561,7 +561,10 @@ export default function Scene({ view = "galaxy" }) {
     return () => window.removeEventListener("keydown", keydown);
   }, []);
 
-  const modalProps = { label: PANEL_LABELS[panel], onClose: close };
+  const modalProps = {
+    label: panel === "info" && index === 11 ? "Bit inspector" : PANEL_LABELS[panel],
+    onClose: close,
+  };
 
   return (
     <div className="stage">
