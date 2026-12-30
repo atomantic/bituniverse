@@ -84,6 +84,45 @@ describe("Bookmarks panel with malformed localStorage entries", () => {
     expect(rowTitles()).toEqual(["Galaxy 3"]);
     expect(JSON.parse(storage.store.get(STORAGE_KEY)).map((b) => b.id)).toEqual([1]);
   });
+
+  it("hides row actions and date while renaming, then saves and restores focus on Enter", () => {
+    mount();
+
+    const rename = host.querySelector('button[aria-label="Rename Home"]');
+    act(() => rename.click());
+
+    const row = host.querySelector(".inline-input").closest(".list-row");
+    const input = row.querySelector(".inline-input");
+    expect(row.querySelector(".list-actions")).toBeNull();
+    expect(row.querySelector(".list-meta")).toBeNull();
+    expect(document.activeElement).toBe(input);
+
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "New Home");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+
+    expect(row.querySelector(".list-title").textContent).toBe("New Home");
+    expect(document.activeElement).toBe(row.querySelector('button[aria-label="Rename New Home"]'));
+  });
+
+  it("cancels a rename and restores focus to Rename on Escape", () => {
+    mount();
+
+    const rename = host.querySelector('button[aria-label="Rename Home"]');
+    act(() => rename.click());
+    const row = host.querySelector(".inline-input").closest(".list-row");
+    const input = row.querySelector(".inline-input");
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "Discard this");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+
+    expect(row.querySelector(".list-title").textContent).toBe("Home");
+    expect(document.activeElement).toBe(row.querySelector('button[aria-label="Rename Home"]'));
+  });
 });
 
 describe("Bookmarks panel across tabs", () => {
