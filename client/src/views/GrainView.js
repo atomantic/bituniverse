@@ -19,7 +19,7 @@ import { planetSeed } from "../utils/solarSystemData";
 
 const GRAIN_COUNT = VISIBLE_MOLECULES;
 const BED_SIZE = 18;
-const MINERAL_TYPES = ["Quartz Crystal", "Feldspar Shard", "Silica Grain", "Obsidian Micro-Facet", "Mica Flake"];
+const MINERAL_TYPES = ["Quartz Lattice", "Feldspar Cluster", "Silica Complex", "Glassy Silicate", "Mica Sheet"];
 
 function sampleBedY(x, z, seedVal) {
   const ripple = Math.sin(x * 0.85 + z * 0.3) * 0.25;

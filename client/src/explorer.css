@@ -378,6 +378,7 @@ header .actions {
   position: absolute;
   left: var(--pad);
   top: calc(clamp(20px, 3.8vh, 46px) + 68px);
+  z-index: 1;
 }
 .angles .glass {
   height: 36px;
@@ -418,7 +419,7 @@ header .actions {
 }
 .angles.worlds .worlds-menu {
   width: min(304px, calc(100vw - 2 * var(--pad)));
-  max-height: min(360px, calc(100dvh - 280px));
+  max-height: min(360px, max(160px, calc(100dvh - 410px)));
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: #c2adff44 transparent;
@@ -1614,14 +1615,9 @@ header .actions {
 /* Bookmarks & Navigation history */
 .panel.list-panel {
   width: min(490px, 100%);
-  display: flex;
-  flex-direction: column;
 }
-.panel.list-panel .dismiss {
-  position: absolute;
-  top: 18px;
-  right: 18px;
-  margin: 0;
+.panel.list-panel .kicker {
+  padding-right: 44px;
 }
 .panel.list-panel h2 {
   margin-bottom: 10px;
@@ -2006,11 +2002,6 @@ ul.list-scroll {
     top: -6px;
     margin: -6px -2px 0 0;
   }
-  .panel.list-panel .dismiss {
-    top: 12px;
-    right: 12px;
-    margin: 0;
-  }
   .panel select,
   .lookup .primary,
   .lookup .glass {
@@ -2052,6 +2043,10 @@ ul.list-scroll {
   }
 }
 @media (max-height: 580px) {
+  .list-scroll {
+    max-height: none;
+    overflow-y: visible;
+  }
   .stage {
     --pad: 16px;
   }
@@ -2063,8 +2058,6 @@ ul.list-scroll {
   }
   .angles {
     top: 62px;
-    /* Keep the open menu above the title and footer, which paint later. */
-    z-index: 1;
   }
   .angles.worlds .worlds-menu {
     max-height: calc(100dvh - 116px);

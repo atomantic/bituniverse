@@ -198,9 +198,9 @@ export function describeLocationContext(index, params = {}) {
 
   if (index === 9) {
     return {
-      detail: "Macromolecular assembly · ~100 pm",
+      detail: "Atomic structure · ~100 pm",
       inspectorRows: {
-        Structure: "3-strand macromolecule",
+        Structure: "Atomic orbital assembly",
         "Physical scale": "~100 pm",
       },
     };
