@@ -7,7 +7,7 @@ React frontend for bituniverse, built with Three.js and React Three Fiber.
 ```bash
 npm start    # start Vite dev server on port 3218
 npm test     # run tests (Vitest)
-npm run build # production build to /build
+npm run build # production build to build/
 ```
 
 ## Key Dependencies
@@ -15,14 +15,15 @@ npm run build # production build to /build
 - **react** / **react-dom** — UI framework
 - **three** — 3D WebGL engine
 - **@react-three/fiber** — React renderer for Three.js
-- **@fontsource-variable/inter** / **@fontsource-variable/space-grotesk** — Self-hosted UI & display typography
 
 ## Directory Structure
 
 ```
 src/
+├── assets/
+│   └── fonts/             # Self-hosted Inter and Space Grotesk variable fonts and OFL notices
 ├── components/
-│   ├── 3d/                # Three.js mesh & post-processing components (Galaxy, ProceduralPlanet, BloomComposer, ScenePrimitives, SceneCallout)
+│   ├── 3d/                # Three.js mesh & post-processing components (Galaxy, ProceduralPlanet, BloomComposer, ScenePrimitives, SceneCallout, TerrainPrimitives)
 │   ├── Explorer.jsx       # Main HUD & navigation shell
 │   ├── Inspector.jsx      # Location details & 256-bit key inspector
 │   └── *Overlay / Tools   # GuidedTour, KeyLookup, BruteForceCalculator, ScaleComparison, Bookmarks, NavigationHistory, ShareOverlay, ControlsOverlay, AutoExplore, CanvasErrorBoundary
@@ -35,7 +36,7 @@ src/
 ├── utils/                 # Keyspace hierarchy, Bitcoin key utils, router, camera/scene helpers, soundscape
 ├── App.js                 # Root component with routing
 ├── Scene.js               # Main Three.js canvas wrapper
-└── index.js               # Entry point & CSS imports (index.css, theme.css, explorer.css)
+└── index.js               # Entry point that imports index.css
 ```
 
 ## Rendering Pipeline
