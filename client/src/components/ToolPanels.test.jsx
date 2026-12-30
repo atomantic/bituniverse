@@ -25,6 +25,7 @@ import {
 // The 3D scene needs WebGL. Everything around it is ordinary DOM.
 vi.mock("@react-three/fiber", async (original) => ({ ...(await original()), Canvas: () => null }));
 import App from "../App";
+import { keyToLocation } from "../utils/keyspaceHierarchy";
 
 const dialog = () => document.querySelector("dialog");
 
@@ -85,6 +86,16 @@ describe("Compare scales", () => {
 });
 
 describe("Share location", () => {
+  it("preserves Bitcoin Key capitalization in the description and copied context", async () => {
+    const writeText = stubClipboard();
+    const { path } = keyToLocation("1");
+    await open(path, <App />);
+    await press("s", document.body);
+    const description = dialog().querySelector(".tabs + p").textContent;
+    expect(description).toContain("at the Bitcoin Key scale");
+    await click("Copy with context");
+    expect(writeText).toHaveBeenLastCalledWith(description + "\n\n" + window.location.origin + path);
+  });
   it("reports clipboard success and failure, and clears it on tab switch", async () => {
     const writeText = stubClipboard();
     await open("/galaxy/3", <App />);

@@ -77,10 +77,12 @@ export function formatComparisonLabel(value, isPhrase) {
 
 function BitFingerprintStrip({ bits, diffBits, flippedBits }) {
   const ones = useMemo(() => bits.reduce((acc, b) => acc + b, 0), [bits]);
+  const zeros = 256 - ones;
+  const counts = `${ones} ${ones === 1 ? "one" : "ones"}, ${zeros} ${zeros === 1 ? "zero" : "zeros"}`;
   const label =
     diffBits && flippedBits != null
-      ? `256-bit fingerprint: ${ones} ones, ${256 - ones} zeros, ${flippedBits} of 256 bits flipped compared to previous location`
-      : `256-bit fingerprint: ${ones} ones, ${256 - ones} zeros`;
+      ? `256-bit fingerprint: ${counts}, ${flippedBits} of 256 bits flipped compared to previous location`
+      : `256-bit fingerprint: ${counts}`;
 
   return (
     <svg
@@ -420,7 +422,9 @@ export default function KeyLookup({ label, onClose, onTrace, onTarget }) {
         ) : !phrase && text ? (
           "Use only digits and letters A–F, up to 64 digits."
         ) : (
-          "Pick an example above or type any public phrase to map its 256-bit coordinates."
+          phrase
+            ? "Pick an example above or type any public phrase to map its 256-bit coordinates."
+            : "Pick an example above or enter up to 64 hexadecimal digits to map its 256-bit coordinates."
         )}
       </div>
       <div className="actions">

@@ -15,9 +15,10 @@ export default function ShareOverlay({ label, onClose, view, destination = 0n })
     ? "/galaxy/" + galaxyId + "#tour=" + destination.toString(16).padStart(64, "0")
     : pathname;
   const url = window.location.origin + prependBasename(path, base);
+  const scaleName = view === "string" ? HIERARCHY_BY_VIEW[view].name : HIERARCHY_BY_VIEW[view].name.toLowerCase();
   const description = tour
     ? `Travel from ${galaxy} to one 256-bit value in 12 steps.`
-    : `Explore ${galaxy} at the ${HIERARCHY_BY_VIEW[view].name.toLowerCase()} scale in BitUniverse.`;
+    : `Explore ${galaxy} at the ${scaleName} scale in BitUniverse.`;
 
   async function copy(text) {
     try {

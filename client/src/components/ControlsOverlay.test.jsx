@@ -15,6 +15,12 @@ describe("ControlsOverlay", () => {
     expect(html).not.toContain("Show controls");
   });
 
+  it("documents selection and galaxy-specific camera shortcuts", () => {
+    const html = renderToStaticMarkup(<ControlsOverlay label="Controls" onClose={() => {}} />);
+    expect(html).toContain("Enter selection<kbd>Click / Enter / Space</kbd>");
+    expect(html).toContain("Focus galaxy core / reset<kbd>M / O</kbd>");
+  });
+
   it("documents Guided Tour stepping keys", () => {
     const html = renderToStaticMarkup(<ControlsOverlay label="Controls" onClose={() => {}} />);
     expect(html).toContain("Step tour");
