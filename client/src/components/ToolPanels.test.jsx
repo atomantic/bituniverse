@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import React from "react";
+import React, { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   at,
@@ -55,6 +55,36 @@ describe("Time calculator", () => {
 });
 
 describe("Compare scales", () => {
+  it("recenters the selected scale when the toolbar becomes scrollable", async () => {
+    await open("/galaxy/0", <App />);
+    await press("x", document.body);
+    const strip = dialog().querySelector('[role="toolbar"]');
+    const key = button("Bitcoin Key", strip);
+    await click(key);
+
+    Object.defineProperties(strip, {
+      clientWidth: { value: 332 },
+      scrollWidth: { value: 1004 },
+    });
+    Object.defineProperties(key, {
+      offsetLeft: { value: 895 },
+      offsetWidth: { value: 109 },
+    });
+    const scroll = vi.spyOn(strip, "scrollTo").mockImplementation(({ left }) => {
+      strip.scrollLeft = Math.min(left, strip.scrollWidth - strip.clientWidth);
+    });
+    await act(async () => window.dispatchEvent(new Event("resize")));
+
+    expect(scroll).toHaveBeenCalledWith({ left: 783.5, behavior: "instant" });
+    expect(strip.hasAttribute("data-overflow-left")).toBe(true);
+    expect(strip.hasAttribute("data-overflow-right")).toBe(false);
+
+    strip.scrollLeft = 0;
+    await act(async () => strip.dispatchEvent(new Event("scroll")));
+    expect(strip.hasAttribute("data-overflow-left")).toBe(false);
+    expect(strip.hasAttribute("data-overflow-right")).toBe(true);
+  });
+
   it("selects a level by click and arrow keys, then goes there", async () => {
     await open("/galaxy/0", <App />);
     await press("x", document.body);

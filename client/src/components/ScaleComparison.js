@@ -20,6 +20,7 @@ export default function ScaleComparison({ label, onClose, view, onSelectLevel })
   const [selectedId, setSelectedId] = useState(current.id);
   const [focusedIdx, setFocusedIdx] = useState(null);
   const stripRef = useRef(null);
+  const [overflow, setOverflow] = useState({ left: false, right: false });
 
   useEffect(() => {
     setSelectedId(getLevelScale(view).id);
@@ -34,14 +35,36 @@ export default function ScaleComparison({ label, onClose, view, onSelectLevel })
   );
 
   useEffect(() => {
-    if (!stripRef.current) return;
-    const btn = stripRef.current.children[selected.index];
-    if (!btn || typeof btn.scrollIntoView !== "function") return;
-    btn.scrollIntoView({
-      inline: "nearest",
-      block: "nearest",
-      behavior: prefersReducedMotion() ? "instant" : "smooth",
-    });
+    const strip = stripRef.current;
+    const button = strip?.children[selected.index];
+    if (!strip || !button) return;
+
+    const updateOverflow = () => {
+      const left = strip.scrollLeft > 1;
+      const right = strip.scrollWidth - strip.clientWidth - strip.scrollLeft > 1;
+      setOverflow((previous) => (
+        previous.left === left && previous.right === right ? previous : { left, right }
+      ));
+    };
+
+    const center = (behavior) => {
+      if (strip.scrollWidth > strip.clientWidth) {
+        strip.scrollTo({
+          left: button.offsetLeft + (button.offsetWidth - strip.clientWidth) / 2,
+          behavior,
+        });
+      }
+      updateOverflow();
+    };
+
+    const onResize = () => center("instant");
+    center(prefersReducedMotion() ? "instant" : "smooth");
+    window.addEventListener("resize", onResize);
+    strip.addEventListener("scroll", updateOverflow, { passive: true });
+    return () => {
+      window.removeEventListener("resize", onResize);
+      strip.removeEventListener("scroll", updateOverflow);
+    };
   }, [selected.index]);
 
   const totalKeysLog = bigIntLog10(TOTAL_KEYS);
@@ -83,6 +106,8 @@ export default function ScaleComparison({ label, onClose, view, onSelectLevel })
       <div
         className="compare-levels"
         ref={stripRef}
+        data-overflow-left={overflow.left || undefined}
+        data-overflow-right={overflow.right || undefined}
         role="toolbar"
         aria-label="Inspect a BitUniverse scale"
       >

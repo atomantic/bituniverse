@@ -60,10 +60,13 @@ describe("reduced motion scroll behavior", () => {
     [false, "smooth"],
   ])("ScaleComparison scrolls the selected level with behavior %s -> %s", async (reduce, behavior) => {
     mockReducedMotion(reduce);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(332);
+    vi.spyOn(Element.prototype, "scrollWidth", "get").mockReturnValue(1004);
+    const scroll = vi.spyOn(Element.prototype, "scrollTo");
     await act(async () =>
       root.render(<ScaleComparison label="Compare" onClose={() => {}} view="galaxy" onSelectLevel={() => {}} />)
     );
-    expect(HTMLElement.prototype.scrollIntoView).toHaveBeenCalledWith(
+    expect(scroll).toHaveBeenCalledWith(
       expect.objectContaining({ behavior })
     );
   });
